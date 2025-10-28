@@ -1,0 +1,6 @@
+node_modules
+server/.venv
+.env
+server/config
+server/__pycache__
+*.pyc

@@ -1,0 +1,52 @@
+import os
+from motor.motor_asyncio import AsyncIOMotorClient
+from dotenv import load_dotenv
+
+load_dotenv()
+
+MONGO_URI = os.getenv('MONGO_URI')
+DB_NAME = os.getenv('DB_NAME','tb-project')
+
+#collections
+client = None
+mongo_db = None
+user_collection = None
+chats_collection = None
+messages_collection = None
+user_chats_collection = None
+db_connected = False
+generated_images_collection = None
+vector_store_collection = None
+
+async def init_db():
+    global mongo_db, user_collection,chats_collection,messages_collection,user_chats_collection,generated_images_collection,vector_store_collection
+    try:
+        client = AsyncIOMotorClient(MONGO_URI)
+        await client.admin.command('ping')
+        
+        db_connected = True
+
+        mongo_db = client[DB_NAME]
+        user_collection = mongo_db['users']
+        chats_collection = mongo_db['chats']
+        messages_collection = mongo_db['messages']
+        user_chats_collection = mongo_db['user_chats']
+        generated_images_collection = mongo_db["generated_images"]
+        vector_store_collection = mongo_db["temp_vector_store"]
+
+        await user_collection.create_index("email", unique=True, partialFilterExpression={"email": {"$exists": True}})
+        await user_collection.create_index("username", unique=True, partialFilterExpression={"username": {"$exists": True}})
+
+        print("✅ MongoDB connection successful")
+        return db_connected
+    
+    except Exception as e:
+        print(f"❌ MongoDB init failed: {e}")
+        db_connected = False
+        return db_connected
+    
+async def close_db_connection():
+    global client
+    if client:
+        client.close()
+        print("✅ MongoDB connection closed")

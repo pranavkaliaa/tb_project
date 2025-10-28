@@ -1,0 +1,619 @@
+from fastapi import FastAPI, HTTPException, Depends, Request, status,UploadFile,File
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
+from datetime import datetime, timedelta
+import bcrypt
+import jwt
+import os
+import uuid
+import io
+import uvicorn
+import asyncio
+from bson import ObjectId
+from bson.errors import InvalidId
+from contextlib import asynccontextmanager
+import db
+import json
+from openai import AsyncOpenAI
+from dotenv import load_dotenv
+#google imports
+from google.cloud import storage
+from google.api_core import exceptions as gcp_exceptions
+from models import UserInDB, UserCreate, TokenData,ChatCreate,MessageRequest,TableData,FileUploadResponse,IngestTextRequest
+
+from services.vector_store_handler import ingest_content_to_mongo
+from langchain_handler import  generate_title, stream_llm_response
+from tasks import process_document_task
+from services.exporter import generate_excel_from_json
+
+load_dotenv()
+
+# Load environment variables
+ALLOWED_ORIGINS = os.getenv('ALLOWED_ORIGINS', "").split(',')
+JWT_SECRET_KEY = os.getenv('JWT_SECRET_KEY')
+ALGORITHM = "HS256"
+ACCESS_TOKEN_EXPIRE_HOURS = 24
+
+# --- Global Variables for FastAPI Lifespan ---
+llm_chain = None
+gcs_storage_client = None
+gcs_pics_bucket_path = None
+gcs_pics_bucket_name = None
+gcs_rag_docs_bucket_path = None
+gcs_rag_docs_bucket_name = None
+gcs_voice_assistant_bucket_path = None
+gcs_img_gen_bucket_path = None
+gcs_img_gen_bucket_name = None
+gcs_docs_bucket_path = None
+gcs_pics_storage_client = None
+gcs_storage_img_gen_client = None
+gcs_storage_rag_client = None
+gcs_voice_assistant_speech_client = None
+gcs_voice_assistant_text_client = None
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Handles startup and shutdown events for the application."""
+    global gcs_storage_client, gcs_pics_storage_client, gcs_storage_rag_client, gcs_voice_assistant_speech_client, gcs_voice_assistant_text_client, gcs_storage_img_gen_client,aclient
+    global gcs_pics_bucket_path, gcs_pics_bucket_name, gcs_rag_docs_bucket_path, gcs_rag_docs_bucket_name, gcs_voice_assistant_bucket_path, gcs_img_gen_bucket_path, gcs_img_gen_bucket_name
+
+    print("🔄 Starting FastAPI application...")
+    #initalizing database
+    try:
+        await db.init_db()
+        if not db.db_connected:
+            print("⚠️ MongoDB connection not established...")
+    except Exception as e:
+        print(f"❌ Critical error during MongoDB initialization: {e}")
+        raise RuntimeError("Fatal: MongoDB initialization failed.")
+    try:
+        gcs_pics_bucket_path=os.getenv("GCS_PROFILE_PICS_BUCKET")
+        gcs_pics_bucket_name = os.getenv("GCS_BUCKET_NAME")
+        gcs_rag_docs_bucket_path= os.getenv("GCS_PROFILE_RAG_BUCKET")
+        gcs_rag_docs_bucket_name = os.getenv("GCS_DOCUMENTS_BUCKET")
+        gcs_voice_assistant_bucket_path=os.getenv("GCS_VOICE_ASSISTANT")
+        gcs_img_gen_bucket_path=os.getenv("GCS_IMG_GEN")
+        gcs_img_gen_bucket_name=os.getenv("GCS_IMAGES_GEN_BUCKET")
+        aclient = AsyncOpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+
+        if gcs_pics_bucket_name and os.path.exists(gcs_pics_bucket_path):
+            gcs_pics_storage_client = storage.Client.from_service_account_json(gcs_pics_bucket_path)
+            print("✅ Google Cloud Storage pics client initialized.")
+        else:
+            print("⚠️ GCS pics bucket path is not set or file does not exist. Profile picture uploads will be disabled.")
+
+        if gcs_rag_docs_bucket_name and os.path.exists(gcs_rag_docs_bucket_path):
+            gcs_storage_rag_client = storage.Client.from_service_account_json(gcs_rag_docs_bucket_path)
+            print("✅ Google Cloud Storage RAG documents client initialized.")
+        else:
+            print("⚠️ GCS RAG documents bucket path is not set or file does not exist. Document upload features will be disabled.")
+
+        if gcs_img_gen_bucket_name and os.path.exists(gcs_img_gen_bucket_path):
+            gcs_storage_img_gen_client = storage.Client.from_service_account_json(gcs_img_gen_bucket_path)
+            print("✅ Google Cloud Storage image generation client initialized.")
+        else:
+            print("⚠️ GCS image generation bucket path is not set or file does not exist. Image generation features will be disabled.")
+
+        if aclient :
+            
+            print("✅ OpenAI Async  client initialized.")    
+        else:
+            print("⚠️ OpenAI API key is not set. LLM features will be disabled.")
+    except Exception as e:
+        print(f"❌ Error initializing Google Cloud clients: {e}")
+
+
+    yield
+
+    print("🛑 Shutting down FastAPI application...")
+    await db.close_db_connection()
+
+# Initialize the FastAPI app with the lifespan
+app = FastAPI(
+    title='Generic AI Translator',
+    description='A general-purpose AI Translator with user authentication',
+    version='1.0.0',
+    lifespan=lifespan,
+)
+
+# Configure CORS
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[*ALLOWED_ORIGINS, "https://allbot.tech"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# --- Helper functions ---
+def serialize_chat(chat):
+    """Convert MongoDB document to Chat response format"""
+    return {
+        "id": str(chat["_id"]),
+        "title": chat["title"],
+        "created_at": chat["created_at"].isoformat(),
+        "updated_at": chat["updated_at"].isoformat()
+    }
+
+def serialize_message(message):
+    """Convert MongoDB document to Message response format"""
+    return {
+        "id": str(message["_id"]),
+        "chat_id": str(message["chat_id"]),
+        "role": message["role"],
+        "content": message["content"],
+        "timestamp": message["timestamp"].isoformat()
+    }
+
+# --- JWT Token Verification Dependency ---
+async def get_current_user(request: Request) -> UserInDB:
+    credentials_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Could not validate credentials",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+    session_invalid_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Session is invalid. You may have logged in on another device.",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+    token = request.headers.get("Authorization")
+    if not token or not token.startswith("Bearer "):
+        raise credentials_exception
+    token = token.split(" ")[1]
+    try:
+        payload = jwt.decode(token, JWT_SECRET_KEY, algorithms=[ALGORITHM])
+        user_id: str = payload.get("user_id")
+        session_key_from_token: str = payload.get("session_key")
+        if user_id is None or session_key_from_token is None:
+            raise credentials_exception
+        token_data = TokenData(user_id=user_id,session_key=session_key_from_token)
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session has expired. Please log in again.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    except jwt.PyJWTError:
+        raise credentials_exception
+
+    if not db.db_connected:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Database not connected. Authentication not available.")
+    user_data = await db.user_collection.find_one({"_id": ObjectId(token_data.user_id)})
+    if user_data is None:
+        raise credentials_exception
+
+    if user_data.get("active_session_key") != token_data.session_key:
+        raise session_invalid_exception
+    return UserInDB(
+        id=str(user_data["_id"]),
+        fullName=user_data["fullName"],
+        email=user_data.get("email"),
+        profile_picture_url=user_data.get("profile_picture_url")
+        )
+
+
+@app.post('/api/register')
+async def register(user_data: UserCreate):
+    if await db.user_collection.find_one({'email': user_data.email}):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An account with this email already exists.")
+
+
+    # Use asyncio.to_thread for CPU-bound bcrypt operation
+    hashed_password_bytes = await asyncio.to_thread(bcrypt.hashpw, user_data.password.encode('utf-8'), bcrypt.gensalt())
+    hashed_password = hashed_password_bytes.decode('utf-8')
+
+    user_document = {
+        'fullName': user_data.fullName,
+        'email': user_data.email,
+        'password': hashed_password,
+    }
+
+    await db.user_collection.insert_one(user_document)
+
+    return {'message': 'User registered successfully!'}
+
+
+@app.post('/api/login')
+async def login(request: Request):
+    data = await request.json()
+    email = data.get('email')
+    password = data.get('password')
+    
+    if not email or not password:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Username and password are required!")
+    if not db.db_connected:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Database not connected. Login not available.")
+
+    user = await db.user_collection.find_one({'email': email})
+    if user:
+        # Use asyncio.to_thread for CPU-bound bcrypt operation
+        is_password_correct = await asyncio.to_thread(
+            bcrypt.checkpw, password.encode('utf-8'), user['password'].encode('utf-8')
+        )
+        if is_password_correct:
+            new_session_key = str(uuid.uuid4())
+            await db.user_collection.update_one(
+                {'_id': user['_id']},
+                {'$set': {'active_session_key': new_session_key}}
+            )
+
+            token_payload = {
+                'user_id': str(user['_id']),
+                'session_key': new_session_key,
+                'exp': datetime.utcnow() + timedelta(hours=ACCESS_TOKEN_EXPIRE_HOURS)
+            }
+            token = jwt.encode(token_payload, JWT_SECRET_KEY, algorithm=ALGORITHM)
+
+            return {'message': 'Login successful!', 'token': token,'role': user.get('role', 'user'),'organization_name':user.get('organization_name','individual')}
+
+    raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid username or password!")
+
+@app.post("/api/logout")
+async def logout(current_user: UserInDB = Depends(get_current_user)):
+    return {"message": "Logged out successfully"}
+
+
+@app.get("/api/user/profile", response_model=UserInDB)
+async def get_user_profile(current_user: UserInDB = Depends(get_current_user)):
+    """Retrieve the logged-in user's profile details."""
+    if not db.db_connected:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Database not connected. Profile access not available.")
+
+    if current_user.profile_picture_url is None:
+        current_user.profile_picture_url = "https://storage.googleapis.com/allbot-profile-pics/default_pic/0684456b-aa2b-4631-86f7-93ceaf33303c.jpg"
+
+    return current_user
+
+@app.post("/api/user/profile/picture")
+async def upload_profile_picture(
+    current_user: UserInDB = Depends(get_current_user),
+    file: UploadFile = File(...)
+):
+    """
+    Uploads a new profile picture to Google Cloud Storage.
+    """
+    if not gcs_pics_storage_client:
+        raise HTTPException(status_code=503, detail="Profile picture storage client not initialized.")
+
+
+    try:
+        bucket = gcs_pics_storage_client.bucket(gcs_pics_bucket_name)
+
+        if current_user.profile_picture_url and gcs_pics_bucket_name in current_user.profile_picture_url:
+            try:
+                old_object_name = current_user.profile_picture_url.split(f"{gcs_pics_bucket_name}/")[1]
+                old_blob = bucket.blob(old_object_name)
+                if old_blob.exists():
+                    old_blob.delete()
+                    print(f"Successfully deleted old picture: {old_object_name}")
+            except Exception as e:
+                print(f"⚠️ Could not delete old profile picture. Error: {e}")
+
+        blob_name = f"profile_pics/{current_user.id}/{uuid.uuid4()}_{file.filename}"
+        blob = bucket.blob(blob_name)
+
+        # Asynchronously read the file content
+        content = await file.read()
+        # upload_from_string is generally better for in-memory content
+        blob.upload_from_string(content, content_type=file.content_type)
+        blob.make_public()
+        file_url = blob.public_url
+
+        await db.user_collection.update_one(
+            {'_id': ObjectId(current_user.id)},
+            {'$set': {'profile_picture_url': file_url}}
+        )
+        return {"message": "Profile picture updated successfully", "url": file_url}
+
+    except gcp_exceptions.NotFound:
+        raise HTTPException(status_code=404, detail=f"Bucket '{gcs_pics_bucket_name}' not found.")
+    except gcp_exceptions.Forbidden:
+        raise HTTPException(status_code=403, detail="Permission denied. Check service account role.")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to upload to GCS: {e}")
+
+# --- Chat API Routes ---
+
+
+@app.get("/api/chats")
+async def get_chats(current_user: UserInDB = Depends(get_current_user)):
+    if not db.db_connected:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Database not connected.")
+    try:
+        user_chats_docs = await db.user_chats_collection.find({"user_id": ObjectId(current_user.id)}).to_list(length=None)
+        chat_ids = [doc["chat_id"] for doc in user_chats_docs]
+        chats = await db.chats_collection.find({"_id": {"$in": chat_ids}}).sort("updated_at", -1).to_list(length=None)
+        return [serialize_chat(chat) for chat in chats]
+    except Exception as e:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
+
+@app.get("/api/chats/search")
+async def search_chats(q: str, current_user: UserInDB = Depends(get_current_user)):
+    """Search chats by title for the logged-in user."""
+    if not db.db_connected:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Database not connected. Chat search not available.")
+    try:
+        user_chats_docs = await db.user_chats_collection.find({"user_id": ObjectId(current_user.id)}).to_list(length=None)
+        chat_ids = [doc["chat_id"] for doc in user_chats_docs]
+        chats = await db.chats_collection.find(
+            {"_id": {"$in": chat_ids}, "title": {"$regex": q, "$options": "i"}}
+        ).sort("updated_at", -1).to_list(length=None)
+        return [serialize_chat(chat) for chat in chats]
+    except Exception as e:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
+
+@app.post("/api/chats")
+async def create_chat(chat_data: ChatCreate, current_user: UserInDB = Depends(get_current_user)):
+    """Create a new chat and link it to the logged-in user."""
+    if not db.db_connected:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Database not connected. Chat creation not available.")
+    try:
+        chat = {
+            "title": chat_data.title,
+            "created_at": datetime.utcnow(),
+            "updated_at": datetime.utcnow()
+        }
+        result = await db.chats_collection.insert_one(chat)
+        chat_id = result.inserted_id
+        await db.user_chats_collection.insert_one({
+            "user_id": ObjectId(current_user.id),
+            "chat_id": chat_id,
+            "linked_at": datetime.utcnow()
+        })
+        chat["_id"] = chat_id
+        return serialize_chat(chat)
+    except Exception as e:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
+
+@app.post("/api/chats/{chat_id}/upload")
+async def upload_document_to_chat(
+    chat_id: str,
+    file: UploadFile = File(...),
+    current_user: UserInDB = Depends(get_current_user)
+):
+    print(f"chatid:{chat_id}")
+    """
+    Accepts a file, uploads it to GCS, and triggers a background processing task.
+    """
+    if not gcs_storage_rag_client:
+        raise HTTPException(status_code=503, detail="RAG storage client not initialized.")
+
+
+    try:
+        bucket = gcs_storage_rag_client.bucket(gcs_rag_docs_bucket_name)
+
+        file_extension = os.path.splitext(file.filename)[1]
+        gcs_path = f"uploads/{current_user.id}/{uuid.uuid4()}{file_extension}"
+
+        blob = bucket.blob(gcs_path)
+        content = await file.read()
+        blob.upload_from_string(content, content_type=file.content_type)
+
+        process_document_task.delay(
+            bucket_name=gcs_rag_docs_bucket_name,
+            file_gcs_path=gcs_path,
+            user_id=current_user.id,
+            original_file_name=file.filename,
+            chat_id=chat_id
+        )
+        return {"message": "File is being processed and associated with this chat."}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to upload file: {e}")
+
+@app.get("/api/chats/{chat_id}")
+async def get_chat(chat_id: str, current_user: UserInDB = Depends(get_current_user)):
+    """Get a specific chat for the logged-in user."""
+    if not db.db_connected:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Database not connected. Chat access not available.")
+    try:
+        try:
+            chat_object_id = ObjectId(chat_id)
+        except InvalidId:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat not found")
+        user_chat_link = await db.user_chats_collection.find_one(
+            {"user_id": ObjectId(current_user.id), "chat_id": chat_object_id}
+        )
+        if not user_chat_link:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat not found or not accessible by this user.")
+        chat = await db.chats_collection.find_one({"_id": chat_object_id})
+        if not chat:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat not found")
+        return serialize_chat(chat)
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
+
+@app.delete("/api/chats/{chat_id}")
+async def delete_chat(chat_id: str, current_user: UserInDB = Depends(get_current_user)):
+    """Delete a chat and all its messages, ensuring it belongs to the logged-in user."""
+    if not db.db_connected:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Database not connected. Chat deletion not available.")
+    try:
+        chat_object_id = ObjectId(chat_id)
+        user_chat_link = await db.user_chats_collection.find_one(
+            {"user_id": ObjectId(current_user.id), "chat_id": chat_object_id}
+        )
+        if not user_chat_link:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat not found or not authorized for deletion.")
+
+        if gcs_storage_img_gen_client:
+            bucket = gcs_storage_img_gen_client.bucket(gcs_img_gen_bucket_name)
+            prefix_to_delete = f"dalle-images/{chat_id}/"
+
+            blobs_to_delete = bucket.list_blobs(prefix=prefix_to_delete)
+
+            print(f"Searching for images in bucket '{gcs_img_gen_bucket_name}' with prefix '{prefix_to_delete}'...")
+            for blob in blobs_to_delete:
+                print(f"Deleting image from GCS: {blob.name}")
+                blob.delete()
+
+        docs_collection = db.mongo_db[os.getenv("MONGO_COLLECTION_NAME", "documents")]
+        await docs_collection.delete_many({"chat_id": chat_id})
+        print(f"Deleted document embeddings for chat_id: {chat_id}")
+
+
+        # <<< ADDED LINE: Delete records from the new generated_images collection
+        await db.generated_images_collection.delete_many({"chat_id": chat_object_id})
+
+        # Delete all messages in the chat
+        await db.messages_collection.delete_many({"chat_id": chat_object_id})
+        
+        # Delete the link between the user and the chat
+        await db.user_chats_collection.delete_one({"_id": user_chat_link["_id"]})
+        
+        # If no other users are linked to this chat, delete the chat itself
+        remaining_links = await db.user_chats_collection.count_documents({"chat_id": chat_object_id})
+        if remaining_links == 0:
+            result = await db.chats_collection.delete_one({"_id": chat_object_id})
+            if result.deleted_count == 0:
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat document not found during final deletion.")
+                
+        return {"success": True, "message": "Chat and all associated data deleted successfully."}
+        
+    except Exception as e:
+        print(f"❌ Error during chat deletion: {e}")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
+
+@app.get("/api/chats/{chat_id}/messages/stream")
+async def get_messages(chat_id: str, current_user: UserInDB = Depends(get_current_user)):
+    """Get all messages for a chat, ensuring it belongs to the logged-in user."""
+    if not db.db_connected:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Database not connected. Message access not available.")
+    try:
+        try:
+            chat_object_id = ObjectId(chat_id)
+        except InvalidId:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid Chat ID format")
+        user_chat_link = await db.user_chats_collection.find_one(
+            {"user_id": ObjectId(current_user.id), "chat_id": chat_object_id}
+        )
+        if not user_chat_link:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat not found or not accessible by this user.")
+        messages = await db.messages_collection.find({"chat_id": chat_object_id}).sort("timestamp", 1).to_list(length=None)
+        return [serialize_message(message) for message in messages]
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Database error: {e}")
+
+@app.post("/api/chats/{chat_id}/messages/stream")
+async def stream_message(chat_id: str, message_data: MessageRequest, current_user: UserInDB = Depends(get_current_user)):
+    """
+    Stream LLM response for a user message and save the full response to the database.
+    """
+    if not db.db_connected:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Database not connected.")
+
+    try:
+        chat_object_id = ObjectId(chat_id)
+        user_chat_link = await db.user_chats_collection.find_one(
+            {"user_id": ObjectId(current_user.id), "chat_id": chat_object_id}
+        )
+        if not user_chat_link:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat not found.")
+
+        user_message_doc = {
+            "chat_id": chat_object_id,
+            "role": "user",
+            "content": message_data.content,
+            "timestamp": datetime.utcnow()
+        }
+        await db.messages_collection.insert_one(user_message_doc)
+
+        previous_messages = await db.messages_collection.find(
+            {"chat_id": chat_object_id, "_id": {"$ne": user_message_doc.get("_id")}}
+        ).sort("timestamp", 1).to_list(length=None)
+
+        if len(previous_messages) == 0: # This is the first user message
+            full_history_for_title = [user_message_doc]
+            new_title = await generate_title(full_history_for_title)
+            await db.chats_collection.update_one(
+                {"_id": chat_object_id},
+                {"$set": {"title": new_title}}
+            )
+
+        async def stream_and_save():
+            full_response_for_db = ""
+            
+            # The handler now yields dictionaries
+            async for message_part in stream_llm_response(
+                input_text=message_data.content, chat_history=previous_messages, user_id=current_user.id, chat_id=chat_id
+            ):
+                # Always send the structured message to the frontend using SSE format
+                yield f"data: {json.dumps(message_part)}\n\n"
+                
+                # Build the string representation for database storage
+                if message_part["type"] == "text":
+                    full_response_for_db += message_part["data"]
+                elif message_part["type"] == "table":
+                    # Convert table JSON to Markdown for a readable DB entry
+                    headers = message_part["data"].get("headers", [])
+                    rows = message_part["data"].get("rows", [])
+                    header_md = "| " + " | ".join(headers) + " |"
+                    separator_md = "| " + " | ".join(["---"] * len(headers)) + " |"
+                    rows_md = "\n".join(["| " + " | ".join(str(cell) for cell in row) + " |" for row in rows])
+                    full_response_for_db = f"{header_md}\n{separator_md}\n{rows_md}"
+
+            # Save the complete response to the database after the stream ends
+            if full_response_for_db:
+                assistant_message_doc = {
+                    "chat_id": chat_object_id, "role": "assistant", "content": full_response_for_db, "timestamp": datetime.utcnow()
+                }
+                await db.messages_collection.insert_one(assistant_message_doc)
+                await db.chats_collection.update_one({"_id": chat_object_id}, {"$set": {"updated_at": datetime.utcnow()}})
+
+        return StreamingResponse(stream_and_save(), media_type="text/event-stream")
+
+    except InvalidId:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid Chat ID.")
+    except Exception as e:
+        print(f"❌ Streaming error: {e}")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Streaming error: {e}")
+
+
+@app.post("/api/export/chat-table")
+async def export_chat_table_to_excel(table_data: TableData):
+    """
+    Accepts table data in JSON format and returns it as an Excel file download.
+    """
+    try:
+        # The Pydantic model automatically converts the JSON to a dictionary
+        table_dict = table_data.model_dump()
+        
+        # Generate the Excel file in memory
+        excel_bytes = generate_excel_from_json(table_dict)
+        
+        return StreamingResponse(
+            io.BytesIO(excel_bytes),
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={"Content-Disposition": f"attachment; filename=exported_data.xlsx"}
+        )
+    except Exception as e:
+        print(f"❌ Error generating Excel from chat table: {e}")
+        raise HTTPException(status_code=500, detail="Failed to generate Excel file.")
+
+@app.post("/api/ingest-text", response_model=FileUploadResponse)
+async def ingest_text_content(
+    request: IngestTextRequest,
+    current_user: UserInDB = Depends(get_current_user),
+):
+    """Accepts a text string, processes it, and stores vectors in MongoDB."""
+    try:
+        content = request.text_content
+        if not content or not content.strip():
+            raise HTTPException(status_code=400, detail="Text content cannot be empty.")
+
+        # Ingest content into MongoDB and get a unique ID
+        content_id = await ingest_content_to_mongo(content)
+
+        return {"message": "Text processed and ingested successfully.", "content_id": content_id}
+
+    except Exception as e:
+        print(f"❌ Text ingestion failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Text ingestion failed: {e}")
+
+if __name__ == "__main__":
+    uvicorn.run(app, host="0.0.0.0", port=8000)

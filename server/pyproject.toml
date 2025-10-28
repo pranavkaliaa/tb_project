@@ -1,0 +1,26 @@
+[project]
+name = "server"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "bcrypt>=5.0.0",
+    "bson>=0.5.10",
+    "celery[redis]>=5.5.3",
+    "fastapi>=0.120.1",
+    "google-cloud-storage>=3.4.1",
+    "langchain==0.3.27",
+    "langchain-community>=0.3.31",
+    "langchain-core>=0.3.79",
+    "langchain-mongodb>=0.7.1",
+    "langchain-openai>=0.3.35",
+    "motor>=3.7.1",
+    "openai>=2.6.1",
+    "pandas>=2.3.3",
+    "pydantic[email]>=2.12.3",
+    "pyjwt>=2.10.1",
+    "python-dotenv>=1.2.1",
+    "python-multipart>=0.0.20",
+    "uvicorn>=0.38.0",
+]

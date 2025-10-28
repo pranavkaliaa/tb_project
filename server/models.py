@@ -1,0 +1,42 @@
+from pydantic import BaseModel,EmailStr, Field
+from typing import  Optional, List
+
+
+
+class UserCreate(BaseModel):
+    fullName: str
+    password: str
+    email: EmailStr
+
+
+class UserInDB(BaseModel):
+    id: str
+    fullName: str
+    email: Optional[str] = None
+    profile_picture_url: Optional[str] = None
+
+class TokenData(BaseModel):
+    user_id: Optional[str] = None
+    session_key: Optional[str] = None
+
+class ChatCreate(BaseModel):
+    title: str = "New Chat"
+
+class MessageRequest(BaseModel):
+    content: str
+
+class TableData(BaseModel):
+    headers: List[str]
+    rows: List[List[str]]
+
+class FileUploadResponse(BaseModel):
+    message: str
+    content_id: str
+
+class IngestTextRequest(BaseModel):
+    text_content: str
+
+class Table(BaseModel):
+    """A class to represent a table with headers and rows."""
+    headers: List[str] = Field(description="A list of column headers for the table.")
+    rows: List[List[str]] = Field(description="A list of rows, where each row is a list of cell values.")
