@@ -1,0 +1,8 @@
+@utility ql-editor {
+  & ol {
+    @apply ps-[1.5em];
+  }
+  & ul {
+    @apply ps-[1.5em];
+  }
+}
