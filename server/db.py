@@ -20,6 +20,7 @@ vector_store_collection = None
 
 async def init_db():
     global mongo_db, user_collection,chats_collection,messages_collection,user_chats_collection,generated_images_collection,vector_store_collection
+    global db_connected
     try:
         client = AsyncIOMotorClient(MONGO_URI)
         await client.admin.command('ping')

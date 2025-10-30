@@ -1,6 +1,6 @@
-from fastapi import FastAPI, HTTPException, Depends, Request, status,UploadFile,File
+from fastapi import FastAPI, HTTPException, Depends, Request, status,UploadFile,File,Form
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import StreamingResponse,FileResponse
 from datetime import datetime, timedelta
 import bcrypt
 import jwt
@@ -8,6 +8,10 @@ import os
 import uuid
 import io
 import uvicorn
+import tempfile   
+import mimetypes  
+import shutil     
+from typing import List 
 import asyncio
 from bson import ObjectId
 from bson.errors import InvalidId
@@ -19,10 +23,10 @@ from dotenv import load_dotenv
 #google imports
 from google.cloud import storage
 from google.api_core import exceptions as gcp_exceptions
-from models import UserInDB, UserCreate, TokenData,ChatCreate,MessageRequest,TableData,FileUploadResponse,IngestTextRequest
+from models import UserInDB, UserCreate, TokenData,ChatCreate,MessageRequest,TableData,FileUploadResponse,IngestTextRequest,TranslateTextRequest
 
 from services.vector_store_handler import ingest_content_to_mongo
-from langchain_handler import  generate_title, stream_llm_response
+from langchain_handler import  generate_title, stream_llm_response,run_translation_workflow
 from tasks import process_document_task
 from services.exporter import generate_excel_from_json
 
@@ -124,6 +128,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["Content-Disposition"],
 )
 
 # --- Helper functions ---
@@ -190,6 +195,7 @@ async def get_current_user(request: Request) -> UserInDB:
         id=str(user_data["_id"]),
         fullName=user_data["fullName"],
         email=user_data.get("email"),
+        role=user_data.get("role"),
         profile_picture_url=user_data.get("profile_picture_url")
         )
 
@@ -207,6 +213,7 @@ async def register(user_data: UserCreate):
     user_document = {
         'fullName': user_data.fullName,
         'email': user_data.email,
+        'role': "user",
         'password': hashed_password,
     }
 
@@ -246,7 +253,7 @@ async def login(request: Request):
             }
             token = jwt.encode(token_payload, JWT_SECRET_KEY, algorithm=ALGORITHM)
 
-            return {'message': 'Login successful!', 'token': token,'role': user.get('role', 'user'),'organization_name':user.get('organization_name','individual')}
+            return {'message': 'Login successful!', 'token': token,'role': user.get('role', 'user')}
 
     raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid username or password!")
 
@@ -614,6 +621,93 @@ async def ingest_text_content(
     except Exception as e:
         print(f"❌ Text ingestion failed: {e}")
         raise HTTPException(status_code=500, detail=f"Text ingestion failed: {e}")
+
+@app.post("/api/translate/text")
+async def translate_text_endpoint(
+    request: TranslateTextRequest,
+    current_user: UserInDB = Depends(get_current_user)
+):
+    """
+    Translates raw text into multiple languages and returns a file. [cite: 10, 34]
+    """
+    if not request.content or not request.target_languages or not request.output_format:
+        raise HTTPException(status_code=400, detail="Missing required fields: content, target_languages, output_format")
+
+    output_file_path = None
+    try:
+        output_file_path = await run_translation_workflow(
+            target_languages=request.target_languages,
+            output_format=request.output_format,
+            text_content=request.content
+        )
+        
+        filename = os.path.basename(output_file_path)
+        media_type, _ = mimetypes.guess_type(filename)
+        if media_type is None:
+            media_type = "application/octet-stream"
+        
+        # FileResponse will delete the temp file after sending
+        return FileResponse(
+            path=output_file_path,
+            filename=filename,
+            media_type=media_type
+        )
+    except Exception as e:
+        if output_file_path: # Cleanup if something failed before returning
+            shutil.rmtree(os.path.dirname(output_file_path), ignore_errors=True)
+        print(f"❌ Translation failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Translation failed: {e}")
+
+@app.post("/api/translate/file")
+async def translate_file_endpoint(
+    file: UploadFile = File(...),
+    target_languages: List[str] = Form(...),
+    output_format: str = Form(...),
+    current_user: UserInDB = Depends(get_current_user)
+):
+    """
+    Translates an uploaded file (PDF, DOCX, XLSX) and returns a file. [cite: 31, 34]
+    """
+    if not file or not target_languages or not output_format:
+        raise HTTPException(status_code=400, detail="Missing required fields: file, target_languages, output_format")
+    
+    # Save uploaded file to a temporary location
+    temp_dir = tempfile.mkdtemp()
+    temp_file_path = os.path.join(temp_dir, file.filename)
+    output_file_path = None
+    
+    try:
+        with open(temp_file_path, "wb") as buffer:
+            shutil.copyfileobj(file.file, buffer)
+        
+        # Run the workflow using the *saved* temporary file
+        output_file_path = await run_translation_workflow(
+            target_languages=target_languages,
+            output_format=output_format,
+            file_path=temp_file_path,
+            file_content_type=file.content_type
+        )
+        
+        filename = os.path.basename(output_file_path)
+        media_type, _ = mimetypes.guess_type(filename)
+        if media_type is None:
+            media_type = "application/octet-stream"
+
+        # FileResponse will handle cleanup of the *output_file_path*
+        return FileResponse(
+            path=output_file_path,
+            filename=filename,
+            media_type=media_type
+        )
+    except Exception as e:
+        if output_file_path: # Cleanup output dir on error
+            shutil.rmtree(os.path.dirname(output_file_path), ignore_errors=True)
+        print(f"❌ File translation failed: {e}")
+        raise HTTPException(status_code=500, detail=f"File translation failed: {e}")
+    finally:
+        # *Always* clean up the temporary *input* file directory
+        shutil.rmtree(temp_dir, ignore_errors=True)
+
 
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=8000)

@@ -9,10 +9,11 @@ from langchain_core.documents import Document
 from langchain_community.tools import TavilySearchResults
 from operator import itemgetter
 from models import Table
-from typing import List, Dict, AsyncGenerator
+from typing import List, Dict, AsyncGenerator,Any
 from langchain_core.messages import AIMessage, HumanMessage
 from langchain_mongodb import MongoDBAtlasVectorSearch
-from langchain_community.document_loaders import PyPDFLoader
+from langchain_community.document_loaders import PyPDFLoader,Docx2txtLoader,UnstructuredExcelLoader
+from langchain_ollama import ChatOllama
 from pymongo import MongoClient
 import httpx
 import uuid
@@ -20,6 +21,19 @@ from bson import ObjectId
 from google.cloud import storage
 from datetime import datetime
 
+#translation imports
+import tempfile 
+import shutil   
+import zipfile  
+import io       
+import asyncio
+from openpyxl import Workbook  
+from docx import Document as PythonDocxDocument  
+from reportlab.lib.pagesizes import letter  
+from reportlab.pdfgen import canvas  
+from reportlab.lib.utils import simpleSplit  
+from reportlab.pdfbase import pdfmetrics  
+from reportlab.pdfbase.ttfonts import TTFont
 
 
 # --- Global Clients and Models (Initialized once to be efficient) ---
@@ -34,6 +48,13 @@ client = MongoClient(MONGO_URI)
 db = client[DB_NAME]
 docs_collection = db[MONGO_COLLECTION_NAME]
 generated_images_collection = db["generated_images"]
+
+#ollama connections
+gpu_url = os.getenv("YOUR_GPU_SERVER_URL")
+apikey = os.getenv("OLLAMA_API_KEY")
+your_headers = {
+    "X-API-Key": apikey
+}
 
 
 # --- Tool Initializations ---
@@ -369,3 +390,197 @@ async def generate_title(chat_history: List[Dict[str, str]]) -> str:
         print(f"Error generating title: {e}")
         last_message = chat_history[-1]["content"]
         return last_message.strip()[:50] + "..." if len(last_message.strip()) > 50 else ""
+
+
+#translation core logic
+
+def create_translation_chain() -> Any:
+    """Creates a chain specifically for high-quality translation using Ollama."""
+    # This prompt instructs the LLM to focus *only* on translation.
+    prompt_template = ChatPromptTemplate.from_messages([
+        ("system", "You are an expert translator. Translate the following text into {target_language}. Provide ONLY the translation, with no extra commentary, explanations, or conversational phrases like 'Here is the translation:'. Just return the translated text."),
+        ("human", "{text}")
+    ])
+    
+    # Use Ollama as specified in the documentation 
+    # Make sure "gpt-oss:20b" model is pulled and served via Ollama
+    translator_model = ChatOllama(model="gpt-oss:20b", base_url=gpu_url,client_kwargs={"headers":your_headers}, temperature=0.1) 
+    
+    return prompt_template | translator_model | StrOutputParser()
+
+def _get_document_loader(file_path: str, content_type: str) -> Any:
+    """Returns the correct LangChain document loader based on MIME type."""
+    if content_type == "application/pdf":
+        return PyPDFLoader(file_path) # [cite: 12]
+    elif content_type in ["application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/msword"]:
+        return Docx2txtLoader(file_path) # [cite: 11]
+    elif content_type in ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel"]:
+        return UnstructuredExcelLoader(file_path, mode="elements") # [cite: 13]
+    else:
+        raise ValueError(f"Unsupported file type: {content_type}")
+
+def _load_and_extract_text(file_path: str, content_type: str) -> str:
+    """Loads a document and extracts all its text into a single string."""
+    try:
+        loader = _get_document_loader(file_path, content_type)
+        documents = loader.load()
+        # Combine all text from all pages/sheets into one block
+        return "\n\n".join([doc.page_content for doc in documents])
+    except Exception as e:
+        print(f"❌ Error loading document {file_path}: {e}")
+        raise
+
+async def _translate_text(text: str, target_languages: List[str]) -> Dict[str, str]:
+    """Translates a block of text into multiple languages concurrently."""
+    translation_chain = create_translation_chain()
+    tasks = []
+    
+    # Create an async task for each language translation
+    for lang in target_languages:
+        tasks.append(translation_chain.ainvoke({"text": text, "target_language": lang}))
+        
+    # Run all translation tasks in parallel
+    results = await asyncio.gather(*tasks)
+    
+    # Return a dictionary like {'Spanish': 'Hola...', 'French': 'Bonjour...'}
+    return {lang: result for lang, result in zip(target_languages, results)}
+
+def _save_to_xlsx(translations: Dict[str, str], file_path: str):
+    """Saves translations to an Excel file, each language on a new sheet."""
+    # [cite: 21]
+    wb = Workbook()
+    if "Sheet" in wb.sheetnames:
+        wb.remove(wb["Sheet"])
+    
+    for lang, text in translations.items():
+        sheet_name = lang[:31] # Excel sheet names must be <= 31 chars
+        ws = wb.create_sheet(title=sheet_name)
+        for i, line in enumerate(text.split('\n'), 1):
+            ws.cell(row=i, column=1, value=line)
+    wb.save(file_path)
+
+def _save_to_docx(translations: Dict[str, str], file_path: str):
+    """Saves translations to a DOCX file, each language as a new section."""
+    doc = PythonDocxDocument()
+    for lang, text in translations.items():
+        doc.add_heading(lang, level=1)
+        for paragraph in text.split('\n'):
+            if paragraph.strip():
+                doc.add_paragraph(paragraph)
+        doc.add_page_break()
+    doc.save(file_path)
+
+def _save_to_pdf(translations: Dict[str, str], file_path: str):
+    """Saves translations to a PDF file, each language on a new page."""
+    # NOTE: For multi-language support, you MUST have a font file that
+    # supports all the characters (e.g., DejaVuSans.ttf).
+    # Download it and place it in your project directory.
+    try:
+        pdfmetrics.registerFont(TTFont('NotoSansDevanagari-Regular', 'NotoSansDevanagari-Regular.ttf'))
+        FONT_NAME = 'NotoSansDevanagari-Regular'
+    except:
+        print("⚠️ WARNING: NotoSansDevanagari-Regular.ttf not found. Using default Helvetica. Special characters may not render.")
+        FONT_NAME = 'Helvetica'
+
+    c = canvas.Canvas(file_path, pagesize=letter)
+    width, height = letter
+    margin = 50
+    text_width = width - 2 * margin
+    
+    for lang, text in translations.items():
+        c.setFont(FONT_NAME, 16)
+        c.drawString(margin, height - margin, lang)
+        c.setFont(FONT_NAME, 10)
+        
+        y = height - margin - 30
+        for line in text.split('\n'):
+            wrapped_lines = simpleSplit(line, FONT_NAME, 10, text_width)
+            if not wrapped_lines: wrapped_lines = ['']
+            
+            for wrap_line in wrapped_lines:
+                if y < margin + 20: # Page break
+                    c.showPage()
+                    c.setFont(FONT_NAME, 16)
+                    c.drawString(margin, height - margin, f"{lang} (continued)")
+                    c.setFont(FONT_NAME, 10)
+                    y = height - margin - 30
+                
+                c.drawString(margin, y, wrap_line)
+                y -= 12
+        
+        c.showPage() # New page for next language
+    c.save()
+
+def _create_zip_archive(files: List[str], zip_path: str) -> str:
+    """Creates a zip archive from a list of file paths."""
+    # [cite: 48]
+    with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as zipf:
+        for file in files:
+            zipf.write(file, arcname=os.path.basename(file))
+    return zip_path
+
+async def run_translation_workflow(
+    target_languages: List[str],
+    output_format: str,
+    text_content: str = None,
+    file_path: str = None,
+    file_content_type: str = None
+) -> str:
+    """
+    Main orchestrator for the translation process.
+    Returns the file path to the final artifact (e.g., 'result.zip', 'result.pdf').
+    """
+    if not text_content and not file_path:
+        raise ValueError("Either text_content or file_path must be provided.")
+        
+    # 1. Get Source Text
+    if text_content:
+        source_text = text_content
+    else:
+        source_text = _load_and_extract_text(file_path, file_content_type)
+
+    # 2. Translate Text
+    translations = await _translate_text(source_text, target_languages)
+    
+    # 3. Format and Save Output
+    temp_dir = tempfile.mkdtemp()
+    
+    try:
+        # Case 1: XLSX format (always a single file) [cite: 21]
+        if output_format == "xlsx":
+            output_file_path = os.path.join(temp_dir, "translation.xlsx")
+            _save_to_xlsx(translations, output_file_path)
+            return output_file_path
+
+        # Case 2: Single language (always a single file)
+        if len(target_languages) == 1:
+            file_name = f"translation.{output_format}"
+            output_file_path = os.path.join(temp_dir, file_name)
+            if output_format == "docx":
+                _save_to_docx(translations, output_file_path)
+            elif output_format == "pdf":
+                _save_to_pdf(translations, output_file_path)
+            return output_file_path
+
+        # Case 3: Multiple languages for PDF/DOCX (requires ZIP) [cite: 19, 20]
+        else:
+            individual_files = []
+            for lang, text in translations.items():
+                file_name = f"translation_{lang}.{output_format}"
+                file_path = os.path.join(temp_dir, file_name)
+                
+                if output_format == "docx":
+                    _save_to_docx({lang: text}, file_path)
+                elif output_format == "pdf":
+                    _save_to_pdf({lang: text}, file_path)
+                
+                individual_files.append(file_path)
+            
+            zip_file_path = os.path.join(temp_dir, "translations.zip")
+            _create_zip_archive(individual_files, zip_file_path)
+            return zip_file_path # Return path to zip file
+
+    except Exception as e:
+        shutil.rmtree(temp_dir)
+        print(f"❌ Error during file formatting: {e}")
+        raise

@@ -62,7 +62,7 @@ export const exchangeCodeForToken = (provider, code) => api.post(`/api/auth/${pr
 
 // Define API calls
 export const registerUser = (userData) => api.post('/api/register', userData);
-// export const loginUser = (credentials) => api.post('api/login', credentials);
+export const loginUser = (credentials) => api.post('api/login', credentials);
 // export const updateUserProfile = (dataToUpdate) => api.patch('/api/user/profile', dataToUpdate);
 
 // export const forgetPassword = (resetEmail) => api.post('/api/forgot-password', resetEmail);
@@ -98,7 +98,7 @@ export const registerUser = (userData) => api.post('/api/register', userData);
 //  * Fetches all chats for the logged-in user.
 //  * @returns {Promise<AxiosResponse<Array<ChatResponse>>>}
 //  */
-// export const getChats = () => api.get('/api/chats');
+export const getChats = () => api.get('/api/chats');
 
 // /**
 //  * Searches chats for the logged-in user by title.
@@ -112,28 +112,28 @@ export const registerUser = (userData) => api.post('/api/register', userData);
 //  * @param {object} chatData - An object containing the chat title (e.g., { title: "New Chat" }).
 //  * @returns {Promise<AxiosResponse<ChatResponse>>}
 //  */
-// export const createChat = (chatData) => api.post('/api/chats', chatData);
+export const createChat = (chatData) => api.post('/api/chats', chatData);
 
 // /**
 //  * Fetches a specific chat by ID for the logged-in user.
 //  * @param {string} chatId The ID of the chat.
 //  * @returns {Promise<AxiosResponse<ChatResponse>>}
 //  */
-// export const getChat = (chatId) => api.get(`/api/chats/${chatId}`);
+export const getChat = (chatId) => api.get(`/api/chats/${chatId}`);
 
 // /**
 //  * Deletes a specific chat and its associated messages for the logged-in user.
 //  * @param {string} chatId The ID of the chat to delete.
 //  * @returns {Promise<AxiosResponse<{ success: boolean, message: string }>>}
 //  */
-// export const deleteChat = (chatId) => api.delete(`/api/chats/${chatId}`);
+export const deleteChat = (chatId) => api.delete(`/api/chats/${chatId}`);
 
 // /**
 //  * Fetches all messages for a specific chat for the logged-in user.
 //  * @param {string} chatId The ID of the chat.
 //  * @returns {Promise<AxiosResponse<Array<MessageResponse>>>}
 //  */
-// export const getMessages = (chatId) => api.get(`/api/chats/${chatId}/messages/stream`);
+export const getMessages = (chatId) => api.get(`/api/chats/${chatId}/messages/stream`);
 
 
 // /**
@@ -142,55 +142,55 @@ export const registerUser = (userData) => api.post('/api/register', userData);
 //  * @param {object} messageData - An object containing the message content (e.g., { content: "Hello!" }).
 // * @param {function} onMessagePart The callback function to handle incoming data parts. */
 // // export const sendMessage = (chatId, messageData) => api.post(`/api/chats/${chatId}/messages`, messageData);
-// export const streamMessage = async (chatId, messageData, onMessagePart) => {
-//   try {
-//     const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/chats/${chatId}/messages/stream`, {
-//       method: 'POST',
-//       headers: {
-//         'Content-Type': 'application/json',
-//         Authorization: `Bearer ${localStorage.getItem('jwt_token')}`,
-//       },
-//       body: JSON.stringify(messageData),
-//     });
+export const streamMessage = async (chatId, messageData, onMessagePart) => {
+  try {
+    const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/chats/${chatId}/messages/stream`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${localStorage.getItem('jwt_token')}`,
+      },
+      body: JSON.stringify(messageData),
+    });
 
-//     if (!response.ok || !response.body) {
-//       const errorData = await response.json().catch(() => ({ detail: 'Streaming failed with status ' + response.status }));
-//       throw new Error(errorData.detail);
-//     }
+    if (!response.ok || !response.body) {
+      const errorData = await response.json().catch(() => ({ detail: 'Streaming failed with status ' + response.status }));
+      throw new Error(errorData.detail);
+    }
 
-//     const reader = response.body.getReader();
-//     const decoder = new TextDecoder();
-//     let buffer = '';
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
 
-//     while (true) {
-//       const { value, done } = await reader.read();
-//       if (done) break;
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
 
-//       buffer += decoder.decode(value, { stream: true });
-//       const lines = buffer.split('\n');
-//       buffer = lines.pop(); // Keep any incomplete line for the next chunk
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop(); // Keep any incomplete line for the next chunk
 
-//       for (const line of lines) {
-//         if (line.startsWith('data: ')) {
-//           try {
-//             const jsonData = line.substring(6).trim();
-//             if (jsonData) {
-//               // This is the key part: It parses the JSON...
-//               const messagePart = JSON.parse(jsonData);
-//               // ...and passes the clean object to your component's callback.
-//               onMessagePart(messagePart); 
-//             }
-//           } catch (e) {
-//             console.error('Failed to parse SSE data chunk:', line, e);
-//           }
-//         }
-//       }
-//     }
-//   } catch (error) {
-//      console.error("Streaming connection failed:", error);
-//      throw error;
-//   }
-// };
+      for (const line of lines) {
+        if (line.startsWith('data: ')) {
+          try {
+            const jsonData = line.substring(6).trim();
+            if (jsonData) {
+              // This is the key part: It parses the JSON...
+              const messagePart = JSON.parse(jsonData);
+              // ...and passes the clean object to your component's callback.
+              onMessagePart(messagePart); 
+            }
+          } catch (e) {
+            console.error('Failed to parse SSE data chunk:', line, e);
+          }
+        }
+      }
+    }
+  } catch (error) {
+     console.error("Streaming connection failed:", error);
+     throw error;
+  }
+};
 
 // export const exportTableToExcel = async (tableData) => {
 //     const token = localStorage.getItem('jwt_token');
@@ -229,7 +229,7 @@ export const registerUser = (userData) => api.post('/api/register', userData);
 //   }
 // };
 
-// export const getProfile = () => api.get('/api/user/profile');
+export const getProfile = () => api.get('/api/user/profile');
 
 // export const uploadProfilePicture = (file) => {
 //   const formData = new FormData();
@@ -509,6 +509,69 @@ export const registerUser = (userData) => api.post('/api/register', userData);
 // export const enhanceText = (prompt, enhancement_type, context) =>
 //   api.post('/api/enhance-text', { prompt, enhancement_type, context });
 
+
+// translation api
+const handleFileDownload = (response) => {
+  const contentDisposition = response.headers['content-disposition'];
+  let filename = 'translation.zip'; // Default
+  if (contentDisposition) {
+    const filenameMatch = contentDisposition.match(/filename="?(.+?)"?$/);
+    if (filenameMatch && filenameMatch[1]) {
+      filename = filenameMatch[1];
+    }
+  }
+
+  const url = window.URL.createObjectURL(new Blob([response.data]));
+  const link = document.createElement('a');
+  link.href = url;
+  link.setAttribute('download', filename);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  window.URL.revokeObjectURL(url);
+};
+
+/**
+ * Sends raw text to be translated and returns a file.
+ * @param {object} payload - { content: string, target_languages: string[], output_format: string }
+ * @returns {Promise<void>}
+ */
+export const translateText = async (payload) => {
+  try {
+    const response = await api.post('/api/translate/text', payload, {
+      responseType: 'blob', // This is crucial for file downloads
+    });
+    handleFileDownload(response);
+  } catch (error) {
+    console.error("Text translation failed:", error);
+    // Re-throw the error so the component can catch it
+    throw error;
+  }
+};
+
+/**
+ * Sends a file to be translated and returns a file.
+ * @param {FormData} formData - FormData object containing 'file', 'target_languages', and 'output_format'
+ * @returns {Promise<void>}
+ */
+export const translateFile = async (formData) => {
+  try {
+    // Pass the FormData directly to api.post
+    // DO NOT manually set the Content-Type header here
+    const response = await api.post('/api/translate/file', formData, {
+      // headers: {  // <-- REMOVE/COMMENT OUT THIS BLOCK
+      //   'Content-Type': 'multipart/form-data',
+      // },          // <-- REMOVE/COMMENT OUT THIS BLOCK
+      responseType: 'blob', // Keep this: Crucial for file downloads
+    });
+    // Assuming handleFileDownload correctly processes the blob response
+    handleFileDownload(response);
+  } catch (error) {
+    console.error("File translation failed:", error);
+    // Re-throw the error so the component can catch it
+    throw error;
+  }
+}
 export default api;
 
 

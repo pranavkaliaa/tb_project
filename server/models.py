@@ -12,6 +12,7 @@ class UserCreate(BaseModel):
 class UserInDB(BaseModel):
     id: str
     fullName: str
+    role: str
     email: Optional[str] = None
     profile_picture_url: Optional[str] = None
 
@@ -40,3 +41,11 @@ class Table(BaseModel):
     """A class to represent a table with headers and rows."""
     headers: List[str] = Field(description="A list of column headers for the table.")
     rows: List[List[str]] = Field(description="A list of rows, where each row is a list of cell values.")
+
+
+#translation 
+class TranslateTextRequest(BaseModel):
+    """Request model for translating raw text."""
+    content: str = Field(description="The text content to be translated.")
+    target_languages: List[str] = Field(description="A list of target language names (e.g., 'Spanish', 'French').")
+    output_format: str = Field(description="The desired output file format: 'pdf', 'docx', or 'xlsx'.")

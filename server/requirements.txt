@@ -16,3 +16,8 @@ langchain-community
 langchain-core
 pandas
 pydantic[email]
+langchain-ollama
+openpyxl
+python-docx
+reportlab
+pypdf
