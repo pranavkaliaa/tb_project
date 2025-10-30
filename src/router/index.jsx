@@ -1,5 +1,6 @@
-import React, {useEffect} from "react";
-import { BrowserRouter, Routes, Route } from "react-router";
+import React, {useEffect,useContext} from "react";
+import { BrowserRouter, Routes, Route,Navigate } from "react-router";
+import { AuthContext } from "../context/AuthContext";
 import ThemeProvider from "@/layout/provider";
 import WebsiteIntro from "@/pages/Website/Home";
 import NotFoundPage from "@/pages/Website/NotFound";
@@ -68,6 +69,23 @@ const ScrollToTop = (props) => {
   return <>{props.children}</>
 };
 
+const ProtectedRoute = ({ children }) => {
+  const { isAuthenticated,loading } = useContext(AuthContext);
+  const location = useLocation();
+
+  if (loading) {
+    return <div>Loading...</div>; // or spinner
+  }
+
+  if (!isAuthenticated) {
+    // const redirectPath = `${location.pathname}${location.search || ""}`;
+    return <Navigate to={`/login`} replace />;
+  }
+ 
+
+  return children;
+};
+
 function Router() {
     return (
         <BrowserRouter
@@ -92,33 +110,35 @@ function Router() {
                             <Route path="create-account" element={<CreateAccountPage />} />
                             <Route path="forget-password" element={<LoginPageAlt/>}/>
                             <Route path="*" element={<NotFoundPage />} />
+                     
                         
                         <Route path="app">
-                            <Route index element={<AppDashboard />} />
-                            <Route path="documents">
+                            <Route index element={<ProtectedRoute><AppDashboard /></ProtectedRoute>} />
+                            {/* <Route path="documents">
                                 <Route index element={<DocumentsPage />} />
                                 <Route
                                     path="edit/:documentId"
                                     element={<DocumentsEdit />}
                                 />
-                            </Route>
+                            </Route> */}
                             <Route path="profile" element={<ProfilePage />} />
-                            <Route path="packages" element={<PackagesPage />} />
-                            <Route path="faq" element={<FaqPage />} />
+                            {/* <Route path="packages" element={<PackagesPage />} />
+                            <Route path="faq" element={<FaqPage />} /> */}
                             <Route path="templates">
-                                <Route index element={<TemplatesPage />} />
+                                {/* <Route index element={<TemplatesPage />} />
                                 <Route path="writer/:writerslug" element={<TemplatesWriterPage />} ></Route>
-                                <Route path="image" element={<ImageGenerator />} ></Route>
-                                <Route path="image-s2" element={<ImageGeneratorS2 />} ></Route>
+                                <Route path="image" element={<ImageGenerator />} ></Route> */}
+                                {/* <Route path="image-s2" element={<ImageGeneratorS2 />} ></Route>
                                 <Route path="code" element={<CodeGenerator />} ></Route>
                                 <Route path="speech-to-text" element={<SpeechText />} ></Route>
-                                <Route path="chatbot" element={<ChatBot />} ></Route>
-                                <Route path="chatbot-s2" element={<ChatBotS2 />} ></Route>
-                                <Route path="translator" element={<Translator/>}></Route>
-                                <Route path="grammar-checker" element={<GrammarChecker/>}></Route>
-                                <Route path="quiz-generator" element={<QuizGenerator/>}></Route>
+                                <Route path="chatbot" element={<ChatBot />} ></Route> */}
+                                <Route path="chatbot-s2" element={<ProtectedRoute><ChatBotS2 /></ProtectedRoute>} ></Route>
+                                <Route path="translator" element={<ProtectedRoute><Translator/></ProtectedRoute>}></Route>
+                                <Route path="grammar-checker" element={<ProtectedRoute><GrammarChecker/></ProtectedRoute>}></Route>
+                                <Route path="quiz-generator" element={<ProtectedRoute><QuizGenerator/></ProtectedRoute>}></Route>
                             </Route>
                         </Route>
+                        
                         {/* <Route path="admin">
                             <Route index element={<AdminDashboard />} />
                             <Route path="dashboard" element={<AdminDashboard />} />

@@ -22,7 +22,7 @@ function LoginPage() {
     const [checkEmail,setCheckEmail] = useState(false);
     const [checkPassword,setCheckPassword] = useState(false);
     const [passwordValidate,setPasswordValidate] = useState("");
-
+const { setToken } = useContext(AuthContext);
     const [showPassword, setShowPassword] = useState(false);
 
     const handleSubmit = async (e) => {
@@ -44,12 +44,12 @@ setIsLoading(true);
         try {
             const response = await loginUser({ email, password});
             const { token,role} = response.data;
-            setAuthData(token,role);// Update global auth state
+            setAuthData(token);// Update global auth state
             setMessage("Login successful!");
             
             // For regular users, use the existing redirect logic.
-        const redirectPath = searchParams.get('redirect');
-        navigate(redirectPath || '/app/templates/chatbot-s2', { replace: true });
+        // const redirectPath = searchParams.get('redirect');
+        navigate('/app/templates/chatbot-s2');
      // Replace history to prevent resubmission on back
         } catch (error) {
             setMessage(error.response?.data?.detail || "Login failed. Please check your credentials.");
@@ -188,12 +188,12 @@ setIsLoading(true);
                                         </Button>
                                     </div>
                                 </form>
-                                <div className="mt-5 mb-4">
+                                {/* <div className="mt-5 mb-4">
                                     <h6 className="text-slate-400 text-[11px] uppercase text-center font-bold tracking-wider">
                                         Login With
                                     </h6>
-                                </div>
-                                <div className="flex flex-wrap -mx-3">
+                                </div> */}
+                                {/* <div className="flex flex-wrap -mx-3">
                                     <div className="w-1/2 px-3">
                                         <Button
                                             block
@@ -214,7 +214,7 @@ setIsLoading(true);
                                             <span>Facebook</span>
                                         </Button>
                                     </div>
-                                </div>
+                                </div> */}
                             </div>
                         </div>
                     </div>

@@ -25,7 +25,7 @@ const [message,setMessage] = useState();
         const response = await registerUser({fullName,email,password});
         setMessage(response.data.message);
         if(response.data.message){
-            setTimeout(()=>Navigate("/login"),1500)
+            setTimeout(()=>navigate("/login"),1500)
         }
        }catch(err){
         alert("unable to create account");

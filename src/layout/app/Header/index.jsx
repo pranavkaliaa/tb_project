@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useContext } from "react";
 import classNames from "classnames";
 import { Link } from "react-router";
 import Logo from "@/layout/global/Logo";
@@ -14,13 +14,13 @@ import {
     SquaresPlusIcon,
     UserIcon,
 } from "@heroicons/react/24/outline";
-
+import { AuthContext } from "../../../context/AuthContext";
 import { useTheme, useThemeUpdate } from "@/layout/provider";
 
 function Header({mobile, visibility, setVisibility, className,sidebarVisibility, setSidebarVisibility}) {
     const theme = useTheme();
     const themeUpdate = useThemeUpdate();
-
+ const { clearAuthData } = useContext(AuthContext);
     const menuClass = classNames({
         "flex flex-col py-4 xl:py-0 w-64 xl:w-auto fixed xl:transition-none xl:static start-0 top-0 border-e border-slate-200 dark:border-slate-800 xl:border-e-0 bg-white dark:bg-slate-950 z-[1020] h-screen xl:h-auto shrink-0 xl:translate-x-0": true,
         "transition-all": mobile,
@@ -130,7 +130,8 @@ function Header({mobile, visibility, setVisibility, className,sidebarVisibility,
                                                 <NavLink
                                                     to="/login"
                                                     className="flex text-xs px-4 py-2 font-bold text-slate-500 dark:text-slate-400 hover:text-blue-600 hover:dark:text-blue-600 transition-all"
-                                                >
+                                               onClick={clearAuthData}
+                                               >
                                                     <PowerIcon className="w-4 me-2" />
                                                     <span>Logout</span>
                                                 </NavLink>
