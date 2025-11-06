@@ -22,7 +22,7 @@ services:
       - "3003:80"
   demo_project-api:
     build: ./server
-    command: "uv run uvicorn main:app --host 0.0.0.0--port 5004"
+    command: "uv run uvicorn main:app --host 0.0.0.0 --port 5004"
     networks:
       - demo-network
     env_file:
