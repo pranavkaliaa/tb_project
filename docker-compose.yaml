@@ -11,7 +11,7 @@ services:
   demo_project-frontend:
     build:
       context: .
-      # dockerfile: Dockerfile
+      dockerfile: Dockerfile
     networks:
       - demo-network
     
