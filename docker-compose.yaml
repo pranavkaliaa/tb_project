@@ -22,7 +22,6 @@ services:
       - "3003:80"
   demo_project-api:
     build: ./server
-    command: uvicorn main:app --host 0.0.0.0 --port 5000
     networks:
       - demo-network
     env_file:
@@ -33,7 +32,7 @@ services:
       - apparmor:unconfined
     ports:
       # Expose container port 5000 to host port 5000
-      - "5004:5000"
+      - "5004:5004"
 
 networks:
   demo-network:
