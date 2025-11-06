@@ -34,6 +34,10 @@ services:
     ports:
       # Expose container port 5000 to host port 5000
       - "5004:5000"
+
+networks:
+  demo-network:
+    driver: bridge
 # The commented out section below is an example of how to define a PostgreSQL
 # database that your application can use. `depends_on` tells Docker Compose to
 # start the database before your application. The `db-data` volume persists the
