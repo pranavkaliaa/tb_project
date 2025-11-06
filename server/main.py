@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException, Depends, Request, status,UploadFile,File,Form
+from fastapi import FastAPI, HTTPException, Depends, Request, status,UploadFile,File,Form,WebSocketDisconnect,WebSocket,Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse,FileResponse
 from datetime import datetime, timedelta
@@ -26,7 +26,7 @@ from google.api_core import exceptions as gcp_exceptions
 from models import UserInDB, UserCreate, TokenData,ChatCreate,MessageRequest,TableData,FileUploadResponse,IngestTextRequest,TranslateTextRequest
 
 from services.vector_store_handler import ingest_content_to_mongo
-from langchain_handler import  generate_title, stream_llm_response,run_translation_workflow
+from langchain_handler import  generate_title, stream_llm_response,run_translation_workflow_streaming
 from tasks import process_document_task
 from services.exporter import generate_excel_from_json
 
@@ -48,19 +48,21 @@ gcs_rag_docs_bucket_name = None
 gcs_voice_assistant_bucket_path = None
 gcs_img_gen_bucket_path = None
 gcs_img_gen_bucket_name = None
+gcs_translation_bucket_name = None
 gcs_docs_bucket_path = None
 gcs_pics_storage_client = None
 gcs_storage_img_gen_client = None
 gcs_storage_rag_client = None
 gcs_voice_assistant_speech_client = None
 gcs_voice_assistant_text_client = None
+gcs_translation_client = None
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Handles startup and shutdown events for the application."""
-    global gcs_storage_client, gcs_pics_storage_client, gcs_storage_rag_client, gcs_voice_assistant_speech_client, gcs_voice_assistant_text_client, gcs_storage_img_gen_client,aclient
-    global gcs_pics_bucket_path, gcs_pics_bucket_name, gcs_rag_docs_bucket_path, gcs_rag_docs_bucket_name, gcs_voice_assistant_bucket_path, gcs_img_gen_bucket_path, gcs_img_gen_bucket_name
+    global gcs_storage_client, gcs_pics_storage_client, gcs_storage_rag_client, gcs_voice_assistant_speech_client, gcs_voice_assistant_text_client, gcs_storage_img_gen_client,aclient,gcs_translation_bucket_name
+    global gcs_pics_bucket_path, gcs_pics_bucket_name, gcs_rag_docs_bucket_path, gcs_rag_docs_bucket_name, gcs_voice_assistant_bucket_path, gcs_img_gen_bucket_path, gcs_img_gen_bucket_name,gcs_translation_client
 
     print("🔄 Starting FastAPI application...")
     #initalizing database
@@ -75,6 +77,7 @@ async def lifespan(app: FastAPI):
         gcs_pics_bucket_path=os.getenv("GCS_PROFILE_PICS_BUCKET")
         gcs_pics_bucket_name = os.getenv("GCS_BUCKET_NAME")
         gcs_rag_docs_bucket_path= os.getenv("GCS_PROFILE_RAG_BUCKET")
+        gcs_translation_bucket_name=os.getenv("GCS_TRANSLATIONS_BUCKET")
         gcs_rag_docs_bucket_name = os.getenv("GCS_DOCUMENTS_BUCKET")
         gcs_voice_assistant_bucket_path=os.getenv("GCS_VOICE_ASSISTANT")
         gcs_img_gen_bucket_path=os.getenv("GCS_IMG_GEN")
@@ -95,9 +98,15 @@ async def lifespan(app: FastAPI):
 
         if gcs_img_gen_bucket_name and os.path.exists(gcs_img_gen_bucket_path):
             gcs_storage_img_gen_client = storage.Client.from_service_account_json(gcs_img_gen_bucket_path)
-            print("✅ Google Cloud Storage image generation client initialized.")
+            print("✅ Google Cloud Storage translation temp client initialized.")
         else:
             print("⚠️ GCS image generation bucket path is not set or file does not exist. Image generation features will be disabled.")
+        
+        if gcs_translation_bucket_name and os.path.exists(gcs_img_gen_bucket_path):
+            gcs_translation_client = storage.Client.from_service_account_json(gcs_img_gen_bucket_path)
+            print("✅ Google Cloud Storage temp translation storage client initialized.")
+        else:
+            print("⚠️ GCS temp translation storage bucket path is not set or file does not exist. temp translation storage features will be disabled.")
 
         if aclient :
             
@@ -622,91 +631,209 @@ async def ingest_text_content(
         print(f"❌ Text ingestion failed: {e}")
         raise HTTPException(status_code=500, detail=f"Text ingestion failed: {e}")
 
-@app.post("/api/translate/text")
-async def translate_text_endpoint(
-    request: TranslateTextRequest,
-    current_user: UserInDB = Depends(get_current_user)
-):
-    """
-    Translates raw text into multiple languages and returns a file. [cite: 10, 34]
-    """
-    if not request.content or not request.target_languages or not request.output_format:
-        raise HTTPException(status_code=400, detail="Missing required fields: content, target_languages, output_format")
 
-    output_file_path = None
-    try:
-        output_file_path = await run_translation_workflow(
-            target_languages=request.target_languages,
-            output_format=request.output_format,
-            text_content=request.content
-        )
-        
-        filename = os.path.basename(output_file_path)
-        media_type, _ = mimetypes.guess_type(filename)
-        if media_type is None:
-            media_type = "application/octet-stream"
-        
-        # FileResponse will delete the temp file after sending
-        return FileResponse(
-            path=output_file_path,
-            filename=filename,
-            media_type=media_type
-        )
-    except Exception as e:
-        if output_file_path: # Cleanup if something failed before returning
-            shutil.rmtree(os.path.dirname(output_file_path), ignore_errors=True)
-        print(f"❌ Translation failed: {e}")
-        raise HTTPException(status_code=500, detail=f"Translation failed: {e}")
-
-@app.post("/api/translate/file")
-async def translate_file_endpoint(
+@app.post("/api/translate/upload")
+async def upload_translation_file(
     file: UploadFile = File(...),
-    target_languages: List[str] = Form(...),
-    output_format: str = Form(...),
     current_user: UserInDB = Depends(get_current_user)
 ):
     """
-    Translates an uploaded file (PDF, DOCX, XLSX) and returns a file. [cite: 31, 34]
+    Uploads a file to GCS for translation and returns its GCS path.
     """
-    if not file or not target_languages or not output_format:
-        raise HTTPException(status_code=400, detail="Missing required fields: file, target_languages, output_format")
-    
-    # Save uploaded file to a temporary location
-    temp_dir = tempfile.mkdtemp()
-    temp_file_path = os.path.join(temp_dir, file.filename)
-    output_file_path = None
+    if not gcs_translation_client:
+        raise HTTPException(status_code=503, detail="Storage client not initialized.")
     
     try:
-        with open(temp_file_path, "wb") as buffer:
-            shutil.copyfileobj(file.file, buffer)
+        bucket = gcs_translation_client.bucket(gcs_translation_bucket_name)
         
-        # Run the workflow using the *saved* temporary file
-        output_file_path = await run_translation_workflow(
-            target_languages=target_languages,
-            output_format=output_format,
-            file_path=temp_file_path,
-            file_content_type=file.content_type
-        )
+        # Save to a "staging" folder
+        file_extension = os.path.splitext(file.filename)[1]
+        gcs_path = f"translation_staging/{current_user.id}/{uuid.uuid4()}{file_extension}"
         
-        filename = os.path.basename(output_file_path)
-        media_type, _ = mimetypes.guess_type(filename)
-        if media_type is None:
-            media_type = "application/octet-stream"
-
-        # FileResponse will handle cleanup of the *output_file_path*
-        return FileResponse(
-            path=output_file_path,
-            filename=filename,
-            media_type=media_type
-        )
+        blob = bucket.blob(gcs_path)
+        content = await file.read()
+        blob.upload_from_string(content, content_type=file.content_type)
+        
+        return {
+            "message": "File staged successfully",
+            "gcs_path": gcs_path,
+            "content_type": file.content_type
+        }
     except Exception as e:
-        if output_file_path: # Cleanup output dir on error
-            shutil.rmtree(os.path.dirname(output_file_path), ignore_errors=True)
-        print(f"❌ File translation failed: {e}")
-        raise HTTPException(status_code=500, detail=f"File translation failed: {e}")
+        print(f"❌ File staging failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to upload file: {e}")
+
+async def get_current_user_from_token(token: str = Query(...)) -> UserInDB:
+    """Dependency to authenticate WebSocket connections via a query parameter."""
+    credentials_exception = HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Could not validate credentials")
+    try:
+        payload = jwt.decode(token, JWT_SECRET_KEY, algorithms=[ALGORITHM])
+        user_id: str = payload.get("user_id")
+        if user_id is None:
+            raise credentials_exception
+        
+        user_data = await db.user_collection.find_one({"_id": ObjectId(user_id)})
+        if user_data is None:
+            raise credentials_exception
+            
+        # Note: We are skipping session_key check for simplicity in WebSockets
+        # You can add it back if needed by passing session_key in the query too
+        
+        return UserInDB(
+            id=str(user_data["_id"]),
+            fullName=user_data["fullName"],
+            email=user_data.get("email"),
+            role=user_data.get("role"),
+            profile_picture_url=user_data.get("profile_picture_url")
+        )
+    except (jwt.PyJWTError, InvalidId):
+        raise credentials_exception
+
+@app.websocket("/ws/translate")
+async def websocket_translate(
+    websocket: WebSocket,
+    user: UserInDB = Depends(get_current_user_from_token) # Authenticate via token
+):
+    """
+    Handles the streaming translation workflow over a WebSocket.
+    """
+    await websocket.accept()
+    
+    if not gcs_storage_rag_client:
+        await websocket.send_json({"type": "error", "message": "Storage service not available."})
+        await websocket.close()
+        return
+
+    try:
+        # 1. Wait for the job request from the client
+        job_data = await websocket.receive_json()
+        job_type = job_data.get("type")
+
+        # 2. Prepare arguments for the workflow
+        target_languages = job_data.get("target_languages", [])
+        output_format = job_data.get("output_format", "pdf")
+        
+        if not target_languages or not output_format:
+            raise ValueError("Missing target_languages or output_format.")
+
+        workflow_args = {
+            "target_languages": target_languages,
+            "output_format": output_format,
+            "user_id": user.id,
+            "storage_client": gcs_translation_client,
+            "bucket_name": gcs_translation_bucket_name,
+        }
+
+        if job_type == "start_text_translation":
+            workflow_args["text_content"] = job_data.get("content")
+        elif job_type == "start_file_translation":
+            workflow_args["file_gcs_path"] = job_data.get("gcs_path")
+            workflow_args["file_content_type"] = job_data.get("content_type")
+        else:
+            raise ValueError("Invalid job type specified.")
+
+        # 3. Run the streaming workflow and send updates to the client
+        async for update in run_translation_workflow_streaming(**workflow_args):
+            await websocket.send_json(update)
+            
+            # If the job is done (download or error), close the connection
+            if update["type"] == "download_ready" or update["type"] == "error":
+                break
+                
+    except WebSocketDisconnect:
+        print(f"Client {user.id} disconnected.")
+    except Exception as e:
+        print(f"❌ WebSocket Error: {e}")
+        await websocket.send_json({"type": "error", "message": f"An error occurred: {e}"})
     finally:
-        # *Always* clean up the temporary *input* file directory
-        shutil.rmtree(temp_dir, ignore_errors=True)
+        await websocket.close()
+
+
+# @app.post("/api/translate/text")
+# async def translate_text_endpoint(
+#     request: TranslateTextRequest,
+#     current_user: UserInDB = Depends(get_current_user)
+# ):
+#     """
+#     Translates raw text into multiple languages and returns a file. [cite: 10, 34]
+#     """
+#     if not request.content or not request.target_languages or not request.output_format:
+#         raise HTTPException(status_code=400, detail="Missing required fields: content, target_languages, output_format")
+
+#     output_file_path = None
+#     try:
+#         output_file_path = await run_translation_workflow(
+#             target_languages=request.target_languages,
+#             output_format=request.output_format,
+#             text_content=request.content
+#         )
+        
+#         filename = os.path.basename(output_file_path)
+#         media_type, _ = mimetypes.guess_type(filename)
+#         if media_type is None:
+#             media_type = "application/octet-stream"
+        
+#         # FileResponse will delete the temp file after sending
+#         return FileResponse(
+#             path=output_file_path,
+#             filename=filename,
+#             media_type=media_type
+#         )
+#     except Exception as e:
+#         if output_file_path: # Cleanup if something failed before returning
+#             shutil.rmtree(os.path.dirname(output_file_path), ignore_errors=True)
+#         print(f"❌ Translation failed: {e}")
+#         raise HTTPException(status_code=500, detail=f"Translation failed: {e}")
+
+# @app.post("/api/translate/file")
+# async def translate_file_endpoint(
+#     file: UploadFile = File(...),
+#     target_languages: List[str] = Form(...),
+#     output_format: str = Form(...),
+#     current_user: UserInDB = Depends(get_current_user)
+# ):
+#     """
+#     Translates an uploaded file (PDF, DOCX, XLSX) and returns a file. [cite: 31, 34]
+#     """
+#     if not file or not target_languages or not output_format:
+#         raise HTTPException(status_code=400, detail="Missing required fields: file, target_languages, output_format")
+    
+#     # Save uploaded file to a temporary location
+#     temp_dir = tempfile.mkdtemp()
+#     temp_file_path = os.path.join(temp_dir, file.filename)
+#     output_file_path = None
+    
+#     try:
+#         with open(temp_file_path, "wb") as buffer:
+#             shutil.copyfileobj(file.file, buffer)
+        
+#         # Run the workflow using the *saved* temporary file
+#         output_file_path = await run_translation_workflow(
+#             target_languages=target_languages,
+#             output_format=output_format,
+#             file_path=temp_file_path,
+#             file_content_type=file.content_type
+#         )
+        
+#         filename = os.path.basename(output_file_path)
+#         media_type, _ = mimetypes.guess_type(filename)
+#         if media_type is None:
+#             media_type = "application/octet-stream"
+
+#         # FileResponse will handle cleanup of the *output_file_path*
+#         return FileResponse(
+#             path=output_file_path,
+#             filename=filename,
+#             media_type=media_type
+#         )
+#     except Exception as e:
+#         if output_file_path: # Cleanup output dir on error
+#             shutil.rmtree(os.path.dirname(output_file_path), ignore_errors=True)
+#         print(f"❌ File translation failed: {e}")
+#         raise HTTPException(status_code=500, detail=f"File translation failed: {e}")
+#     finally:
+#         # *Always* clean up the temporary *input* file directory
+#         shutil.rmtree(temp_dir, ignore_errors=True)
 
 
 if __name__ == "__main__":

@@ -3,11 +3,11 @@ import Section from "@/layout/global/Section";
 import Container from "@/layout/global/Container";
 
 import UploadZone from "../../../../components/forms/UploadZone";
-import { Languages,ArrowRight ,Trash,FileText, Loader2, Paperclip} from "lucide-react";
+import { Languages,ArrowRight ,Trash,FileText, Loader2, Paperclip,Download} from "lucide-react";
 
 import React,{useState,useRef} from "react";
 import { ChevronUp , ChevronDown} from "lucide-react";
-import { translateText, translateFile } from "@/services/api";
+import { uploadForTranslation, startTranslationStream, handleFileDownload } from "@/services/api";
 import toast from "react-hot-toast";
 import languages from "@/store/language";
 import {
@@ -32,6 +32,15 @@ function Translator(){
   const [outputFormat, setOutputFormat] = useState("pdf"); // [cite: 33]
   const [uploadedFile, setUploadedFile] = useState(null);
   const [isTranslating, setIsTranslating] = useState(false);
+  const [translationStatus, setTranslationStatus] = useState("Ready to translate.");
+  const [translationProgress, setTranslationProgress] = useState(0);
+  const [downloadUrl, setDownloadUrl] = useState(null); // ⬅️ ADD THIS
+  const [downloadFilename, setDownloadFilename] = useState(null); // ⬅️ ADD THIS
+  const ws = useRef(null); 
+  
+  // Get the token (needed for the initial file upload)
+
+
   const fileInputRef = useRef(null); // To trigger file input
   
    const wordCount = insertText.length;
@@ -86,6 +95,13 @@ const handleRemoveFile = () => {
 };
 
 const handleTranslate = async () => {
+    if (isTranslating) return; // Prevent double-clicks
+
+    // --- ✅ START OF CORRECTION ---
+    // Get the token directly from localStorage
+    const token = localStorage.getItem('jwt_token');
+    
+    // Check for languages, file, AND token
     if (selectedLanguages.length === 0) {
         toast.error("Please select at least one target language.");
         return;
@@ -94,44 +110,79 @@ const handleTranslate = async () => {
         toast.error("Please provide text or upload a file to translate.");
         return;
     }
+    if (!token) {
+      toast.error("Authentication error. Please log in again.");
+      return;
+    } // Prevent double-clicks
 
     setIsTranslating(true);
-    toast.loading("Translating, please wait...");
+    setTranslationStatus("Starting...");
+    setTranslationProgress(0);
+    setDownloadUrl(null); // ⬅️ ADD THIS
+    setDownloadFilename(null); // ⬅️ ADD THIS
 
     try {
-        const targetLangs = selectedLanguages.map(lang => lang.value);
+      const jobPayload = {
+        target_languages: selectedLanguages.map(lang => lang.value),
+        output_format: outputFormat,
+      };
 
-        if (uploadedFile) {
-            // --- File Translation Workflow --- [cite: 34]
-            const formData = new FormData();
-            formData.append("file", uploadedFile);
-            targetLangs.forEach(lang => formData.append("target_languages", lang));
-            formData.append("output_format", outputFormat);
-            
-            await translateFile(formData);
-            toast.dismiss();
-            toast.success("Translation complete! Your download has started.");
-
-        } else {
-            // --- Text Translation Workflow --- [cite: 34]
-            const payload = {
-                content: insertText,
-                target_languages: targetLangs,
-                output_format: outputFormat,
-            };
-            
-            await translateText(payload);
-            toast.dismiss();
-            toast.success("Translation complete! Your download has started.");
+      // 1. Define the callbacks for the WebSocket manager
+      const callbacks = {
+        onStatus: (message) => setTranslationStatus(message),
+        onProgress: (value, message) => {
+          setTranslationProgress(value);
+          setTranslationStatus(message);
+        },
+        onDownloadReady: async (url, filename) => { 
+          toast.success("Translation complete!");
+          setTranslationStatus("Download ready.");
+          setTranslationProgress(1); // Set progress to 100%
+          setIsTranslating(false); // No longer "translating"
+          setDownloadUrl(url); // ⬅️ SET THE URL
+          setDownloadFilename(filename); // ⬅️ SET THE FILENAME
+        },
+        onError: (message) => {
+          toast.error(message);
+          setIsTranslating(false);
+        },
+        onClose: () => {
+          console.log("WebSocket closed.");
+          setIsTranslating(false); // Ensure state is reset
         }
+      };
+
+      // 2. Check if we need to upload a file *before* starting the stream
+      if (uploadedFile) {
+        setTranslationStatus("Uploading file...");
+        
+        // This is the one HTTP request we make
+        const { data } = await uploadForTranslation(uploadedFile);
+        
+        // Add file info to the payload
+        jobPayload.type = "start_file_translation";
+        jobPayload.gcs_path = data.gcs_path;
+        jobPayload.content_type = data.content_type;
+
+      } else {
+        // Add text content to the payload
+        jobPayload.type = "start_text_translation";
+        jobPayload.content = insertText;
+      }
+
+      // 3. Start the stream and save the WebSocket object
+      // The `startTranslationStream` function will now automatically
+      // connect, open, and send this payload.
+      ws.current = startTranslationStream(jobPayload, callbacks);
+
     } catch (error) {
-        toast.dismiss();
-        console.error("Translation failed:", error);
-        toast.error(error.response?.data?.detail || "An error occurred during translation.");
-    } finally {
-        setIsTranslating(false);
+      // This will catch errors from the *file upload* step
+      toast.dismiss();
+      console.error("Translation failed:", error);
+      toast.error(error.response?.data?.detail || "Failed to start translation.");
+      setIsTranslating(false);
     }
-};
+  };
 
 
     return(
@@ -224,7 +275,40 @@ const handleTranslate = async () => {
                                             "Translate"
                                         )}
                                     </button>
-                                </div>   
+                                </div> 
+                                {/* ⬇️ ADDED: Progress and Status Display ⬇️ */}
+                                {isTranslating && (
+                                    <div className="mt-6 w-full px-4">
+                                        <p className="text-center text-slate-600 dark:text-slate-300 mb-2">
+                                            {translationStatus}
+                                        </p>
+                                        <div className="w-full bg-gray-200 dark:bg-slate-700 rounded-full h-2.5">
+                                            <div 
+                                                className="bg-blue-500 h-2.5 rounded-full transition-all duration-300 ease-in-out"
+                                                style={{ width: `${translationProgress * 100}%` }}
+                                            ></div>
+                                        </div>
+                                    </div>
+                                )}
+                                {/* ⬆️ END OF ADDITION ⬆️ */}  
+
+                                 
+                                   { !isTranslating && downloadUrl && (
+                                      <div className="mt-6 w-full px-4 flex justify-center">
+                                        <a
+                                          href={downloadUrl}
+                                          download={downloadFilename}
+                                          className="px-6 py-3 flex gap-2 justify-center items-center hover:bg-green-600 rounded-full bg-green-500 text-white transition-colors"
+                                        >
+                                          <Download size={20} />
+                                          Download Translation
+                                        </a>
+                                      </div>
+                                    )
+                                  }
+                                    {
+                                      /* --- ⬆️ END OF BLOCK ⬆️ --- */
+                                    }
 
                                 {/* 🚀 ADDED: Output Format Selection [cite: 33] */}
                                 <div className="py-5 xs:py-7 w-full h-full lg:basis-3/4 border-b lg:border-b-0 lg:border-e border-slate-200 dark:border-slate-800">

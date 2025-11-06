@@ -511,67 +511,175 @@ export const getProfile = () => api.get('/api/user/profile');
 
 
 // translation api
-const handleFileDownload = (response) => {
-  const contentDisposition = response.headers['content-disposition'];
-  let filename = 'translation.zip'; // Default
-  if (contentDisposition) {
-    const filenameMatch = contentDisposition.match(/filename="?(.+?)"?$/);
-    if (filenameMatch && filenameMatch[1]) {
-      filename = filenameMatch[1];
+const handleFileDownload = async (url, filename) => {
+  try {
+    // 1. Fetch the file data from the cross-origin signed URL
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error(`Failed to fetch file: ${response.statusText}`);
     }
+    
+    // 2. Convert the response into a Blob
+    const blob = await response.blob();
+    
+    // 3. Create a same-origin blob URL
+    const blobUrl = window.URL.createObjectURL(blob);
+    
+    // 4. Use the <a> tag trick with the blob URL
+    const link = document.createElement('a');
+    link.href = blobUrl;
+    link.setAttribute('download', filename || 'translation');
+    document.body.appendChild(link);
+    link.click();
+    
+    // 5. Clean up
+    document.body.removeChild(link);
+    
+  
+  } catch (error) {
+    console.error("Download failed:", error);
+    // You can add a toast.error here if you like
+    // toast.error("Download failed. Please try again.");
   }
+};
+// We also export this helper
+export { handleFileDownload };
 
-  const url = window.URL.createObjectURL(new Blob([response.data]));
-  const link = document.createElement('a');
-  link.href = url;
-  link.setAttribute('download', filename);
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  window.URL.revokeObjectURL(url);
+export const uploadForTranslation = (file) => {
+  const formData = new FormData();
+  formData.append('file', file);
+
+  // Use the 'api' instance to automatically include the auth token
+  return api.post('/api/translate/upload', formData, {
+    headers: {
+      'Content-Type': 'multipart/form-data',
+    },
+  });
 };
 
+/**
+ * [NEW] Manages the entire WebSocket translation workflow.
+ * This function creates, manages, and returns the WebSocket object.
+ * * @param {object} jobPayload - The translation job details.
+ * - {string} type - 'start_text_translation' or 'start_file_translation'
+ * - {string[]} target_languages - Array of language names (e.g., ["Spanish"])
+ * - {string} output_format - e.g., "pdf"
+ * - {string} [content] - The text to translate (if type is text)
+ * - {string} [gcs_path] - The file path (if type is file)
+ * - {string} [content_type] - The file mime type (if type is file)
+ * * @param {object} callbacks - An object of callback functions to handle events.
+ * - {function} onStatus - (message: string) => void
+ * - {function} onProgress - (value: number, message: string) => void
+ * - {function} onDownloadReady - (url: string, filename: string) => void
+ * - {function} onError - (message: string) => void
+ * - {function} onClose - () => void
+ * * @returns {WebSocket} The managed WebSocket instance.
+ */
+export const startTranslationStream = (jobPayload, callbacks) => {
+  const token = localStorage.getItem('jwt_token');
+  if (!token) {
+    callbacks.onError("Authentication token not found.");
+    return null;
+  }
+
+  // Construct the WebSocket URL with the token
+  const wsBaseUrl = import.meta.env.VITE_API_BASE_URL.replace(/^http/, 'ws');
+  const wsUrl = `${wsBaseUrl}/ws/translate?token=${token}`;
+
+  const ws = new WebSocket(wsUrl);
+
+  // --- 1. WebSocket OPEN Handler ---
+  // When the connection opens, send the job payload
+  ws.onopen = () => {
+    callbacks.onStatus("Connection open. Starting translation job...");
+    ws.send(JSON.stringify(jobPayload));
+  };
+
+  // --- 2. WebSocket MESSAGE Handler ---
+  // This is where we receive progress updates
+  ws.onmessage = (event) => {
+    try {
+      const data = JSON.parse(event.data);
+
+      switch (data.type) {
+        case "status":
+          callbacks.onStatus(data.message);
+          break;
+        case "progress":
+          callbacks.onProgress(data.value, data.message || "Translating...");
+          break;
+        case "download_ready":
+          callbacks.onDownloadReady(data.url, data.filename);
+          ws.close(); // Job is done, close the socket
+          break;
+        case "error":
+          callbacks.onError(data.message || "An unknown error occurred.");
+          ws.close(); // Job failed, close the socket
+          break;
+        default:
+          console.warn("Unknown WebSocket message type:", data.type);
+      }
+    } catch (err) {
+      console.error("Failed to parse WebSocket message:", event.data, err);
+      callbacks.onError("Received an invalid message from the server.");
+    }
+  };
+
+  // --- 3. WebSocket ERROR Handler ---
+  ws.onerror = (err) => {
+    console.error("WebSocket Error:", err);
+    callbacks.onError("Connection failed. Please try again.");
+  };
+
+  // --- 4. WebSocket CLOSE Handler ---
+  ws.onclose = () => {
+    callbacks.onClose();
+  };
+
+  // Return the WebSocket object so the component can store it
+  return ws;
+};
 /**
  * Sends raw text to be translated and returns a file.
  * @param {object} payload - { content: string, target_languages: string[], output_format: string }
  * @returns {Promise<void>}
  */
-export const translateText = async (payload) => {
-  try {
-    const response = await api.post('/api/translate/text', payload, {
-      responseType: 'blob', // This is crucial for file downloads
-    });
-    handleFileDownload(response);
-  } catch (error) {
-    console.error("Text translation failed:", error);
-    // Re-throw the error so the component can catch it
-    throw error;
-  }
-};
+// export const translateText = async (payload) => {
+//   try {
+//     const response = await api.post('/api/translate/text', payload, {
+//       responseType: 'blob', // This is crucial for file downloads
+//     });
+//     handleFileDownload(response);
+//   } catch (error) {
+//     console.error("Text translation failed:", error);
+//     // Re-throw the error so the component can catch it
+//     throw error;
+//   }
+// };
 
-/**
- * Sends a file to be translated and returns a file.
- * @param {FormData} formData - FormData object containing 'file', 'target_languages', and 'output_format'
- * @returns {Promise<void>}
- */
-export const translateFile = async (formData) => {
-  try {
-    // Pass the FormData directly to api.post
-    // DO NOT manually set the Content-Type header here
-    const response = await api.post('/api/translate/file', formData, {
-      // headers: {  // <-- REMOVE/COMMENT OUT THIS BLOCK
-      //   'Content-Type': 'multipart/form-data',
-      // },          // <-- REMOVE/COMMENT OUT THIS BLOCK
-      responseType: 'blob', // Keep this: Crucial for file downloads
-    });
-    // Assuming handleFileDownload correctly processes the blob response
-    handleFileDownload(response);
-  } catch (error) {
-    console.error("File translation failed:", error);
-    // Re-throw the error so the component can catch it
-    throw error;
-  }
-}
+// /**
+//  * Sends a file to be translated and returns a file.
+//  * @param {FormData} formData - FormData object containing 'file', 'target_languages', and 'output_format'
+//  * @returns {Promise<void>}
+//  */
+// export const translateFile = async (formData) => {
+//   try {
+//     // Pass the FormData directly to api.post
+//     // DO NOT manually set the Content-Type header here
+//     const response = await api.post('/api/translate/file', formData, {
+//       // headers: {  // <-- REMOVE/COMMENT OUT THIS BLOCK
+//       //   'Content-Type': 'multipart/form-data',
+//       // },          // <-- REMOVE/COMMENT OUT THIS BLOCK
+//       responseType: 'blob', // Keep this: Crucial for file downloads
+//     });
+//     // Assuming handleFileDownload correctly processes the blob response
+//     handleFileDownload(response);
+//   } catch (error) {
+//     console.error("File translation failed:", error);
+//     // Re-throw the error so the component can catch it
+//     throw error;
+//   }
+// }
 export default api;
 
 

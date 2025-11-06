@@ -19,5 +19,7 @@ pydantic[email]
 langchain-ollama
 openpyxl
 python-docx
-reportlab
 pypdf
+websockets
+nltk
+langdetect

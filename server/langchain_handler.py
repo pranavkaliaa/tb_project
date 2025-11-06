@@ -19,7 +19,9 @@ import httpx
 import uuid
 from bson import ObjectId
 from google.cloud import storage
-from datetime import datetime
+from datetime import datetime,timedelta
+from dotenv import load_dotenv
+load_dotenv()
 
 #translation imports
 import tempfile 
@@ -29,12 +31,42 @@ import io
 import asyncio
 from openpyxl import Workbook  
 from docx import Document as PythonDocxDocument  
-from reportlab.lib.pagesizes import letter  
-from reportlab.pdfgen import canvas  
-from reportlab.lib.utils import simpleSplit  
-from reportlab.pdfbase import pdfmetrics  
-from reportlab.pdfbase.ttfonts import TTFont
 
+#weasy print
+from weasyprint import HTML, CSS
+
+#nltk
+import nltk
+# --- Language Detection Import ---
+from langdetect import detect, LangDetectException
+
+try:
+    nltk.data.find('tokenizers/punkt')
+except LookupError:
+    print("INFO: NLTK 'punkt' tokenizer not found. Attempting to download...")
+    nltk.download('punkt')
+
+
+NLTK_LANGUAGE_MAP = {
+    'en': 'english',
+    'es': 'spanish',
+    'fr': 'french',
+    'de': 'german',
+    'it': 'italian',
+    'pt': 'portuguese',
+    'nl': 'dutch',
+    'da': 'danish',
+    'fi': 'finnish',
+    'sv': 'swedish',
+    'no': 'norwegian',
+    'pl': 'polish',
+    'ru': 'russian',
+    'cs': 'czech',
+    'et': 'estonian',
+    'sl': 'slovene',
+    'tr': 'turkish',
+    'el': 'greek',
+}
 
 # --- Global Clients and Models (Initialized once to be efficient) ---
 llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.2, streaming=True)
@@ -49,11 +81,10 @@ db = client[DB_NAME]
 docs_collection = db[MONGO_COLLECTION_NAME]
 generated_images_collection = db["generated_images"]
 
-#ollama connections
-gpu_url = os.getenv("YOUR_GPU_SERVER_URL")
-apikey = os.getenv("OLLAMA_API_KEY")
+#GPU MACHINE connections
+apikey = os.getenv("INTERNAL_API_KEY")
 your_headers = {
-    "X-API-Key": apikey
+    "X-Internal-API-Key": apikey
 }
 
 
@@ -360,7 +391,7 @@ def process_and_store_in_mongodb(file_path: str, user_id: str, file_name: str, c
     print(f"Processing {file_name} for chat {chat_id}...")
     loader = PyPDFLoader(file_path)
     documents = loader.load()
-    text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200)
+    text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=300)
     splits = text_splitter.split_documents(documents)
     
     for split in splits:
@@ -392,30 +423,71 @@ async def generate_title(chat_history: List[Dict[str, str]]) -> str:
         return last_message.strip()[:50] + "..." if len(last_message.strip()) > 50 else ""
 
 
-#translation core logic
+# ==============================================================================
+# 5. TRANSLATION CORE LOGIC (NLLB SERVER)
+# ==============================================================================
 
-def create_translation_chain() -> Any:
-    """Creates a chain specifically for high-quality translation using Ollama."""
-    # This prompt instructs the LLM to focus *only* on translation.
-    prompt_template = ChatPromptTemplate.from_messages([
-        ("system", "You are an expert translator. Translate the following text into {target_language}. Provide ONLY the translation, with no extra commentary, explanations, or conversational phrases like 'Here is the translation:'. Just return the translated text."),
-        ("human", "{text}")
-    ])
-    
-    # Use Ollama as specified in the documentation 
-    # Make sure "gpt-oss:20b" model is pulled and served via Ollama
-    translator_model = ChatOllama(model="gpt-oss:20b", base_url=gpu_url,client_kwargs={"headers":your_headers}, temperature=0.1) 
-    
-    return prompt_template | translator_model | StrOutputParser()
+# --- NLLB Translation Dependencies ---
+
+# 1. Read the server URL from your .env file
+NLLB_SERVER_URL = os.getenv("NLLB_SERVER_URL")
+
+# 2. Create a persistent, asynchronous HTTP client
+# We set a long timeout (e.g., 5 minutes) for potentially slow translation chunks.
+api_client = httpx.AsyncClient(base_url=NLLB_SERVER_URL, headers= your_headers ,timeout=300.0)
+
+# 3. Define the Target Language Code Map
+# Maps frontend names (e.g., "Hindi") to NLLB Flores-200 codes
+# You MUST expand this list for every language you support.
+# Find codes here: https://github.com/facebookresearch/flores/blob/main/flores200/README.md#languages-in-flores-200
+TARGET_LANGUAGE_CODE_MAP = {
+    "hindi": "hin_Deva",
+    "spanish": "spa_Latn",
+    "french": "fra_Latn",
+    "german": "deu_Latn",
+    "arabic": "arb_Arab",
+    "russian": "rus_Cyrl",
+    "chinese (simplified)": "zho_Hans",
+    # --- ADD ALL OTHER LANGUAGES YOU SUPPORT HERE ---
+    "english": "eng_Latn", 
+}
+
+# 4. --- NEW: Map langdetect codes to NLLB codes ---
+# Maps langdetect's output (e.g., 'hi') to NLLB codes (e.g., 'hin_Deva')
+LANGDETECT_TO_NLLB_MAP = {
+    'en': 'eng_Latn',
+    'es': 'spa_Latn',
+    'fr': 'fra_Latn',
+    'de': 'deu_Latn',
+    'hi': 'hin_Deva',
+    'ar': 'arb_Arab',
+    'ru': 'rus_Cyrl',
+    'zh-cn': 'zho_Hans', # langdetect code for Chinese (Simplified)
+    'it': 'ita_Latn',
+    'pt': 'por_Latn',
+    'nl': 'nld_Latn',
+    'da': 'dan_Latn',
+    'fi': 'fin_Latn',
+    'sv': 'swe_Latn',
+    'no': 'nob_Latn',
+    'pl': 'pol_Latn',
+    'cs': 'ces_Latn',
+    'et': 'est_Latn',
+    'sl': 'slv_Latn',
+    'tr': 'tur_Latn',
+    'el': 'ell_Grek',
+    # --- ADD MORE AS NEEDED ---
+}
+
 
 def _get_document_loader(file_path: str, content_type: str) -> Any:
     """Returns the correct LangChain document loader based on MIME type."""
     if content_type == "application/pdf":
-        return PyPDFLoader(file_path) # [cite: 12]
+        return PyPDFLoader(file_path)
     elif content_type in ["application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/msword"]:
-        return Docx2txtLoader(file_path) # [cite: 11]
+        return Docx2txtLoader(file_path)
     elif content_type in ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel"]:
-        return UnstructuredExcelLoader(file_path, mode="elements") # [cite: 13]
+        return UnstructuredExcelLoader(file_path, mode="elements")
     else:
         raise ValueError(f"Unsupported file type: {content_type}")
 
@@ -430,24 +502,130 @@ def _load_and_extract_text(file_path: str, content_type: str) -> str:
         print(f"❌ Error loading document {file_path}: {e}")
         raise
 
-async def _translate_text(text: str, target_languages: List[str]) -> Dict[str, str]:
-    """Translates a block of text into multiple languages concurrently."""
-    translation_chain = create_translation_chain()
-    tasks = []
+
+async def _translate_text_task(
+    lang: str, 
+    chunk_content: str, 
+    chunk_index: int, 
+    semaphore: asyncio.Semaphore,
+    source_nllb_code: str  # <-- NEW: Pass detected source language
+) -> tuple:
+    """
+    A helper function that performs a single translation task.
+    It calls your NLLB server, handles errors, and uses a semaphore to limit concurrency.
     
-    # Create an async task for each language translation
-    for lang in target_languages:
-        tasks.append(translation_chain.ainvoke({"text": text, "target_language": lang}))
+    Returns a tuple: (language, chunk_index, translated_text_or_error)
+    """
+    # 1. Get the NLLB code for the TARGET language
+    # We lowercase the language name from the frontend to match our map
+    target_lang_code = TARGET_LANGUAGE_CODE_MAP.get(lang.lower())
+    
+    if not target_lang_code:
+        print(f"❌ No language code found for '{lang}'. Skipping.")
+        failed_text = f"[--- TRANSLATION FAILED: UNSUPPORTED LANGUAGE '{lang}' ---]"
+        return (lang, chunk_index, failed_text)
+
+    # 2. Prepare the request payload for your PyTorch server
+    payload = {
+        "text": chunk_content,
+        "target_language_code": target_lang_code,
+        "source_language_code": source_nllb_code # <-- UPDATED: Use the detected code
+    }
+
+    # 3. Use the semaphore to limit concurrent requests
+    async with semaphore:
+        try:
+            # 4. Call the NLLB Server
+            response = await api_client.post("/translate", json=payload)
+            response.raise_for_status() # Raise an exception for 4xx/5xx errors
+            
+            translated_text = response.json()["translated_text"]
+            return (lang, chunk_index, translated_text) # Success tuple
         
-    # Run all translation tasks in parallel
-    results = await asyncio.gather(*tasks)
+        except httpx.ReadTimeout:
+            print(f"❌ Chunk {chunk_index} for {lang} TIMED OUT.")
+            failed_text = f"[--- CHUNK {chunk_index+1} FAILED (Timeout) ---]\n{chunk_content}"
+            return (lang, chunk_index, failed_text) # Failure tuple
+        except Exception as e:
+            print(f"❌ Chunk {chunk_index} for {lang} FAILED: {e}")
+            failed_text = f"[--- CHUNK {chunk_index+1} FAILED ---]\n{chunk_content}"
+            return (lang, chunk_index, failed_text) # Failure tuple
+
+async def _translate_text_streaming(
+    chunks: List[Document], 
+    target_languages: List[str], 
+    source_nllb_code: str  # <-- NEW: Receive detected source language
+) -> AsyncGenerator[Dict[str, Any], None]:
+    """
+    Translates all document chunks for all target languages in parallel.
+    This function calls the `_translate_text_task` helper to perform the work.
     
-    # Return a dictionary like {'Spanish': 'Hola...', 'French': 'Bonjour...'}
-    return {lang: result for lang, result in zip(target_languages, results)}
+    It yields progress updates for the WebSocket connection.
+    """
+    if not NLLB_SERVER_URL:
+        print("❌ FATAL: NLLB_SERVER_URL is not set in your .env file.")
+        yield {"type": "error", "message": "Translation server is not configured."}
+        return
+
+    total_chunks = len(chunks)
+    total_tasks = total_chunks * len(target_languages)
+    
+    # This dictionary will store the translated chunks in the correct order
+    # e.g., translations['Hindi'][0] = "translated chunk 0"
+    translations = {lang: [None] * total_chunks for lang in target_languages}
+    
+    # Set how many requests to send to your GPU server at once.
+    # Start with a low number (like 5) and increase it if your server can handle more.
+    CONCURRENCY_LIMIT = 2
+    semaphore = asyncio.Semaphore(CONCURRENCY_LIMIT)
+
+    # 1. Create a list of all tasks to run
+    tasks = []
+    for lang in target_languages:
+        for chunk_index, chunk in enumerate(chunks):
+            tasks.append(
+                _translate_text_task(
+                    lang, 
+                    chunk.page_content, 
+                    chunk_index, 
+                    semaphore,
+                    source_nllb_code  # <-- NEW: Pass code to task
+                )
+            )
+
+    # 2. Execute tasks in parallel and yield progress as they complete
+    completed_tasks = 0
+    yield {
+        "type": "status", 
+        "message": f"Starting {total_tasks} translation tasks..."
+    }
+    
+    for task_future in asyncio.as_completed(tasks):
+        # Wait for the *next* task to finish, whichever one it is
+        lang, chunk_index, translated_text = await task_future
+        
+        # Store the result in the correct slot
+        translations[lang][chunk_index] = translated_text
+        
+        # Report progress back to the frontend
+        completed_tasks += 1
+        progress_percentage = completed_tasks / total_tasks
+        yield {
+            "type": "progress", 
+            "status": "Translating...", 
+            "value": progress_percentage, 
+            "message": f"Completed {completed_tasks}/{total_tasks} tasks"
+        }
+        
+    # 3. All tasks are done. Send the final results.
+    yield {"type": "status", "message": "All tasks complete. Assembling translations..."}
+    
+    # Send the final dictionary of chunk lists
+    yield {"type": "complete", "translations": translations}
+
 
 def _save_to_xlsx(translations: Dict[str, str], file_path: str):
     """Saves translations to an Excel file, each language on a new sheet."""
-    # [cite: 21]
     wb = Workbook()
     if "Sheet" in wb.sheetnames:
         wb.remove(wb["Sheet"])
@@ -470,117 +648,258 @@ def _save_to_docx(translations: Dict[str, str], file_path: str):
         doc.add_page_break()
     doc.save(file_path)
 
-def _save_to_pdf(translations: Dict[str, str], file_path: str):
-    """Saves translations to a PDF file, each language on a new page."""
-    # NOTE: For multi-language support, you MUST have a font file that
-    # supports all the characters (e.g., DejaVuSans.ttf).
-    # Download it and place it in your project directory.
-    try:
-        pdfmetrics.registerFont(TTFont('NotoSansDevanagari-Regular', 'NotoSansDevanagari-Regular.ttf'))
-        FONT_NAME = 'NotoSansDevanagari-Regular'
-    except:
-        print("⚠️ WARNING: NotoSansDevanagari-Regular.ttf not found. Using default Helvetica. Special characters may not render.")
-        FONT_NAME = 'Helvetica'
-
-    c = canvas.Canvas(file_path, pagesize=letter)
-    width, height = letter
-    margin = 50
-    text_width = width - 2 * margin
+def _save_to_pdf(translations: Dict[str, List[str]], file_path: str):
+    """
+    Saves translations to a PDF file using WeasyPrint for correct
+    complex script (Devanagari) rendering.
+    """
     
-    for lang, text in translations.items():
-        c.setFont(FONT_NAME, 16)
-        c.drawString(margin, height - margin, lang)
-        c.setFont(FONT_NAME, 10)
-        
-        y = height - margin - 30
-        for line in text.split('\n'):
-            wrapped_lines = simpleSplit(line, FONT_NAME, 10, text_width)
-            if not wrapped_lines: wrapped_lines = ['']
+    # --- 1. FONT REGISTRATION ---
+    # We use the NotoSans font, as it's very reliable
+    FONT_NAME = 'NotoSansDevanagari-Regular'
+    FONT_FILE = 'NotoSansDevanagari-Regular.ttf'
+    
+    font_path = os.path.abspath(FONT_FILE)
+    if not os.path.exists(font_path):
+        full_path = os.path.abspath(FONT_FILE)
+        print(f"!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
+        print(f"❌ CRITICAL ERROR: Font file not found at {full_path}")
+        print(f"Please download '{FONT_FILE}' and place it in this directory.")
+        print(f"!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
+        raise FileNotFoundError(f"Required font file '{FONT_FILE}' not found at {full_path}.")
+
+    # --- 2. Create the CSS for styling and font embedding ---
+    # We use an @font-face rule to tell WeasyPrint to use our local font
+    font_face_css = f"""
+    @font-face {{
+        font-family: 'DevanagariFont';
+        src: url('file://{font_path}');
+    }}
+    body {{
+        font-family: 'DevanagariFont', sans-serif;
+        font-size: 10pt;
+        line-height: 1.4;
+    }}
+    h1 {{
+        font-family: 'DevanagariFont', sans-serif;
+        font-size: 16pt;
+        margin-bottom: 6px;
+    }}
+    p {{
+        margin-bottom: 4px;
+        /* This tells the renderer to wrap words correctly */
+        word-wrap: break-word; 
+    }}
+    .chunk-spacer {{
+        /* Adds a small space between text chunks */
+        height: 12px; 
+    }}
+    .page-break {{
+        /* This forces a new page after each language */
+        page-break-after: always;
+    }}
+    """
+
+    # --- 3. Build the HTML content ---
+    html_content = "<html><head><meta charset='utf-8'></head><body>"
+    
+    for lang, chunks in translations.items():
+        # Add the language heading
+        html_content += f"<h1>{lang}</h1>"
+
+        # Process chunk by chunk
+        for chunk in chunks:
+            # Split the chunk into paragraphs (on newlines)
+            for paragraph_text in chunk.split('\n'):
+                if paragraph_text.strip(): # Don't add empty lines
+                    # Escape HTML special characters
+                    p_text_escaped = paragraph_text.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+                    html_content += f"<p>{p_text_escaped}</p>"
             
-            for wrap_line in wrapped_lines:
-                if y < margin + 20: # Page break
-                    c.showPage()
-                    c.setFont(FONT_NAME, 16)
-                    c.drawString(margin, height - margin, f"{lang} (continued)")
-                    c.setFont(FONT_NAME, 10)
-                    y = height - margin - 30
-                
-                c.drawString(margin, y, wrap_line)
-                y -= 12
-        
-        c.showPage() # New page for next language
-    c.save()
+            # Add a small visual space between the original document chunks
+            html_content += "<div class='chunk-spacer'></div>"
+
+        # Add a page break after each language is finished
+        html_content += "<div class='page-break'></div>"
+
+    html_content += "</body></html>"
+
+    # --- 4. Create CSS object ---
+    css = CSS(string=font_face_css)
+    
+    # --- 5. Render the PDF ---
+    print(f"INFO: Building PDF with WeasyPrint at {file_path}...")
+    HTML(string=html_content).write_pdf(file_path, stylesheets=[css])
+    print(f"✅ WeasyPrint PDF build complete.")
 
 def _create_zip_archive(files: List[str], zip_path: str) -> str:
     """Creates a zip archive from a list of file paths."""
-    # [cite: 48]
     with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as zipf:
         for file in files:
             zipf.write(file, arcname=os.path.basename(file))
     return zip_path
 
-async def run_translation_workflow(
+async def run_translation_workflow_streaming(
     target_languages: List[str],
     output_format: str,
+    user_id: str, # We need this to create a unique GCS path
+    storage_client: storage.Client, # Pass the GCS client
+    bucket_name: str, # Pass the bucket name
     text_content: str = None,
-    file_path: str = None,
+    file_gcs_path: str = None, # Use GCS path instead of local path
     file_content_type: str = None
-) -> str:
+) -> AsyncGenerator[Dict[str, Any], None]:
     """
-    Main orchestrator for the translation process.
-    Returns the file path to the final artifact (e.g., 'result.zip', 'result.pdf').
+    Main streaming orchestrator. Loads, chunks, translates, saves to GCS,
+    and yields progress updates.
     """
-    if not text_content and not file_path:
-        raise ValueError("Either text_content or file_path must be provided.")
-        
-    # 1. Get Source Text
-    if text_content:
-        source_text = text_content
-    else:
-        source_text = _load_and_extract_text(file_path, file_content_type)
-
-    # 2. Translate Text
-    translations = await _translate_text(source_text, target_languages)
     
-    # 3. Format and Save Output
+    # --- 1. Get Source Text ---
+    source_text = ""
     temp_dir = tempfile.mkdtemp()
     
     try:
-        # Case 1: XLSX format (always a single file) [cite: 21]
+        if text_content:
+            source_text = text_content
+            yield {"type": "status", "message": f"Translating {len(source_text)} characters."}
+        
+        elif file_gcs_path:
+            yield {"type": "status", "message": f"Loading file {file_gcs_path} from storage..."}
+            # Download file from GCS to a temp location for processing
+            bucket = storage_client.bucket(bucket_name)
+            blob = bucket.blob(file_gcs_path)
+            if not blob.exists():
+                raise FileNotFoundError(f"File not found in GCS: {file_gcs_path}")
+                
+            temp_file_path = os.path.join(temp_dir, os.path.basename(file_gcs_path))
+            blob.download_to_filename(temp_file_path)
+            
+            source_text = _load_and_extract_text(temp_file_path, file_content_type)
+            yield {"type": "status", "message": f"Extracted {len(source_text)} chars from file."}
+        
+        else:
+            raise ValueError("Either text_content or file_gcs_path must be provided.")
+        
+        if not source_text.strip():
+            raise ValueError("The source text or document is empty.")
+
+        # --- 2. NEW: Detect Source Language ---
+        source_nllb_code = "eng_Latn" # Default to English
+        try:
+            # Detect from a sample of the text for efficiency
+            detected_lang_code = detect(source_text[:2000]) 
+            # Default to English if the detected code isn't in our map
+            source_nllb_code = LANGDETECT_TO_NLLB_MAP.get(detected_lang_code, "eng_Latn") 
+            print(f"INFO: Detected source language: {detected_lang_code} (using NLLB code: {source_nllb_code})")
+            yield {"type": "status", "message": f"Detected source language: {detected_lang_code}"}
+        except LangDetectException:
+            print("WARNING: Could not detect source language, defaulting to English.")
+            yield {"type": "status", "message": "Could not detect source language, defaulting to English."}
+
+
+        # --- 3. NEW: Robust Chunking with RecursiveCharacterTextSplitter ---
+        yield {"type": "status", "message": "Splitting text into manageable chunks..."}
+
+        text_splitter = RecursiveCharacterTextSplitter(
+            chunk_size=1000,    # Create smaller chunks (safer for model)
+            chunk_overlap=150,  # Add 150-char overlap to maintain context
+            separators=["\n\n", "\n", ". ", " ", ""] # Standard separators
+        )
+        
+        chunks_text = text_splitter.split_text(source_text)
+        chunks = [Document(page_content=chunk) for chunk in chunks_text]
+
+        yield {"type": "status", "message": f"Split source text into {len(chunks)} smart chunks."}
+        if not chunks:
+            raise ValueError("Text content is empty or could not be chunked.")
+
+        # --- 4. Translate Chunks (Streaming) ---
+        translations_chunked = None # This will be {lang: [chunk1, ...]}
+        async for progress_update in _translate_text_streaming(
+            chunks, 
+            target_languages, 
+            source_nllb_code  # <-- NEW: Pass the detected code
+        ):
+            if progress_update["type"] == "progress":
+                yield progress_update  # Pass progress straight to the client
+            elif progress_update["type"] == "complete":
+                translations_chunked = progress_update["translations"]
+            else:
+                yield progress_update # Pass other statuses
+        
+        if translations_chunked is None:
+            raise ValueError("Translation failed to produce results.")
+
+        yield {"type": "status", "message": "All translations complete. Generating output file..."}
+
+        # Create a *joined* version for DOCX and XLSX
+        translations_joined = {
+            lang: "\n\n".join(chunk_list) 
+            for lang, chunk_list in translations_chunked.items()
+        }
+
+        # --- 5. Format and Save Output (to GCS) ---
+        
+        output_file_path = ""
+        
         if output_format == "xlsx":
             output_file_path = os.path.join(temp_dir, "translation.xlsx")
-            _save_to_xlsx(translations, output_file_path)
-            return output_file_path
+            await asyncio.to_thread(_save_to_xlsx, translations_joined, output_file_path)
 
-        # Case 2: Single language (always a single file)
-        if len(target_languages) == 1:
+        elif len(target_languages) == 1:
             file_name = f"translation.{output_format}"
             output_file_path = os.path.join(temp_dir, file_name)
             if output_format == "docx":
-                _save_to_docx(translations, output_file_path)
+                await asyncio.to_thread(_save_to_docx, translations_joined, output_file_path)
             elif output_format == "pdf":
-                _save_to_pdf(translations, output_file_path)
-            return output_file_path
-
-        # Case 3: Multiple languages for PDF/DOCX (requires ZIP) [cite: 19, 20]
-        else:
+                await asyncio.to_thread(_save_to_pdf, translations_chunked, output_file_path)
+        
+        else: # Multiple languages for PDF/DOCX -> ZIP
             individual_files = []
-            for lang, text in translations.items():
+            for lang, text_joined in translations_joined.items():
                 file_name = f"translation_{lang}.{output_format}"
                 file_path = os.path.join(temp_dir, file_name)
                 
                 if output_format == "docx":
-                    _save_to_docx({lang: text}, file_path)
+                    await asyncio.to_thread(_save_to_docx, {lang: text_joined}, file_path)
                 elif output_format == "pdf":
-                    _save_to_pdf({lang: text}, file_path)
-                
+                    lang_chunked = {lang: translations_chunked[lang]}
+                    await asyncio.to_thread(_save_to_pdf, lang_chunked, file_path)
+                    
                 individual_files.append(file_path)
             
-            zip_file_path = os.path.join(temp_dir, "translations.zip")
-            _create_zip_archive(individual_files, zip_file_path)
-            return zip_file_path # Return path to zip file
+            output_file_path = os.path.join(temp_dir, "translations.zip")
+            await asyncio.to_thread(_create_zip_archive, individual_files, output_file_path)
+
+        yield {"type": "status", "message": "File created. Uploading to secure storage..."}
+
+        # --- 6. Upload final file to GCS ---
+        final_bucket = storage_client.bucket(os.getenv("GCS_TRANSLATIONS_BUCKET"))
+        destination_blob_name = f"translations/{user_id}/{uuid.uuid4()}_{os.path.basename(output_file_path)}"
+        
+        blob = final_bucket.blob(destination_blob_name)
+        blob.upload_from_filename(output_file_path)
+        
+        file_name = os.path.basename(output_file_path)
+        disposition = f"attachment; filename=\"{file_name}\""
+
+        download_url = blob.generate_signed_url(
+            version="v4",
+            expiration=timedelta(hours=1),
+            method="GET",
+            response_disposition=disposition
+        )
+        
+        yield {
+            "type": "download_ready", 
+            "url": download_url,
+            "filename": file_name
+        }
 
     except Exception as e:
-        shutil.rmtree(temp_dir)
-        print(f"❌ Error during file formatting: {e}")
-        raise
+        print(f"❌ Streaming translation workflow failed: {e}")
+        yield {"type": "error", "message": str(e)}
+    
+    finally:
+        # *Always* clean up the temporary directory
+        shutil.rmtree(temp_dir, ignore_errors=True)

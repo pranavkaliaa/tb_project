@@ -18,7 +18,20 @@ services:
     ports:
       # Expose container port 80 to host port 3001
       - "3003:80"
-
+  demo_api:
+    build: ./server
+    command: uvicorn main:app --host 0.0.0.0 --port 5000
+    networks:
+      - staging-network
+    env_file:
+      - ./.env
+    volumes:
+      - ./keys:/app/keys
+    security_opt:
+      - apparmor:unconfined
+    ports:
+      # Expose container port 5000 to host port 5000
+      - "5004:5000"
 # The commented out section below is an example of how to define a PostgreSQL
 # database that your application can use. `depends_on` tells Docker Compose to
 # start the database before your application. The `db-data` volume persists the
