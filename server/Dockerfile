@@ -1,6 +1,14 @@
 FROM python:3.12-slim 
 COPY --from=ghcr.io/astral-sh/uv:0.9.2 /uv /uvx /bin/
 WORKDIR /app
+RUN apt-get update && apt-get install -y \
+    libpango-1.0-0 \
+    libharfbuzz0b \
+    libcairo2 \
+    libgdk-pixbuf-2.0-0 \
+    libpangoft2-1.0-0 \
+    # Clean up the apt cache afterward to keep the image size small
+    && rm -rf /var/lib/apt/lists/*
 
 COPY pyproject.toml .
 COPY uv.lock .
