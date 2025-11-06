@@ -12,6 +12,8 @@ services:
     build:
       context: .
       # dockerfile: Dockerfile
+    networks:
+      - demo-network
     
     security_opt:
       - apparmor:unconfined
@@ -22,7 +24,7 @@ services:
     build: ./server
     command: uvicorn main:app --host 0.0.0.0 --port 5000
     networks:
-      - staging-network
+      - demo-network
     env_file:
       - ./.env
     volumes:
