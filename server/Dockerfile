@@ -10,8 +10,7 @@ RUN apt-get update && apt-get install -y \
     libgdk-pixbuf-2.0-0 \
     libpangoft2-1.0-0 \
     # Clean up the apt cache afterward to keep the image size small
-    && rm -rf /var/lib/apt/lists/* \
-    && fc-cache -fv
+    && rm -rf /var/lib/apt/lists/* 
 
 COPY pyproject.toml .
 COPY uv.lock .
@@ -20,6 +19,7 @@ COPY .python-version .
 RUN uv sync --locked
 
 COPY . .
+RUN fc-cache -fv
 
 EXPOSE 5004
 
