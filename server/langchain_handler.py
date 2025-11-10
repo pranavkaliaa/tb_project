@@ -671,17 +671,13 @@ def _save_to_pdf(translations: Dict[str, List[str]], file_path: str):
     # --- 2. Create the CSS for styling and font embedding ---
     # We use an @font-face rule to tell WeasyPrint to use our local font
     font_face_css = f"""
-    @font-face {{
-        font-family: 'DevanagariFont';
-        src: url('file://{font_path}');
-    }}
     body {{
-        font-family: 'DevanagariFont', sans-serif;
+        font-family: 'Noto Sans Devanagari', sans-serif;
         font-size: 10pt;
         line-height: 1.4;
     }}
     h1 {{
-        font-family: 'DevanagariFont', sans-serif;
+        font-family: 'Noto Sans Devanagari', sans-serif;
         font-size: 16pt;
         margin-bottom: 6px;
     }}

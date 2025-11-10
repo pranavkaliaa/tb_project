@@ -12,6 +12,10 @@ RUN apt-get update && apt-get install -y \
     # Clean up the apt cache afterward to keep the image size small
     && rm -rf /var/lib/apt/lists/* 
 
+RUN mkdir -p /usr/local/share/fonts/
+COPY NotoSansDevanagari-Regular.ttf /usr/local/share/fonts/
+RUN fc-cache -fv
+
 COPY pyproject.toml .
 COPY uv.lock .
 COPY .python-version .
@@ -19,7 +23,7 @@ COPY .python-version .
 RUN uv sync --locked
 
 COPY . .
-RUN fc-cache -fv
+
 
 EXPOSE 5004
 
