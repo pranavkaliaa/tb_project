@@ -13,8 +13,23 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/* 
 
 RUN mkdir -p /usr/local/share/fonts/
-COPY NotoSansDevanagari-Regular.ttf /usr/local/share/fonts/
+COPY fonts/TiroDevanagariHindi-Regular.ttf /usr/local/share/fonts/
+COPY fonts/NotoSansBengali-Regular.ttf /usr/local/share/fonts/
+COPY fonts/NotoSansGujarati-Regular.ttf /usr/local/share/fonts/
+COPY fonts/NotoSansMalayalam-Regular.ttf /usr/local/share/fonts/
+COPY fonts/NotoSansTamil-Regular.ttf /usr/local/share/fonts/
+COPY fonts/NotoSansTelugu-Regular.ttf /usr/local/share/fonts/
+COPY fonts/NotoSansKannada-Regular.ttf /usr/local/share/fonts/
+COPY fonts/NotoSansJP-Regular.ttf /usr/local/share/fonts/
+COPY fonts/NotoSansKR-Regular.ttf /usr/local/share/fonts/
+COPY fonts/NotoSansThai-Regular.ttf /usr/local/share/fonts/
+COPY fonts/NotoSansThai-Regular.ttf /usr/local/share/fonts/
+COPY fonts/NotoNaskhArabic-Regular.ttf /usr/local/share/fonts/
+COPY fonts/NotoSerifTibetan-Regular.ttf /usr/local/share/fonts/
+COPY fonts/NotoSansOriya-Regular.ttf /usr/local/share/fonts/
+COPY fonts/NotoSansGurmukhi-Regular.ttf /usr/local/share/fonts/
 RUN fc-cache -fv
+
 
 COPY pyproject.toml .
 COPY uv.lock .
