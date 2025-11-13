@@ -1,6 +1,6 @@
 from pydantic import BaseModel,EmailStr, Field
 from typing import  Optional, List
-
+from datetime import datetime
 
 
 class UserCreate(BaseModel):
@@ -42,6 +42,23 @@ class Table(BaseModel):
     headers: List[str] = Field(description="A list of column headers for the table.")
     rows: List[List[str]] = Field(description="A list of rows, where each row is a list of cell values.")
 
+#superadmin
+class UserSelectionResponse(BaseModel):
+    id: str
+    fullName: str
+    email: EmailStr
+    role: str
+
+class UserListResponse(BaseModel):
+    id: str
+    name: str  # Corresponds to fullName
+    email: EmailStr
+    phoneNo :Optional[str] = None
+    role: str
+    country: Optional[str] = None
+    avatar: Optional[str] = None # Corresponds to profile_picture_url
+    joined: datetime # Corresponds to created_at
+    status: str # e.g., 'active'
 
 #translation 
 class TranslateTextRequest(BaseModel):

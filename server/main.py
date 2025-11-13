@@ -23,12 +23,13 @@ from dotenv import load_dotenv
 #google imports
 from google.cloud import storage
 from google.api_core import exceptions as gcp_exceptions
-from models import UserInDB, UserCreate, TokenData,ChatCreate,MessageRequest,TableData,FileUploadResponse,IngestTextRequest,TranslateTextRequest
+from models import UserInDB, UserCreate, TokenData,ChatCreate,MessageRequest,TableData,FileUploadResponse,IngestTextRequest,UserSelectionResponse,UserListResponse
 
 from services.vector_store_handler import ingest_content_to_mongo
 from langchain_handler import  generate_title, stream_llm_response,run_translation_workflow_streaming
 from tasks import process_document_task
 from services.exporter import generate_excel_from_json
+from dateutil.relativedelta import relativedelta
 
 load_dotenv()
 
@@ -208,6 +209,135 @@ async def get_current_user(request: Request) -> UserInDB:
         profile_picture_url=user_data.get("profile_picture_url")
         )
 
+#superadmin 
+async def get_current_superadmin_user(current_user: UserInDB = Depends(get_current_user)):
+    """
+    Dependency to ensure the current user is an admin.
+    Raises a 403 Forbidden error if the user is not an admin.
+    """
+    # NOTE: You can change "admin" to "superadmin" or whatever role you use.
+    if current_user.role != "superadmin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: This resource is for administrators only."
+        )
+    return current_user
+
+
+def serialize_user_for_admin_list(user_doc):
+    """Formats user data from MongoDB for the admin frontend."""
+    
+    return {
+        "id": str(user_doc["_id"]),
+        "name": user_doc.get("fullName", "N/A"),
+        "email": user_doc.get("email"),
+        "role": user_doc["role"],
+        "status": "active" # Assuming all registered users are active
+    }
+
+#superadmin api endpoints
+@app.get("/api/superadmin/dashboard-stats")
+async def get_superadmin_dashboard_stats(
+    current_admin: UserInDB = Depends(get_current_superadmin_user)
+):
+    """
+    Provides statistics and recent user data for the superadmin dashboard.
+    """
+    if not db.db_connected:
+        raise HTTPException(status_code=503, detail="Database not connected.")
+
+    now = datetime.utcnow()
+    
+    # Calculate date ranges for stats
+    start_of_this_month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    start_of_next_month = start_of_this_month + relativedelta(months=1)
+    start_of_last_month = start_of_this_month - relativedelta(months=1)
+    start_of_this_year = now.replace(month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
+
+    # Base query to exclude other admins
+    base_query = {"role": {"$ne": "superadmin"}}
+
+    try:
+        # Count new users for this month, last month, and this year
+        this_month_count = await db.user_collection.count_documents({
+            **base_query, "created_at": {"$gte": start_of_this_month, "$lt": start_of_next_month}
+        })
+        last_month_count = await db.user_collection.count_documents({
+            **base_query, "created_at": {"$gte": start_of_last_month, "$lt": start_of_this_month}
+        })
+        this_year_count = await db.user_collection.count_documents({
+            **base_query, "created_at": {"$gte": start_of_this_year}
+        })
+
+        # Get the 5 most recent users for the dashboard table
+        recent_users_cursor = db.user_collection.find(base_query).sort("created_at", -1).limit(5)
+        recent_users_list = [
+            serialize_user_for_admin_list(user) async for user in recent_users_cursor
+        ]
+
+        return {
+            "user_stats": {
+                "thisMonth": this_month_count,
+                "lastMonth": last_month_count,
+                "thisYear": this_year_count,
+            },
+            "recent_users": recent_users_list
+        }
+    except Exception as e:
+        print(f"❌ Error fetching superadmin dashboard stats: {e}")
+        raise HTTPException(status_code=500, detail="Could not retrieve dashboard statistics.")
+
+
+@app.get("/api/superadmin/users", response_model=List[UserListResponse])
+async def get_all_users_for_admin(
+    current_admin: UserInDB = Depends(get_current_superadmin_user)
+):
+    """
+    Provides a list of all non-superadmin users, sorted by most recently joined.
+    """
+    if not db.db_connected:
+        raise HTTPException(status_code=503, detail="Database not connected.")
+    
+    try:
+        users_cursor = db.user_collection.find({"role": {"$ne": "superadmin"}}).sort("created_at", -1)
+        # Use the same serializer to ensure consistent data format
+        users_list = [serialize_user_for_admin_list(user) async for user in users_cursor]
+
+            
+        return users_list
+    except Exception as e:
+        print(f"❌ Error fetching all users for admin: {e}")
+        raise HTTPException(status_code=500, detail="Could not retrieve user list.")
+
+@app.get("/api/superadmin/users/all", response_model=List[UserSelectionResponse])
+async def get_all_users_selection(
+    current_admin: UserInDB = Depends(get_current_superadmin_user)
+):
+    """
+    Provides a list of all users (excluding superadmins) for notification selection.
+    """
+    if not db.db_connected:
+        raise HTTPException(status_code=503, detail="Database not connected.")
+    
+    try:
+        users_cursor = db.user_collection.find(
+            {"role": {"$ne": "superadmin"}},
+            {"_id": 1, "fullName": 1, "email": 1, "role": 1,"organization_name":1} # Projection
+        )
+        users_list = [
+            {
+                "id": str(user["_id"]),
+                "fullName": user.get("fullName"),
+                "email": user.get("email"),
+                "role": user.get("role"),
+                "organization_name": user.get("organization_name")
+            }
+            async for user in users_cursor
+        ]
+        return users_list
+    except Exception as e:
+        print(f"❌ Error fetching all users for selection: {e}")
+        raise HTTPException(status_code=500, detail="Could not retrieve user list for notifications.")
 
 @app.post('/api/register')
 async def register(user_data: UserCreate):
