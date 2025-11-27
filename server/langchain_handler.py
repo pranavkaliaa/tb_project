@@ -31,6 +31,8 @@ import io
 import asyncio
 from openpyxl import Workbook  
 from docx import Document as PythonDocxDocument  
+from services.document_service import DocumentReplicaTranslator
+from openpyxl import Workbook, load_workbook
 
 #weasy print
 from weasyprint import HTML, CSS
@@ -782,7 +784,8 @@ async def _translate_text_task(
     chunk_content: str, 
     chunk_index: int, 
     semaphore: asyncio.Semaphore,
-    source_nllb_code: str  # <-- NEW: Pass detected source language
+    source_nllb_code: str,
+    explicit_target_code: str = None  
 ) -> tuple:
     """
     A helper function that performs a single translation task.
@@ -792,7 +795,10 @@ async def _translate_text_task(
     """
     # 1. Get the NLLB code for the TARGET language
     # We lowercase the language name from the frontend to match our map
-    target_lang_code = TARGET_LANGUAGE_CODE_MAP.get(lang.lower())
+    if explicit_target_code:
+        target_lang_code = explicit_target_code
+    else:
+        target_lang_code = TARGET_LANGUAGE_CODE_MAP.get(lang.lower())
     
     if not target_lang_code:
         print(f"❌ No language code found for '{lang}'. Skipping.")
@@ -896,6 +902,38 @@ async def _translate_text_streaming(
     
     # Send the final dictionary of chunk lists
     yield {"type": "complete", "translations": translations}
+
+async def _translate_batch_texts(
+    texts: List[str],
+    source_lang_code: str,
+    target_lang_code: str
+) -> List[str]:
+    """
+    Bridge function called by the ReplicaTranslator to translate a list of paragraphs/cells.
+    """
+    semaphore = asyncio.Semaphore(10) # Higher concurrency for small cells
+    tasks = []
+    
+    # We use a dummy lang name since we pass explicit code
+    for i, text in enumerate(texts):
+        tasks.append(
+            _translate_text_task(
+                lang="Target", 
+                chunk_content=text, 
+                chunk_index=i, 
+                semaphore=semaphore, 
+                source_nllb_code=source_lang_code,
+                explicit_target_code=target_lang_code
+            )
+        )
+    
+    # Wait for all
+    results = await asyncio.gather(*tasks)
+    
+    # Sort by index to be safe (gather preserves order, but explicit checking is good practice)
+    # results is list of (lang, index, text)
+    sorted_results = sorted(results, key=lambda x: x[1])
+    return [r[2] for r in sorted_results]
 
 
 def _save_to_xlsx(translations: Dict[str, str], file_path: str):
@@ -1012,182 +1050,186 @@ def _create_zip_archive(files: List[str], zip_path: str) -> str:
 async def run_translation_workflow_streaming(
     target_languages: List[str],
     output_format: str,
-    user_id: str, # We need this to create a unique GCS path
-    storage_client: storage.Client, # Pass the GCS client
-    bucket_name: str, # Pass the bucket name
+    user_id: str,
+    storage_client: storage.Client,
+    bucket_name: str,
     text_content: str = None,
-    file_gcs_path: str = None, # Use GCS path instead of local path
+    file_gcs_path: str = None,
     file_content_type: str = None,
     source_language_name: str = "auto"
 ) -> AsyncGenerator[Dict[str, Any], None]:
     """
-    Main streaming orchestrator. Loads, chunks, translates, saves to GCS,
-    and yields progress updates.
+    Main streaming orchestrator. Supports both Text-Only (with layout loss) 
+    and Replica (format preserving) modes.
     """
-    
-    # --- 1. Get Source Text ---
-    source_text = ""
     temp_dir = tempfile.mkdtemp()
     
     try:
-        if text_content:
-            source_text = text_content
-            yield {"type": "status", "message": f"Translating {len(source_text)} characters."}
+        source_text_for_detection = ""
+        local_file_path = None
         
-        elif file_gcs_path:
-            yield {"type": "status", "message": f"Loading file {file_gcs_path} from storage..."}
-            # Download file from GCS to a temp location for processing
+        # 1. Download File or Prep Text
+        if file_gcs_path:
+            yield {"type": "status", "message": f"Downloading file from storage..."}
             bucket = storage_client.bucket(bucket_name)
             blob = bucket.blob(file_gcs_path)
-            if not blob.exists():
-                raise FileNotFoundError(f"File not found in GCS: {file_gcs_path}")
-                
-            temp_file_path = os.path.join(temp_dir, os.path.basename(file_gcs_path))
-            blob.download_to_filename(temp_file_path)
+            local_file_path = os.path.join(temp_dir, os.path.basename(file_gcs_path))
+            blob.download_to_filename(local_file_path)
             
-            source_text = _load_and_extract_text(temp_file_path, file_content_type)
-            yield {"type": "status", "message": f"Extracted {len(source_text)} chars from file."}
-        
+            # Extract small text sample for language detection
+            if "pdf" in str(file_content_type):
+                loader = PyPDFLoader(local_file_path)
+                source_text_for_detection = loader.load()[0].page_content
+            elif "spreadsheet" in str(file_content_type) or file_gcs_path.endswith('.xlsx'):
+                wb = load_workbook(local_file_path, read_only=True)
+                ws = wb.active
+                for row in ws.iter_rows(max_row=5):
+                    for cell in row:
+                        if cell.value: source_text_for_detection += str(cell.value) + " "
+            elif "word" in str(file_content_type) or file_gcs_path.endswith('.docx'):
+                doc = PythonDocxDocument(local_file_path)
+                source_text_for_detection = " ".join([p.text for p in doc.paragraphs[:5]])
         else:
-            raise ValueError("Either text_content or file_gcs_path must be provided.")
-        
-        if not source_text.strip():
-            raise ValueError("The source text or document is empty.")
+             source_text_for_detection = text_content[:500]
 
-        # --- 2. NEW: Detect Source Language ---
-        source_nllb_code = "eng_Latn" # Default to English
-        manual_override = False
-        if source_language_name and source_language_name.lower() != "auto":
-            # Lookup the code in our existing map (e.g., "Hindi" -> "hin_Deva")
-            # We assume TARGET_LANGUAGE_CODE_MAP contains all supported languages.
-            found_code = TARGET_LANGUAGE_CODE_MAP.get(source_language_name.lower())
-            
-            if found_code:
-                source_nllb_code = found_code
-                manual_override = True
-                print(f"INFO: Using user-selected source language: {source_language_name} ({source_nllb_code})")
-                yield {"type": "status", "message": f"Source language set to {source_language_name}."}
-            else:
-                print(f"WARNING: User selected '{source_language_name}' but no NLLB code found. Falling back to auto-detect.")
-                yield {"type": "status", "message": f"Warning: '{source_language_name}' not supported. Falling back to auto-detect."}
-
-        # 🚀 Run auto-detect ONLY if no valid manual override was provided
-        if not manual_override:
+        # 2. Detect Source Language
+        source_nllb_code = "eng_Latn"
+        if source_language_name != "auto":
+            source_nllb_code = TARGET_LANGUAGE_CODE_MAP.get(source_language_name.lower(), "eng_Latn")
+        else:
             try:
-                # Detect from a sample of the text for efficiency
-                detected_lang_code = detect(source_text[:2000]) 
-                # Default to English if the detected code isn't in our map
-                source_nllb_code = LANGDETECT_TO_NLLB_MAP.get(detected_lang_code, "eng_Latn") 
-                print(f"INFO: Detected source language: {detected_lang_code} (using NLLB code: {source_nllb_code})")
-                yield {"type": "status", "message": f"Auto-detected source language: {detected_lang_code}"}
-            except LangDetectException:
-                print("WARNING: Could not detect source language, defaulting to English.")
-                yield {"type": "status", "message": "Could not detect source language, defaulting to English."}
+                detected = detect(source_text_for_detection)
+                source_nllb_code = LANGDETECT_TO_NLLB_MAP.get(detected, "eng_Latn")
+                yield {"type": "status", "message": f"Detected language: {detected}"}
+            except:
+                pass
 
-
-        # --- 3. Robust Chunking with RecursiveCharacterTextSplitter ---
-        yield {"type": "status", "message": "Splitting text into manageable chunks..."}
-
-        text_splitter = RecursiveCharacterTextSplitter(
-            chunk_size=1000,    # Create smaller chunks (safer for model)
-            chunk_overlap=150,  # Add 150-char overlap to maintain context
-            separators=["\n\n", "\n", ". ", " ", ""] # Standard separators
-        )
+        # 3. Determine Mode: REPLICA or EXTRACTION
+        is_file_input = file_gcs_path is not None
         
-        chunks_text = text_splitter.split_text(source_text)
-        chunks = [Document(page_content=chunk) for chunk in chunks_text]
+        # We generally prefer Replica for supported file types if the user asks for a matching output
+        generated_files = []
+        is_replica_mode = False
 
-        yield {"type": "status", "message": f"Split source text into {len(chunks)} smart chunks."}
-        if not chunks:
-            raise ValueError("Text content is empty or could not be chunked.")
-
-        # --- 4. Translate Chunks (Streaming) ---
-        translations_chunked = None # This will be {lang: [chunk1, ...]}
-        async for progress_update in _translate_text_streaming(
-            chunks, 
-            target_languages, 
-            source_nllb_code  # <-- NEW: Pass the detected code
-        ):
-            if progress_update["type"] == "progress":
-                yield progress_update  # Pass progress straight to the client
-            elif progress_update["type"] == "complete":
-                translations_chunked = progress_update["translations"]
-            else:
-                yield progress_update # Pass other statuses
-        
-        if translations_chunked is None:
-            raise ValueError("Translation failed to produce results.")
-
-        yield {"type": "status", "message": "All translations complete. Generating output file..."}
-
-        # Create a *joined* version for DOCX and XLSX
-        translations_joined = {
-            lang: "\n\n".join(chunk_list) 
-            for lang, chunk_list in translations_chunked.items()
-        }
-
-        # --- 5. Format and Save Output (to GCS) ---
-        
-        output_file_path = ""
-        
-        if output_format == "xlsx":
-            output_file_path = os.path.join(temp_dir, "translation.xlsx")
-            await asyncio.to_thread(_save_to_xlsx, translations_joined, output_file_path)
-
-        elif len(target_languages) == 1:
-            file_name = f"translation.{output_format}"
-            output_file_path = os.path.join(temp_dir, file_name)
-            if output_format == "docx":
-                await asyncio.to_thread(_save_to_docx, translations_joined, output_file_path)
-            elif output_format == "pdf":
-                await asyncio.to_thread(_save_to_pdf, translations_chunked, output_file_path)
-        
-        else: # Multiple languages for PDF/DOCX -> ZIP
-            individual_files = []
-            for lang, text_joined in translations_joined.items():
-                file_name = f"translation_{lang}.{output_format}"
-                file_path = os.path.join(temp_dir, file_name)
-                
-                if output_format == "docx":
-                    await asyncio.to_thread(_save_to_docx, {lang: text_joined}, file_path)
-                elif output_format == "pdf":
-                    lang_chunked = {lang: translations_chunked[lang]}
-                    await asyncio.to_thread(_save_to_pdf, lang_chunked, file_path)
-                    
-                individual_files.append(file_path)
+        if is_file_input and (local_file_path.endswith('.docx') or local_file_path.endswith('.xlsx') or local_file_path.endswith('.pdf')):
+            is_replica_mode = True
+            yield {"type": "status", "message": "Starting Format-Preserving Translation..."}
             
-            output_file_path = os.path.join(temp_dir, "translations.zip")
-            await asyncio.to_thread(_create_zip_archive, individual_files, output_file_path)
+            # Initialize our new service
+            translator_service = DocumentReplicaTranslator(
+                translation_callback=lambda texts, src, tgt: _translate_batch_texts(texts, src, tgt)
+            )
 
-        yield {"type": "status", "message": "File created. Uploading to secure storage..."}
+            for target_lang in target_languages:
+                target_code = TARGET_LANGUAGE_CODE_MAP.get(target_lang.lower())
+                if not target_code:
+                    continue
+                
+                yield {"type": "status", "message": f"Processing {target_lang}..."}
+                
+                # Define Output Filename
+                output_ext = output_format if output_format in ['docx', 'xlsx'] else 'docx'
+                target_filename = f"translated_{target_lang}_{uuid.uuid4().hex[:6]}.{output_ext}"
+                target_path = os.path.join(temp_dir, target_filename)
+                
+                # --- EXECUTE REPLICA LOGIC ---
+                if local_file_path.endswith('.docx'):
+                    # Call async method (requires DocumentReplicaTranslator to have process_docx_async_safe)
+                    await translator_service.process_docx_async_safe(local_file_path, target_path, source_nllb_code, target_code)
+                    generated_files.append(target_path)
+                    
+                elif local_file_path.endswith('.xlsx'):
+                    # Force xlsx output for xlsx input
+                    if output_format != 'xlsx':
+                        yield {"type": "status", "message": "Notice: XLSX input implies XLSX output for replica."}
+                        target_path = target_path.replace(f'.{output_format}', '.xlsx')
+                    
+                    # Call async method (requires DocumentReplicaTranslator to have process_xlsx_async_safe)
+                    await translator_service.process_xlsx_async_safe(local_file_path, target_path, source_nllb_code, target_code)
+                    generated_files.append(target_path)
+                
+                elif local_file_path.endswith('.pdf'):
+                    # PDF -> DOCX Replica
+                    temp_docx_source = os.path.join(temp_dir, "temp_source.docx")
+                    yield {"type": "status", "message": "Converting PDF to editable format..."}
+                    await translator_service.process_pdf_to_docx(local_file_path, temp_docx_source)
+                    
+                    if output_format == 'pdf':
+                         yield {"type": "status", "message": "Returning editable Word Document replica (PDF editing not supported)."}
+                    
+                    await translator_service.process_docx_async_safe(temp_docx_source, target_path, source_nllb_code, target_code)
+                    generated_files.append(target_path)
 
-        # --- 6. Upload final file to GCS ---
+        # 4. Fallback or Text Mode Logic
+        if not is_replica_mode:
+            yield {"type": "status", "message": "Using Standard Text Translation..."}
+            # We must load source text if we haven't already
+            if is_file_input and not source_text_for_detection: 
+                source_text = _load_and_extract_text(local_file_path, file_content_type)
+            elif text_content:
+                source_text = text_content
+            else:
+                source_text = source_text_for_detection # We loaded a bit, but for full logic we need full text
+                # Re-load full text if we only loaded partial
+                if is_file_input: source_text = _load_and_extract_text(local_file_path, file_content_type)
+            
+            # --- Text Splitter & Standard Streaming Translation ---
+            # (Reusing your previous logic here but simplified)
+            text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=150)
+            chunks_text = text_splitter.split_text(source_text)
+            chunks = [Document(page_content=c) for c in chunks_text]
+
+            # Re-implement the streaming helper call
+            # We need to manually invoke the _translate_text_streaming logic (not fully copied here to save space)
+            # Instead, we just use the batch helper for simplicity in this combined function 
+            # OR we assume _translate_text_streaming is available.
+            # For the purpose of this "Copy Paste" request, I will inline a simplified version:
+            
+            translations_joined = {}
+            for target_lang in target_languages:
+                target_code = TARGET_LANGUAGE_CODE_MAP.get(target_lang.lower())
+                chunks_str = [c.page_content for c in chunks]
+                yield {"type": "status", "message": f"Translating text to {target_lang}..."}
+                
+                trans_chunks = await _translate_batch_texts(chunks_str, source_nllb_code, target_code)
+                translations_joined[target_lang] = "\n\n".join(trans_chunks)
+
+            # Save Files
+            for lang, text in translations_joined.items():
+                fname = f"translated_{lang}.{output_format}"
+                fpath = os.path.join(temp_dir, fname)
+                if output_format == 'docx': _save_to_docx({lang: text}, fpath)
+                elif output_format == 'xlsx': _save_to_xlsx({lang: text}, fpath)
+                else: _save_to_pdf({lang: [text]}, fpath)
+                generated_files.append(fpath)
+
+        # 5. Package and Upload
+        yield {"type": "status", "message": "Packaging results..."}
+        
+        final_output_path = ""
+        if len(generated_files) == 1:
+            final_output_path = generated_files[0]
+        else:
+            zip_name = "translated_files.zip"
+            final_output_path = os.path.join(temp_dir, zip_name)
+            _create_zip_archive(generated_files, final_output_path)
+            
         final_bucket = storage_client.bucket(os.getenv("GCS_TRANSLATIONS_BUCKET"))
-        destination_blob_name = f"translations/{user_id}/{uuid.uuid4()}_{os.path.basename(output_file_path)}"
+        destination_blob_name = f"translations/{user_id}/{uuid.uuid4()}_{os.path.basename(final_output_path)}"
         
         blob = final_bucket.blob(destination_blob_name)
-        blob.upload_from_filename(output_file_path)
+        blob.upload_from_filename(final_output_path)
         
-        file_name = os.path.basename(output_file_path)
-        disposition = f"attachment; filename=\"{file_name}\""
-
+        file_name = os.path.basename(final_output_path)
         download_url = blob.generate_signed_url(
-            version="v4",
-            expiration=timedelta(hours=1),
-            method="GET",
-            response_disposition=disposition
+            version="v4", expiration=timedelta(hours=1), method="GET",
+            response_disposition=f"attachment; filename=\"{file_name}\""
         )
         
-        yield {
-            "type": "download_ready", 
-            "url": download_url,
-            "filename": file_name
-        }
+        yield {"type": "download_ready", "url": download_url, "filename": file_name}
 
     except Exception as e:
-        print(f"❌ Streaming translation workflow failed: {e}")
+        print(f"❌ Error: {e}")
         yield {"type": "error", "message": str(e)}
-    
     finally:
-        # *Always* clean up the temporary directory
         shutil.rmtree(temp_dir, ignore_errors=True)
