@@ -1017,7 +1017,8 @@ async def run_translation_workflow_streaming(
     bucket_name: str, # Pass the bucket name
     text_content: str = None,
     file_gcs_path: str = None, # Use GCS path instead of local path
-    file_content_type: str = None
+    file_content_type: str = None,
+    source_language_name: str = "auto"
 ) -> AsyncGenerator[Dict[str, Any], None]:
     """
     Main streaming orchestrator. Loads, chunks, translates, saves to GCS,
@@ -1055,19 +1056,36 @@ async def run_translation_workflow_streaming(
 
         # --- 2. NEW: Detect Source Language ---
         source_nllb_code = "eng_Latn" # Default to English
-        try:
-            # Detect from a sample of the text for efficiency
-            detected_lang_code = detect(source_text[:2000]) 
-            # Default to English if the detected code isn't in our map
-            source_nllb_code = LANGDETECT_TO_NLLB_MAP.get(detected_lang_code, "eng_Latn") 
-            print(f"INFO: Detected source language: {detected_lang_code} (using NLLB code: {source_nllb_code})")
-            yield {"type": "status", "message": f"Detected source language: {detected_lang_code}"}
-        except LangDetectException:
-            print("WARNING: Could not detect source language, defaulting to English.")
-            yield {"type": "status", "message": "Could not detect source language, defaulting to English."}
+        manual_override = False
+        if source_language_name and source_language_name.lower() != "auto":
+            # Lookup the code in our existing map (e.g., "Hindi" -> "hin_Deva")
+            # We assume TARGET_LANGUAGE_CODE_MAP contains all supported languages.
+            found_code = TARGET_LANGUAGE_CODE_MAP.get(source_language_name.lower())
+            
+            if found_code:
+                source_nllb_code = found_code
+                manual_override = True
+                print(f"INFO: Using user-selected source language: {source_language_name} ({source_nllb_code})")
+                yield {"type": "status", "message": f"Source language set to {source_language_name}."}
+            else:
+                print(f"WARNING: User selected '{source_language_name}' but no NLLB code found. Falling back to auto-detect.")
+                yield {"type": "status", "message": f"Warning: '{source_language_name}' not supported. Falling back to auto-detect."}
+
+        # 🚀 Run auto-detect ONLY if no valid manual override was provided
+        if not manual_override:
+            try:
+                # Detect from a sample of the text for efficiency
+                detected_lang_code = detect(source_text[:2000]) 
+                # Default to English if the detected code isn't in our map
+                source_nllb_code = LANGDETECT_TO_NLLB_MAP.get(detected_lang_code, "eng_Latn") 
+                print(f"INFO: Detected source language: {detected_lang_code} (using NLLB code: {source_nllb_code})")
+                yield {"type": "status", "message": f"Auto-detected source language: {detected_lang_code}"}
+            except LangDetectException:
+                print("WARNING: Could not detect source language, defaulting to English.")
+                yield {"type": "status", "message": "Could not detect source language, defaulting to English."}
 
 
-        # --- 3. NEW: Robust Chunking with RecursiveCharacterTextSplitter ---
+        # --- 3. Robust Chunking with RecursiveCharacterTextSplitter ---
         yield {"type": "status", "message": "Splitting text into manageable chunks..."}
 
         text_splitter = RecursiveCharacterTextSplitter(

@@ -29,6 +29,7 @@ function Translator(){
   const [active,setActive] = useState(false);
   const [insertText,setInsertText] = useState("");
   const [selectedLanguages, setSelectedLanguages] = useState([]);
+  const [sourceLanguage, setSourceLanguage] = useState({ value: "auto", label: "Auto Detect" });
   const [outputFormat, setOutputFormat] = useState("pdf"); // [cite: 33]
   const [uploadedFile, setUploadedFile] = useState(null);
   const [isTranslating, setIsTranslating] = useState(false);
@@ -48,7 +49,13 @@ function Translator(){
     value: lang.name,
     label: lang.name,
   }));
-
+    const sourceOptions = [
+    { value: "auto", label: "Auto Detect (Default)" },
+    ...languages.map((lang) => ({
+        value: lang.name,
+        label: lang.name,
+    }))
+  ];
     const handleChange = (selectedOptions) => {
     setSelectedLanguages(selectedOptions);
     console.log("Selected payload:", selectedOptions);
@@ -125,6 +132,7 @@ const handleTranslate = async () => {
       const jobPayload = {
         target_languages: selectedLanguages.map(lang => lang.value),
         output_format: outputFormat,
+        source_language: sourceLanguage ? sourceLanguage.value : "auto"
       };
 
       // 1. Define the callbacks for the WebSocket manager
@@ -346,6 +354,25 @@ const handleTranslate = async () => {
                                             />
                                             <Label htmlFor="format-xlsx" className="ml-2">XLSX (Excel)</Label>
                                         </div>
+                                    </div>
+                                </div>
+                                <div className="py-5 xs:py-7 w-full h-full lg:basis-3/4 border-b lg:border-b-0 lg:border-e border-slate-200 dark:border-slate-800">
+                                    <div className="flex flex-col gap-3">
+                                        <Label htmlFor="sourceLanguage" className="mb-2">
+                                            <span className="text-lg">Source Language</span>
+                                        </Label>
+                                        <Select
+                                            id="sourceLanguage"
+                                            components={animatedComponents}
+                                            options={sourceOptions}
+                                            value={sourceLanguage}
+                                            onChange={setSourceLanguage}
+                                            placeholder="Auto Detect"
+                                            menuPortalTarget={document.body}
+                                            styles={{
+                                                menuPortal: (base) => ({ ...base, zIndex: 9999 }),
+                                            }}
+                                        />
                                     </div>
                                 </div>
 

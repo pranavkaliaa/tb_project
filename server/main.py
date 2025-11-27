@@ -842,6 +842,7 @@ async def websocket_translate(
         # 2. Prepare arguments for the workflow
         target_languages = job_data.get("target_languages", [])
         output_format = job_data.get("output_format", "pdf")
+        source_language = job_data.get("source_language", "auto")
         
         if not target_languages or not output_format:
             raise ValueError("Missing target_languages or output_format.")
@@ -852,6 +853,7 @@ async def websocket_translate(
             "user_id": user.id,
             "storage_client": gcs_translation_client,
             "bucket_name": gcs_translation_bucket_name,
+            "source_language_name": source_language
         }
 
         if job_type == "start_text_translation":
