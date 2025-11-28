@@ -1,7 +1,8 @@
 import os
 import asyncio
-from typing import List, Any, Callable, Dict
+from typing import List, Any, Callable, Dict, Optional
 from docx import Document
+from docx.enum.text import WD_BREAK
 from openpyxl import load_workbook
 from pdf2docx import Converter
 
@@ -26,27 +27,48 @@ class DocumentReplicaTranslator:
     # DOCX PROCESSING
     # =========================================================================
 
-    async def process_docx_async_safe(self, input_path: str, output_path: str, source_lang_code: str, target_lang_code: str):
+    async def process_docx_async_safe(self, input_path: str, output_path: str, source_lang_code: str, target_lang_code: str, status_callback: Optional[Callable] = None):
         """
         Safe async wrapper that:
-        1. Extracts text from DOCX (runs in thread).
-        2. Translates text (runs in async event loop).
-        3. Applies translation and saves DOCX (runs in thread).
+        1. Extracts text, splitting multiline paragraphs (like TOCs).
+        2. Detects and preserves PAGE BREAKS.
+        3. Translates chunks in BATCHES to report progress.
+        4. Reassembles text with correct formatting.
         """
         
         # Step 1: Extraction (Sync wrapper)
         extraction_data = await asyncio.to_thread(self._extract_docx_data, input_path)
-        text_containers = extraction_data['containers']
-        texts = extraction_data['texts']
         doc_obj = extraction_data['doc']
+        text_map = extraction_data['map'] # List of dicts with text and metadata
+        texts_to_translate = extraction_data['texts'] # Flat list of strings
 
-        # Step 2: Translation (Async)
-        if texts:
-            # Call the callback provided by the main handler
-            translated_texts = await self.translate_texts(texts, source_lang_code, target_lang_code)
+        # Step 2: Translation (Async with Batching)
+        translated_flat_list = []
+        if texts_to_translate:
+            total_items = len(texts_to_translate)
+            batch_size = 20  # Translate 20 lines at a time
+            
+            for i in range(0, total_items, batch_size):
+                batch = texts_to_translate[i : i + batch_size]
+                
+                # Report Progress
+                if status_callback:
+                    progress = min(100, int((i / total_items) * 100))
+                    await status_callback({
+                        "type": "progress",
+                        "status": f"Translating document part {i + 1}/{total_items}...",
+                        "value": progress/100
+                    })
+
+                # Translate this batch
+                batch_results = await self.translate_texts(batch, source_lang_code, target_lang_code)
+                translated_flat_list.extend(batch_results)
             
             # Step 3: Replacement & Save (Sync wrapper)
-            await asyncio.to_thread(self._apply_docx_and_save, doc_obj, text_containers, translated_texts, output_path)
+            if status_callback:
+                await status_callback({"type": "status", "message": "Applying formatting, page breaks, and saving..."})
+                
+            await asyncio.to_thread(self._apply_docx_formatting_and_save, doc_obj, text_map, translated_flat_list, output_path)
         else:
             # Just save extraction if nothing to translate
             await asyncio.to_thread(doc_obj.save, output_path)
@@ -54,38 +76,165 @@ class DocumentReplicaTranslator:
         return output_path
 
     def _extract_docx_data(self, input_path):
-        """Internal sync method to extract text containers from DOCX."""
+        """
+        Extracts paragraphs and detects PAGE BREAKS using XML inspection.
+        """
         doc = Document(input_path)
-        text_containers = []
+        text_map = [] 
         texts_to_translate = []
 
         def collect(paragraph):
-            text = paragraph.text.strip()
-            # Filter: must contain at least one letter to be worth translating
-            if text and any(c.isalpha() for c in text):
-                text_containers.append(paragraph)
-                texts_to_translate.append(text)
+            raw_text = paragraph.text
+            
+            # --- PAGE BREAK DETECTION ---
+            # 1. Check Paragraph-level property (Standard "Page Break Before")
+            has_para_break = paragraph.paragraph_format.page_break_before
+            
+            # 2. Check Run-level hard breaks (Ctrl+Enter)
+            # FIX: We check the underlying XML because 'break_type' is not a read-attribute
+            has_run_break = False
+            for r in paragraph.runs:
+                # Look for <w:br w:type="page"/> in the XML
+                if 'type="page"' in r._element.xml and 'br' in r._element.xml:
+                    has_run_break = True
+                    break
+            
+            # Split by newline for TOC/Multiline fixes
+            lines = raw_text.split('\n')
+            valid_lines = []
+            for line in lines:
+                if line.strip() and any(c.isalnum() for c in line):
+                    valid_lines.append(line)
+            
+            if valid_lines:
+                text_map.append({
+                    'obj': paragraph, 
+                    'count': len(valid_lines),
+                    'has_para_break': has_para_break,
+                    'has_run_break': has_run_break
+                })
+                texts_to_translate.extend(valid_lines)
 
-        # 1. Main Paragraphs
+        # 1. Main Body Paragraphs
         for paragraph in doc.paragraphs:
             collect(paragraph)
             
-        # 2. Tables
+        # 2. Main Body Tables
         for table in doc.tables:
-            for row in table.rows:
-                for cell in row.cells:
-                    for paragraph in cell.paragraphs:
-                        collect(paragraph)
-                        
-        return {'doc': doc, 'containers': text_containers, 'texts': texts_to_translate}
+            self._iter_table_items(table, collect)
 
-    def _apply_docx_and_save(self, doc, containers, translated_texts, output_path):
-        """Internal sync method to apply text and save DOCX."""
-        for container, t_text in zip(containers, translated_texts):
-            # Assigning to .text replaces the content while generally keeping paragraph style
-            container.text = t_text
+        # 3. Headers and Footers
+        for section in doc.sections:
+            for header in [section.header, section.first_page_header, section.even_page_header]:
+                if header:
+                    for paragraph in header.paragraphs:
+                        collect(paragraph)
+                    for table in header.tables:
+                        self._iter_table_items(table, collect)
+            for footer in [section.footer, section.first_page_footer, section.even_page_footer]:
+                if footer:
+                    for paragraph in footer.paragraphs:
+                        collect(paragraph)
+                    for table in footer.tables:
+                        self._iter_table_items(table, collect)
+
+        return {'doc': doc, 'map': text_map, 'texts': texts_to_translate}
+
+    def _iter_table_items(self, table, collect_func):
+        """Recursive helper to iterate over tables."""
+        for row in table.rows:
+            for cell in row.cells:
+                for paragraph in cell.paragraphs:
+                    collect_func(paragraph)
+                for nested_table in cell.tables:
+                    self._iter_table_items(nested_table, collect_func)
+
+    def _apply_docx_formatting_and_save(self, doc, text_map, translated_texts, output_path):
+        """
+        Reconstructs the paragraphs and RESTORES PAGE BREAKS.
+        """
+        current_idx = 0
+        
+        for item in text_map:
+            paragraph = item['obj']
+            count = item['count']
+            has_para_break = item['has_para_break']
+            has_run_break = item['has_run_break']
+            
+            chunk = translated_texts[current_idx : current_idx + count]
+            current_idx += count
+            
+            if not chunk:
+                continue
+
+            combined_text = "\n".join(chunk)
+            
+            # Apply text and style
+            self._set_paragraph_text_preserving_style(paragraph, combined_text)
+            
+            # --- RESTORE PAGE BREAKS ---
+            # 1. Restore Paragraph Property
+            if has_para_break:
+                paragraph.paragraph_format.page_break_before = True
+            
+            # 2. Restore Hard Break (append to the last run)
+            if has_run_break:
+                if paragraph.runs:
+                    paragraph.runs[-1].add_break(WD_BREAK.PAGE)
+
         doc.save(output_path)
 
+    def _set_paragraph_text_preserving_style(self, paragraph, new_text):
+        """
+        Captures style, clears paragraph, and re-applies text with explicit Format Breaks.
+        """
+        if not paragraph.runs:
+            paragraph.text = new_text
+            return
+
+        # 1. Capture Style
+        style_data = {}
+        ref_run = paragraph.runs[0]
+        
+        for r in paragraph.runs:
+            if r.text.strip():
+                ref_run = r
+                break
+        
+        style_data['bold'] = ref_run.bold
+        style_data['italic'] = ref_run.italic
+        style_data['underline'] = ref_run.underline
+        style_data['font_name'] = ref_run.font.name
+        style_data['font_size'] = ref_run.font.size
+        style_data['color'] = ref_run.font.color.rgb if ref_run.font.color else None
+        style_data['highlight'] = ref_run.font.highlight_color
+
+        # 2. Clear content
+        for _ in range(len(paragraph.runs)):
+            p = paragraph._p
+            if p.r_lst:
+                p.remove(p.r_lst[0])
+
+        # 3. Add new text with Newline handling
+        lines = new_text.split('\n')
+        total_lines = len(lines)
+
+        for i, line in enumerate(lines):
+            new_run = paragraph.add_run(line)
+            
+            try:
+                new_run.bold = style_data['bold']
+                new_run.italic = style_data['italic']
+                new_run.underline = style_data['underline']
+                if style_data['font_name']: new_run.font.name = style_data['font_name']
+                if style_data['font_size']: new_run.font.size = style_data['font_size']
+                if style_data['color']: new_run.font.color.rgb = style_data['color']
+                if style_data['highlight']: new_run.font.highlight_color = style_data['highlight']
+            except Exception:
+                pass 
+
+            if i < total_lines - 1:
+                new_run.add_break()
     # =========================================================================
     # XLSX PROCESSING
     # =========================================================================
@@ -119,7 +268,6 @@ class DocumentReplicaTranslator:
         for sheet in wb.worksheets:
             for row in sheet.iter_rows():
                 for cell in row:
-                    # Check if cell is string and not a formula
                     if cell.data_type == 's' and cell.value:
                         text = str(cell.value).strip()
                         if text and not text.startswith("="):

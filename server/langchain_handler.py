@@ -1134,8 +1134,40 @@ async def run_translation_workflow_streaming(
                 
                 # --- EXECUTE REPLICA LOGIC ---
                 if local_file_path.endswith('.docx'):
-                    # Call async method (requires DocumentReplicaTranslator to have process_docx_async_safe)
-                    await translator_service.process_docx_async_safe(local_file_path, target_path, source_nllb_code, target_code)
+                    # 1. Create a Queue to capture progress updates
+                    progress_queue = asyncio.Queue()
+
+                    # 2. Define a bridge callback that puts messages into the Queue
+                    async def bridge_callback(msg):
+                        await progress_queue.put(msg)
+
+                    # 3. Start the processing in a background Task
+                    processing_task = asyncio.create_task(
+                        translator_service.process_docx_async_safe(
+                            local_file_path, 
+                            target_path, 
+                            source_nllb_code, 
+                            target_code, 
+                            status_callback=bridge_callback  # <--- Pass the callback
+                        )
+                    )
+
+                    # 4. Loop while the task is running to YIELD updates from the Queue
+                    while not processing_task.done():
+                        try:
+                            # Wait for a message from the queue (with short timeout to check task status)
+                            update = await asyncio.wait_for(progress_queue.get(), timeout=0.1)
+                            yield update
+                        except asyncio.TimeoutError:
+                            continue  # No message yet, check task status loop again
+
+                    # 5. Process any remaining messages after task finishes
+                    while not progress_queue.empty():
+                        yield await progress_queue.get()
+
+                    # 6. Check for exceptions in the task
+                    await processing_task # Will raise if the task failed
+                    
                     generated_files.append(target_path)
                     
                 elif local_file_path.endswith('.xlsx'):
@@ -1145,8 +1177,29 @@ async def run_translation_workflow_streaming(
                         target_path = target_path.replace(f'.{output_format}', '.xlsx')
                     
                     # Call async method (requires DocumentReplicaTranslator to have process_xlsx_async_safe)
-                    await translator_service.process_xlsx_async_safe(local_file_path, target_path, source_nllb_code, target_code)
+                    progress_queue = asyncio.Queue()
+                    async def bridge_callback(msg):
+                        await progress_queue.put(msg)
+
+                    processing_task = asyncio.create_task(
+                        translator_service.process_xlsx_async_safe(
+                            local_file_path, target_path, source_nllb_code, target_code, status_callback=bridge_callback
+                        )
+                    )
+
+                    while not processing_task.done():
+                        try:
+                            update = await asyncio.wait_for(progress_queue.get(), timeout=0.1)
+                            yield update
+                        except asyncio.TimeoutError:
+                            continue
+                    
+                    while not progress_queue.empty():
+                        yield await progress_queue.get()
+
+                    await processing_task
                     generated_files.append(target_path)
+                    
                 
                 elif local_file_path.endswith('.pdf'):
                     # PDF -> DOCX Replica
