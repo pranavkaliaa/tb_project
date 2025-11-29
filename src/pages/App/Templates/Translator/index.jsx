@@ -140,7 +140,7 @@ const handleTranslate = async () => {
         onStatus: (message) => setTranslationStatus(message),
         onProgress: (value, message) => {
           setTranslationProgress(value);
-          setTranslationStatus(message);
+          if (message) setTranslationStatus(message);
         },
         onDownloadReady: async (url, filename) => { 
           toast.success("Translation complete!");
@@ -286,18 +286,23 @@ const handleTranslate = async () => {
                                 </div> 
                                 {/* ⬇️ ADDED: Progress and Status Display ⬇️ */}
                                 {isTranslating && (
-                                    <div className="mt-6 w-full px-4">
-                                        <p className="text-center text-slate-600 dark:text-slate-300 mb-2">
-                                            {translationStatus}
-                                        </p>
-                                        <div className="w-full bg-gray-200 dark:bg-slate-700 rounded-full h-2.5">
-                                            <div 
-                                                className="bg-blue-500 h-2.5 rounded-full transition-all duration-300 ease-in-out"
-                                                style={{ width: `${translationProgress * 100}%` }}
-                                            ></div>
-                                        </div>
-                                    </div>
-                                )}
+            <div className="mt-6 w-full px-4">
+                <div className="flex justify-between mb-1">
+                    <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                        {translationStatus} {/* This will now show "Batch 1/5..." */}
+                    </span>
+                    <span className="text-sm font-medium text-blue-600 dark:text-blue-400">
+                        {Math.round(translationProgress * 100)}%
+                    </span>
+                </div>
+                <div className="w-full bg-gray-200 dark:bg-slate-700 rounded-full h-2.5">
+                    <div 
+                        className="bg-blue-500 h-2.5 rounded-full transition-all duration-300 ease-in-out"
+                        style={{ width: `${translationProgress * 100}%` }}
+                    ></div>
+                </div>
+            </div>
+        )}
                                 {/* ⬆️ END OF ADDITION ⬆️ */}  
 
                                  

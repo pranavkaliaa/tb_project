@@ -5,6 +5,7 @@ from docx import Document
 from docx.enum.text import WD_BREAK
 from openpyxl import load_workbook
 from pdf2docx import Converter
+import re
 
 # Dependencies required:
 # pip install python-docx openpyxl pdf2docx
@@ -48,7 +49,10 @@ class DocumentReplicaTranslator:
             total_items = len(texts_to_translate)
             batch_size = 20  # Translate 20 lines at a time
             
+            total_batches = (total_items + batch_size - 1) // batch_size
+            
             for i in range(0, total_items, batch_size):
+                current_batch_num = (i // batch_size) + 1
                 batch = texts_to_translate[i : i + batch_size]
                 
                 # Report Progress
@@ -56,7 +60,7 @@ class DocumentReplicaTranslator:
                     progress = min(100, int((i / total_items) * 100))
                     await status_callback({
                         "type": "progress",
-                        "status": f"Translating document part {i + 1}/{total_items}...",
+                        "message": f"Translating DOCX: Batch {current_batch_num}/{total_batches}...",
                         "value": progress/100
                     })
 
@@ -239,20 +243,39 @@ class DocumentReplicaTranslator:
     # XLSX PROCESSING
     # =========================================================================
 
-    async def process_xlsx_async_safe(self, input_path: str, output_path: str, source_lang_code: str, target_lang_code: str):
-        """
-        Safe async wrapper for XLSX that preserves formulas and cell styles.
-        """
-        # Step 1: Extraction
+    async def process_xlsx_async_safe(self, input_path: str, output_path: str, source_lang_code: str, target_lang_code: str, status_callback: Optional[Callable] = None):
         extraction_data = await asyncio.to_thread(self._extract_xlsx_data, input_path)
         cells = extraction_data['cells']
         texts = extraction_data['texts']
         wb_obj = extraction_data['wb']
 
-        # Step 2: Translation
+        translated_texts = []
         if texts:
-            translated_texts = await self.translate_texts(texts, source_lang_code, target_lang_code)
+            total_items = len(texts)
+            batch_size = 50 # Excel cells are usually smaller, can handle larger batch
+            total_batches = (total_items + batch_size - 1) // batch_size
+
+            for i in range(0, total_items, batch_size):
+                current_batch_num = (i // batch_size) + 1
+                batch = texts[i : i + batch_size]
+
+                # Report Progress
+                if status_callback:
+                    progress = min(100, int((i / total_items) * 100))
+                    await status_callback({
+                        "type": "progress",
+                        "message": f"Translating Excel: Batch {current_batch_num}/{total_batches}...",
+                        "value": progress/100
+                    })
+                
+                # Process Batch
+                batch_results = await self.translate_texts(batch, source_lang_code, target_lang_code)
+                translated_texts.extend(batch_results)
+            
             # Step 3: Replacement
+            if status_callback:
+                await status_callback({"type": "status", "message": "Writing data to Excel cells..."})
+                
             await asyncio.to_thread(self._apply_xlsx_and_save, wb_obj, cells, translated_texts, output_path)
         else:
             await asyncio.to_thread(wb_obj.save, output_path)
@@ -287,11 +310,57 @@ class DocumentReplicaTranslator:
     # =========================================================================
 
     async def process_pdf_to_docx(self, input_path: str, output_path: str):
-        """Converts PDF to DOCX using pdf2docx."""
-        def _convert():
+        """
+        Converts PDF to DOCX and performs a specific cleanup to remove 
+        duplicated Serial Numbers (S.No) often created by pdf2docx table detection.
+        """
+        def _convert_and_clean():
+            # 1. Convert PDF to DOCX
             cv = Converter(input_path)
-            cv.convert(output_path, start=0, end=None)
+            settings = {
+                "parse_active": True,
+                "connected_text": True,
+                "detect_vertical_lines": True,
+                "detect_horizontal_lines": True,
+                "float_layout": False
+            }
+            cv.convert(output_path, start=0, end=None, **settings)
             cv.close()
-        
-        await asyncio.to_thread(_convert)
+
+            # 2. Cleanup Artifacts (S.No Duplication Fix)
+            # We open the newly created DOCX and strip duplicate numbers from the start of Column 2
+            try:
+                doc = Document(output_path)
+                modified = False
+                
+                for table in doc.tables:
+                    for row in table.rows:
+                        # Ensure row has at least 2 cells (S.No and Content)
+                        if len(row.cells) < 2:
+                            continue
+                        
+                        s_no = row.cells[0].text.strip()
+                        content_cell = row.cells[1]
+                        content_text = content_cell.text.strip()
+
+                        # Check if Column 1 is a number and Column 2 starts with that number
+                        if s_no.isdigit() and content_text.startswith(s_no):
+                            # Remove the number and any following separators (dot, space, parenthesis)
+                            # Regex matches: Start of string -> The S.No -> Optional [. ) - space]
+                            pattern = f"^{re.escape(s_no)}[\.\)\-\s]*"
+                            cleaned_text = re.sub(pattern, "", content_text, count=1)
+                            
+                            # Only apply if we actually changed something
+                            if cleaned_text != content_text:
+                                content_cell.text = cleaned_text
+                                modified = True
+                
+                if modified:
+                    doc.save(output_path)
+                    
+            except Exception as e:
+                print(f"⚠️ Warning: Post-conversion PDF cleanup encountered an error: {e}")
+                # We proceed even if cleanup fails, as the file still exists.
+
+        await asyncio.to_thread(_convert_and_clean)
         return output_path

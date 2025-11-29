@@ -1,4 +1,5 @@
 import os
+import re
 from langchain_core.output_parsers import JsonOutputParser,StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
@@ -788,13 +789,17 @@ async def _translate_text_task(
     explicit_target_code: str = None  
 ) -> tuple:
     """
-    A helper function that performs a single translation task.
-    It calls your NLLB server, handles errors, and uses a semaphore to limit concurrency.
-    
-    Returns a tuple: (language, chunk_index, translated_text_or_error)
+    Helper function with added check to skip translation for pure numbers.
     """
+    # --- UPDATE START: SKIP NUMERIC STRINGS ---
+    # This regex catches: "1", "123", "1.", "10." (common in S.No columns)
+    text_stripped = chunk_content.strip()
+    if text_stripped.isdigit() or re.match(r"^\d+\.?$", text_stripped):
+        # Return original number without calling the API
+        return (lang, chunk_index, chunk_content)
+    # --- UPDATE END ---
+
     # 1. Get the NLLB code for the TARGET language
-    # We lowercase the language name from the frontend to match our map
     if explicit_target_code:
         target_lang_code = explicit_target_code
     else:
@@ -805,11 +810,11 @@ async def _translate_text_task(
         failed_text = f"[--- TRANSLATION FAILED: UNSUPPORTED LANGUAGE '{lang}' ---]"
         return (lang, chunk_index, failed_text)
 
-    # 2. Prepare the request payload for your PyTorch server
+    # 2. Prepare the request payload
     payload = {
         "text": chunk_content,
         "target_language_code": target_lang_code,
-        "source_language_code": source_nllb_code # <-- UPDATED: Use the detected code
+        "source_language_code": source_nllb_code 
     }
 
     # 3. Use the semaphore to limit concurrent requests
@@ -817,19 +822,19 @@ async def _translate_text_task(
         try:
             # 4. Call the NLLB Server
             response = await api_client.post("/translate", json=payload)
-            response.raise_for_status() # Raise an exception for 4xx/5xx errors
+            response.raise_for_status()
             
             translated_text = response.json()["translated_text"]
-            return (lang, chunk_index, translated_text) # Success tuple
+            return (lang, chunk_index, translated_text) 
         
         except httpx.ReadTimeout:
             print(f"❌ Chunk {chunk_index} for {lang} TIMED OUT.")
             failed_text = f"[--- CHUNK {chunk_index+1} FAILED (Timeout) ---]\n{chunk_content}"
-            return (lang, chunk_index, failed_text) # Failure tuple
+            return (lang, chunk_index, failed_text) 
         except Exception as e:
             print(f"❌ Chunk {chunk_index} for {lang} FAILED: {e}")
             failed_text = f"[--- CHUNK {chunk_index+1} FAILED ---]\n{chunk_content}"
-            return (lang, chunk_index, failed_text) # Failure tuple
+            return (lang, chunk_index, failed_text)
 
 async def _translate_text_streaming(
     chunks: List[Document], 
@@ -1153,20 +1158,32 @@ async def run_translation_workflow_streaming(
                     )
 
                     # 4. Loop while the task is running to YIELD updates from the Queue
-                    while not processing_task.done():
+                    try:
+                        # 4. Loop while the task is running to YIELD updates
+                        while not processing_task.done():
+                            try:
+                                # Wait for a message from the queue 
+                                update = await asyncio.wait_for(progress_queue.get(), timeout=0.1)
+                                yield update
+                            except asyncio.TimeoutError:
+                                continue 
+                            
+                        # 5. Process any remaining messages after task finishes normally
+                        while not progress_queue.empty():
+                            yield await progress_queue.get()
+
+                        # 6. Check for exceptions in the task (re-raise if it failed)
+                        await processing_task 
+
+                    except (GeneratorExit, asyncio.CancelledError, Exception) as e:
+                        # If the user disconnects (GeneratorExit) or any error occurs
+                        print(f"⚠️ Cancelling DOCX translation task due to: {type(e).__name__}")
+                        processing_task.cancel()
                         try:
-                            # Wait for a message from the queue (with short timeout to check task status)
-                            update = await asyncio.wait_for(progress_queue.get(), timeout=0.1)
-                            yield update
-                        except asyncio.TimeoutError:
-                            continue  # No message yet, check task status loop again
-
-                    # 5. Process any remaining messages after task finishes
-                    while not progress_queue.empty():
-                        yield await progress_queue.get()
-
-                    # 6. Check for exceptions in the task
-                    await processing_task # Will raise if the task failed
+                            await processing_task
+                        except asyncio.CancelledError:
+                            pass # Task cancellation confirmed
+                        raise e
                     
                     generated_files.append(target_path)
                     
@@ -1187,17 +1204,27 @@ async def run_translation_workflow_streaming(
                         )
                     )
 
-                    while not processing_task.done():
-                        try:
-                            update = await asyncio.wait_for(progress_queue.get(), timeout=0.1)
-                            yield update
-                        except asyncio.TimeoutError:
-                            continue
-                    
-                    while not progress_queue.empty():
-                        yield await progress_queue.get()
+                    try:
+                        while not processing_task.done():
+                            try:
+                                update = await asyncio.wait_for(progress_queue.get(), timeout=0.1)
+                                yield update
+                            except asyncio.TimeoutError:
+                                continue
+                        
+                        while not progress_queue.empty():
+                            yield await progress_queue.get()
 
-                    await processing_task
+                        await processing_task
+                        
+                    except (GeneratorExit, asyncio.CancelledError, Exception) as e:
+                        print(f"⚠️ Cancelling XLSX translation task due to: {type(e).__name__}")
+                        processing_task.cancel()
+                        try:
+                            await processing_task
+                        except asyncio.CancelledError:
+                            pass
+                        raise e
                     generated_files.append(target_path)
                     
                 
@@ -1210,44 +1237,112 @@ async def run_translation_workflow_streaming(
                     if output_format == 'pdf':
                          yield {"type": "status", "message": "Returning editable Word Document replica (PDF editing not supported)."}
                     
-                    await translator_service.process_docx_async_safe(temp_docx_source, target_path, source_nllb_code, target_code)
+                    progress_queue = asyncio.Queue()
+
+                    async def bridge_callback(msg):
+                        await progress_queue.put(msg)
+
+                    processing_task = asyncio.create_task(
+                        translator_service.process_docx_async_safe(
+                            temp_docx_source, 
+                            target_path, 
+                            source_nllb_code, 
+                            target_code,
+                            status_callback=bridge_callback  # <--- CRITICAL FIX: Passing the callback
+                        )
+                    )
+
+                    # 4. Stream updates from the queue while the task runs
+                    try:
+                        while not processing_task.done():
+                            try:
+                                update = await asyncio.wait_for(progress_queue.get(), timeout=0.1)
+                                yield update
+                            except asyncio.TimeoutError:
+                                continue 
+                        
+                        # Process any remaining messages
+                        while not progress_queue.empty():
+                            yield await progress_queue.get()
+
+                        # Check for errors
+                        await processing_task 
+
+                    except (GeneratorExit, asyncio.CancelledError, Exception) as e:
+                        print(f"⚠️ Cancelling PDF-to-DOCX translation task due to: {type(e).__name__}")
+                        processing_task.cancel()
+                        try:
+                            await processing_task
+                        except asyncio.CancelledError:
+                            pass
+                        raise e
+                    
                     generated_files.append(target_path)
 
         # 4. Fallback or Text Mode Logic
         if not is_replica_mode:
             yield {"type": "status", "message": "Using Standard Text Translation..."}
-            # We must load source text if we haven't already
+            
+            # Load text if needed
             if is_file_input and not source_text_for_detection: 
                 source_text = _load_and_extract_text(local_file_path, file_content_type)
             elif text_content:
                 source_text = text_content
             else:
-                source_text = source_text_for_detection # We loaded a bit, but for full logic we need full text
-                # Re-load full text if we only loaded partial
+                source_text = source_text_for_detection 
                 if is_file_input: source_text = _load_and_extract_text(local_file_path, file_content_type)
             
-            # --- Text Splitter & Standard Streaming Translation ---
-            # (Reusing your previous logic here but simplified)
+            # Split Text
             text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=150)
             chunks_text = text_splitter.split_text(source_text)
-            chunks = [Document(page_content=c) for c in chunks_text]
-
-            # Re-implement the streaming helper call
-            # We need to manually invoke the _translate_text_streaming logic (not fully copied here to save space)
-            # Instead, we just use the batch helper for simplicity in this combined function 
-            # OR we assume _translate_text_streaming is available.
-            # For the purpose of this "Copy Paste" request, I will inline a simplified version:
             
             translations_joined = {}
+            total_chunks = len(chunks_text)
+            
+            # --- UPDATED: Granular Progress Loop for Text Mode ---
+            semaphore = asyncio.Semaphore(5) # Limit concurrent GPU requests
+
             for target_lang in target_languages:
                 target_code = TARGET_LANGUAGE_CODE_MAP.get(target_lang.lower())
-                chunks_str = [c.page_content for c in chunks]
-                yield {"type": "status", "message": f"Translating text to {target_lang}..."}
                 
-                trans_chunks = await _translate_batch_texts(chunks_str, source_nllb_code, target_code)
-                translations_joined[target_lang] = "\n\n".join(trans_chunks)
+                # 1. Create all tasks for this language
+                tasks = []
+                for i, chunk in enumerate(chunks_text):
+                    tasks.append(
+                        _translate_text_task(
+                            lang=target_lang,
+                            chunk_content=chunk,
+                            chunk_index=i,
+                            semaphore=semaphore,
+                            source_nllb_code=source_nllb_code,
+                            explicit_target_code=target_code
+                        )
+                    )
+                
+                # 2. Process as they complete to update progress bar
+                results_bucket = [None] * total_chunks
+                completed_count = 0
+                
+                yield {"type": "status", "message": f"Starting translation to {target_lang}..."}
+                
+                for future in asyncio.as_completed(tasks):
+                    lang, index, translated_text = await future
+                    results_bucket[index] = translated_text
+                    completed_count += 1
+                    
+                    # Yield progress
+                    progress = completed_count / total_chunks
+                    yield {
+                        "type": "progress",
+                        "value": progress,
+                        "message": f"Translating {target_lang}: Batch {completed_count}/{total_chunks}"
+                    }
+
+                # 3. Join results
+                translations_joined[target_lang] = "\n\n".join(results_bucket)
 
             # Save Files
+            yield {"type": "status", "message": "Generating output files..."}
             for lang, text in translations_joined.items():
                 fname = f"translated_{lang}.{output_format}"
                 fpath = os.path.join(temp_dir, fname)
