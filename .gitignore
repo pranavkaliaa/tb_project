@@ -5,3 +5,4 @@ server/config
 server/__pycache__
 *.pyc
 dist
+keys
