@@ -4,11 +4,12 @@ from typing import List, Any, Callable, Dict, Optional
 from docx import Document
 from docx.enum.text import WD_BREAK
 from openpyxl import load_workbook
+from openpyxl.styles import Alignment
+from copy import copy
 from pdf2docx import Converter
 import re
 
-# Dependencies required:
-# pip install python-docx openpyxl pdf2docx
+
 
 class DocumentReplicaTranslator:
     """
@@ -244,22 +245,31 @@ class DocumentReplicaTranslator:
     # =========================================================================
 
     async def process_xlsx_async_safe(self, input_path: str, output_path: str, source_lang_code: str, target_lang_code: str, status_callback: Optional[Callable] = None):
+        """
+        Translates Excel files including cell content AND sheet names.
+        """
+        # Step 1: Extraction
         extraction_data = await asyncio.to_thread(self._extract_xlsx_data, input_path)
-        cells = extraction_data['cells']
-        texts = extraction_data['texts']
+        
         wb_obj = extraction_data['wb']
-
-        translated_texts = []
-        if texts:
-            total_items = len(texts)
-            batch_size = 50 # Excel cells are usually smaller, can handle larger batch
+        cells = extraction_data['cells']
+        cell_texts = extraction_data['cell_texts']
+        sheet_titles = extraction_data['sheet_titles']
+        
+        # Combine requests (Sheet Names + Cell Texts)
+        all_texts_to_translate = sheet_titles + cell_texts
+        
+        translated_all = []
+        
+        if all_texts_to_translate:
+            total_items = len(all_texts_to_translate)
+            batch_size = 50 
             total_batches = (total_items + batch_size - 1) // batch_size
 
             for i in range(0, total_items, batch_size):
                 current_batch_num = (i // batch_size) + 1
-                batch = texts[i : i + batch_size]
+                batch = all_texts_to_translate[i : i + batch_size]
 
-                # Report Progress
                 if status_callback:
                     progress = min(100, int((i / total_items) * 100))
                     await status_callback({
@@ -268,41 +278,176 @@ class DocumentReplicaTranslator:
                         "value": progress/100
                     })
                 
-                # Process Batch
                 batch_results = await self.translate_texts(batch, source_lang_code, target_lang_code)
-                translated_texts.extend(batch_results)
+                translated_all.extend(batch_results)
             
-            # Step 3: Replacement
+            # Step 2: Separate back into Sheet Titles and Cell Texts
+            num_sheets = len(sheet_titles)
+            translated_sheet_titles = translated_all[:num_sheets]
+            translated_cell_texts = translated_all[num_sheets:]
+
             if status_callback:
-                await status_callback({"type": "status", "message": "Writing data to Excel cells..."})
-                
-            await asyncio.to_thread(self._apply_xlsx_and_save, wb_obj, cells, translated_texts, output_path)
+                await status_callback({"type": "status", "message": "Writing data, updating names, and adjusting row heights..."})
+            
+            # Step 3: Apply changes
+            await asyncio.to_thread(
+                self._apply_xlsx_and_save, 
+                wb_obj, 
+                cells, 
+                translated_cell_texts, 
+                translated_sheet_titles, 
+                output_path
+            )
         else:
             await asyncio.to_thread(wb_obj.save, output_path)
         
         return output_path
 
     def _extract_xlsx_data(self, input_path):
-        """Internal sync method to extract text cells from XLSX."""
+        """
+        Extracts translateable text from XLSX.
+        UPDATED: Now includes numbers and list markers so they appear in the output.
+        """
         wb = load_workbook(input_path)
+        
+        # 1. Extract Sheet Names
+        sheet_titles = [sheet.title for sheet in wb.worksheets]
+        
+        # 2. Extract Cells
         text_cells = []
-        texts_to_translate = []
+        cell_texts = []
 
         for sheet in wb.worksheets:
             for row in sheet.iter_rows():
                 for cell in row:
-                    if cell.data_type == 's' and cell.value:
-                        text = str(cell.value).strip()
-                        if text and not text.startswith("="):
-                            text_cells.append(cell)
-                            texts_to_translate.append(text)
-                            
-        return {'wb': wb, 'cells': text_cells, 'texts': texts_to_translate}
+                    val = cell.value
+                    if val is None:
+                        continue
+                    
+                    text = str(val).strip()
+                    if not text:
+                        continue
+                        
+                    # --- IGNORE LOGIC ---
+                    # 1. Formulas
+                    if text.startswith("="):
+                        continue
+                    
+                    # --- UPDATE: Filters commented out to ensure data is written ---
+                    # 2. Pure Numbers (e.g., "10", "10.5", "-5")
+                    # if re.match(r'^-?\d+(\.\d+)?$', text):
+                    #    continue
 
-    def _apply_xlsx_and_save(self, wb, cells, translated_texts, output_path):
-        """Internal sync method to apply text and save XLSX."""
-        for cell, t_text in zip(cells, translated_texts):
-            cell.value = t_text
+                    # 3. List Markers / Single Chars / Bullets
+                    # if re.match(r'^([a-zA-Z0-9]+)[\.\)]?$', text) and len(text) < 5:
+                    #    continue
+                    # -------------------------------------------------------------
+                    
+                    text_cells.append(cell)
+                    cell_texts.append(text)
+                            
+        return {
+            'wb': wb, 
+            'cells': text_cells, 
+            'cell_texts': cell_texts,
+            'sheet_titles': sheet_titles
+        }
+
+    def _apply_xlsx_and_save(self, wb, cells, translated_cell_texts, translated_sheet_titles, output_path):
+        """
+        Smart Replica Logic:
+        1. Preserves ORIGINAL formatting for numbers and short text (Replica mode).
+        2. Adjusts alignment/wrapping ONLY for long translated text.
+        3. Calculates row height ensuring no text is hidden.
+        """
+        from openpyxl.styles import Alignment
+        from copy import copy
+        import re
+
+        # 1. Update Sheet Names (Sanitized)
+        invalid_chars = r'[:\\/?*\[\]]'
+        for i, sheet in enumerate(wb.worksheets):
+            if i < len(translated_sheet_titles):
+                new_title = translated_sheet_titles[i]
+                if new_title and new_title.strip():
+                    clean_title = re.sub(invalid_chars, '', new_title)[:31]
+                    if clean_title.strip():
+                        try:
+                            sheet.title = clean_title
+                        except ValueError:
+                            pass 
+
+        # 2. Update Cells with Smart Formatting
+        for cell, t_text in zip(cells, translated_cell_texts):
+            if not t_text:
+                continue
+            
+            # --- A. RESTORE VALUE (Maintain Data Types) ---
+            # Using specific type casting ensures Excel treats numbers as numbers (fixing alignment/warnings)
+            original_style_preserved = True
+            
+            if t_text.isdigit():
+                cell.value = int(t_text)
+            elif re.match(r'^-?\d+\.\d+$', t_text):
+                try:
+                    cell.value = float(t_text)
+                except ValueError:
+                    cell.value = t_text
+            else:
+                cell.value = t_text
+                original_style_preserved = False # This is text, we might need to adjust wrapping
+
+            # --- B. SHORT CONTENT (Numbers, Codes, Single Letters) ---
+            # If it's a number or short text (< 15 chars), DO NOT TOUCH THE STYLE.
+            # This guarantees it looks exactly like the source (Replica).
+            if original_style_preserved or len(str(t_text)) < 15:
+                continue 
+
+            # --- C. LONG CONTENT (Paragraphs) ---
+            # We ONLY modify alignment for long text to ensure it wraps.
+            # We copy the existing alignment to preserve "Center" or "Right" if set.
+            if cell.alignment:
+                new_align = copy(cell.alignment)
+                new_align.wrap_text = True
+                # Only force top-align if it wasn't specified (prevents bottom-aligned headers from breaking)
+                if not new_align.vertical: 
+                    new_align.vertical = 'top'
+                cell.alignment = new_align
+            else:
+                cell.alignment = Alignment(wrap_text=True, vertical='top')
+
+            # --- D. ROW HEIGHT CALCULATION ---
+            # Calculate height based on Visual Wrapping (Column Width) + Explicit Newlines
+            sheet = cell.parent
+            col_letter = cell.column_letter
+            col_dim = sheet.column_dimensions[col_letter]
+            
+            # Get approximate width (default to 10 if standard)
+            col_width = col_dim.width if col_dim.width else 10
+            
+            # Calculation: (Chars / (Width * Factor)) + Newlines
+            # Factor 0.8 accounts for wider Hindi characters
+            effective_width = max(col_width * 0.8, 1) 
+            
+            estimated_lines = int(len(str(t_text)) / effective_width) + 1
+            explicit_newlines = str(t_text).count('\n') + 1
+            
+            total_lines = max(estimated_lines, explicit_newlines)
+            
+            # Standard height per line ~15. We use 18 for Hindi to prevent cutting off matras.
+            required_height = total_lines * 18
+            
+            # Check current height
+            current_height = sheet.row_dimensions[cell.row].height
+            if current_height is None: 
+                current_height = 15
+            
+            # Only GROW the row, never shrink it (to avoid hiding other cells in the same row)
+            if required_height > current_height:
+                # Cap at Excel's max height (409 points) to prevent errors
+                final_height = min(required_height, 400)
+                sheet.row_dimensions[cell.row].height = final_height
+
         wb.save(output_path)
 
     # =========================================================================

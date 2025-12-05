@@ -782,8 +782,22 @@ async def _translate_text_task(
     # --- UPDATE START: SKIP NUMERIC STRINGS ---
     # This regex catches: "1", "123", "1.", "10." (common in S.No columns)
     text_stripped = chunk_content.strip()
-    if text_stripped.isdigit() or re.match(r"^\d+\.?$", text_stripped):
-        # Return original number without calling the API
+    
+    # Logic:
+    # 1. Skip Pure Numbers: "1", "1.5", "100"
+    # 2. Skip Numbered Lists: "1.", "1)", "10."
+    # 3. Skip Single Letter Options: "A", "B", "C", "A.", "b)" 
+    #    (We limit this to 1 letter so we don't skip words like "No" or "Hi")
+
+    # Regex for Numbers (with optional dot/bracket): Matches "1", "1.", "1)"
+    is_number = re.match(r'^\(?\d+(\.\d+)?[\.\)]?$', text_stripped)
+    
+    # Regex for Single Letters (with optional dot/bracket): Matches "A", "B.", "c)"
+    # NOTE: This ensures we don't skip 2-letter words like "Is", "At", "No"
+    is_single_letter = re.match(r'^\(?[a-zA-Z][\.\)]?$', text_stripped)
+
+    if is_number or is_single_letter:
+        # Return original text without calling the API (Saving time and cost)
         return (lang, chunk_index, chunk_content)
     # --- UPDATE END ---
 
