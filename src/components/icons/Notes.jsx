@@ -7,11 +7,11 @@ function Notes({ className, primaryColor, shadeColor }) {
         [`${className}`]: className,
     });
     const primaryColorClass = classNames({
-        "fill-blue-600": !primaryColor,
+        "fill-white": !primaryColor,
         [`${primaryColor}`]: primaryColor,
     });
     const shadeColorClass = classNames({
-        "fill-blue-300": !shadeColor,
+        "fill-gray-400": !shadeColor,
         [`${shadeColor}`]: shadeColor,
     });
     return (

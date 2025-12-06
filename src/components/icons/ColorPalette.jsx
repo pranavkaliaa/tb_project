@@ -7,11 +7,11 @@ function ColorPalette({ className, primaryColor, shadeColor }) {
         [`${className}`]: className,
     });
     const primaryColorClass = classNames({
-        "fill-blue-600": !primaryColor,
+        "fill-[#F75384]": !primaryColor,
         [`${primaryColor}`]: primaryColor,
     });
     const shadeColorClass = classNames({
-        "fill-blue-300": !shadeColor,
+        "fill-white": !shadeColor,
         [`${shadeColor}`]: shadeColor,
     });
     return (

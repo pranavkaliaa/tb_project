@@ -7,11 +7,11 @@ function Dashboard({ className, primaryColor, shadeColor }) {
         [`${className}`]: className,
     });
     const primaryColorClass = classNames({
-        "fill-blue-600": !primaryColor,
+        "fill-black": !primaryColor,
         [`${primaryColor}`]: primaryColor,
     });
     const shadeColorClass = classNames({
-        "fill-blue-300": !shadeColor,
+        "fill-white": !shadeColor,
         [`${shadeColor}`]: shadeColor,
     });
     return (

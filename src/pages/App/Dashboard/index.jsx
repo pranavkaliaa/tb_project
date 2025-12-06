@@ -16,7 +16,7 @@ function Home() {
                 <Container>
                     <div className="mb-7 flex justify-between items-center -mx-3">
                         <div className="px-3">
-                            <h2 className="text-xl font-bold text-slate-700 dark:text-white mb-2">
+                            <h2 className="text-xl font-bold text-white dark:text-white mb-2">
                                 Overview
                             </h2>
                             <Breadcrumbs
@@ -30,7 +30,7 @@ function Home() {
                             <Button
                                 as="Link"
                                 to="#"
-                                className="bg-blue-600 text-white hover:bg-blue-800"
+                                className="bg-gradient-to-r from-[#F75384] text-lg to-[#fa9a92] text-white hover:bg-blue-800"
                             >
                                 Create New
                             </Button>
@@ -71,27 +71,27 @@ function Home() {
                             </div>
                         </div>
                         <div className="w-full xs:w-1/2 lg:w-1/4 p-3">
-                            <div className="bg-white dark:bg-slate-950 rounded-md border border-slate-200 dark:border-slate-800 p-5 h-full">
+                            <div className="bg-[#321236] dark:bg-slate-950 rounded-md border border-[#F75384] dark:border-slate-800 p-5 h-full">
                                 <div className="flex flex-col isolate relative">
                                     <div className=" absolute end-0 top-0"></div>
-                                    <div className="h-16 opacity-30 -mb-8 relative -z-10">
+                                    <div className="h-16 opacity-40 -mb-8 relative -z-10">
                                         <Document />
                                     </div>
                                     <div className="mt-2 ms-1">
                                         <p className="flex items-baseline gap-x-2 -ms-0.5">
-                                            <span className="text-4xl font-bold tracking-tight text-blue-500">
+                                            <span className="text-4xl font-bold tracking-tight text-[#F75384]">
                                                 132
                                             </span>
-                                            <span className="text-sm font-semibold leading-6 tracking-wide text-slate-500 dark:text-slate-400">
+                                            <span className="text-sm font-semibold leading-6 tracking-wide text-white dark:text-slate-400">
                                                 This Month
                                             </span>
                                         </p>
-                                        <h6 className="text-md font-bold text-slate-700 dark:text-white mb-1">
+                                        <h6 className="text-md font-bold text-white dark:text-white mb-1">
                                             Document Created
                                         </h6>
                                         <Link
                                             to="#"
-                                            className="font-medium text-sm text-blue-600 hover:text-blue-800"
+                                            className="font-medium text-sm text-[#F75384]"
                                         >
                                             Create Document
                                         </Link>
@@ -100,27 +100,27 @@ function Home() {
                             </div>
                         </div>
                         <div className="w-full xs:w-1/2 lg:w-1/4 p-3">
-                            <div className="bg-white dark:bg-slate-950 rounded-md border border-slate-200 dark:border-slate-800 p-5 h-full">
+                            <div className="bg-[#321236] dark:bg-slate-950 rounded-md border border-[#F75384] dark:border-slate-800 p-5 h-full">
                                 <div className="flex flex-col isolate relative">
                                     <div className=" absolute end-0 top-0"></div>
-                                    <div className="h-16 opacity-30 -mb-8 relative -z-10">
+                                    <div className="h-16 opacity-40 -mb-8 relative -z-10">
                                         <ColorPalette />
                                     </div>
                                     <div className="mt-2 ms-1">
                                         <p className="flex items-baseline gap-x-2 -ms-0.5">
-                                            <span className="text-4xl font-bold tracking-tight text-blue-500">
+                                            <span className="text-4xl font-bold tracking-tight text-[#F75384]">
                                                 28
                                             </span>
-                                            <span className="text-sm font-semibold leading-6 tracking-wide text-slate-500 dark:text-slate-400">
+                                            <span className="text-sm font-semibold leading-6 tracking-wide text-white dark:text-slate-400">
                                                 This Month
                                             </span>
                                         </p>
-                                        <h6 className="text-md font-bold text-slate-700 dark:text-white mb-1">
+                                        <h6 className="text-md font-bold text-white dark:text-white mb-1">
                                             Image Created
                                         </h6>
                                         <Link
                                             to="#"
-                                            className="font-medium text-sm text-blue-600 hover:text-blue-800"
+                                            className="font-medium text-sm text-[#F75384]"
                                         >
                                             Create Image
                                         </Link>
@@ -129,31 +129,31 @@ function Home() {
                             </div>
                         </div>
                         <div className="w-full xs:w-1/2 lg:w-1/4 p-3">
-                            <div className="bg-white dark:bg-slate-950 rounded-md border border-slate-200 dark:border-slate-800 p-5 h-full">
+                            <div className="bg-[#321236]  dark:bg-slate-950 rounded-md border border-[#F75384] dark:border-slate-800 p-5 h-full">
                                 <div className="flex flex-col isolate relative">
                                     <div className=" absolute end-0 top-0">
                                         <div className="text-[11px] font-medium text-white bg-gradient-to-r from-blue-600 to-pink-500 px-2 py-0.5 rounded-sm">
                                             Premium
                                         </div>
                                     </div>
-                                    <div className="h-16 opacity-30 -mb-8 relative -z-10">
+                                    <div className="h-16 opacity-40 -mb-8 relative -z-10">
                                         <Message />
                                     </div>
                                     <div className="mt-2 ms-1">
                                         <p className="flex items-baseline gap-x-2 -ms-0.5">
-                                            <span className="text-4xl font-bold tracking-tight text-blue-500">
+                                            <span className="text-4xl font-bold tracking-tight text-[#F75384]">
                                                 289
                                             </span>
-                                            <span className="text-sm font-semibold leading-6 tracking-wide text-slate-500 dark:text-slate-400">
+                                            <span className="text-sm font-semibold leading-6 tracking-wide text-white dark:text-slate-400">
                                                 This Month
                                             </span>
                                         </p>
-                                        <h6 className="text-md font-bold text-slate-700 dark:text-white mb-1">
+                                        <h6 className="text-md font-bold text-white dark:text-white mb-1">
                                             Chat Session
                                         </h6>
                                         <Link
                                             to="/app/templates/chatbot-s2"
-                                            className="font-medium text-sm text-blue-600 hover:text-blue-800"
+                                            className="font-medium text-sm text-[#F75384]"
                                         >
                                             Chat Now
                                         </Link>
@@ -165,10 +165,10 @@ function Home() {
                             <Card className="h-full">
                                 <div className="flex flex-col isolate relative">
                                     <div className="p-5 pb-2">
-                                        <h6 className="text-md font-bold text-slate-700 dark:text-white mb-1">
+                                        <h6 className="text-md font-bold text-white dark:text-white mb-1">
                                             Usage Overview
                                         </h6>
-                                        <span className="block text-slate-500 dark:text-slate-400 text-[11px] font-medium">
+                                        <span className="block text-white dark:text-slate-400 text-[11px] font-medium">
                                             By Words per day
                                         </span>
                                     </div>

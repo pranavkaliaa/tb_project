@@ -63,7 +63,7 @@ function UsageOverviewChart() {
                 display: true,
                 beginAtZero: true,
                 ticks: {
-                    color: "rgb(100 116 139)",
+                    color: "white",
                     font: {
                         size: "11px",
                     },
@@ -77,7 +77,7 @@ function UsageOverviewChart() {
             x: {
                 display: true,
                 ticks: {
-                    color: "rgb(100 116 139)",
+                    color: "white",
                     font: {
                         size: "9px",
                     },
@@ -141,8 +141,9 @@ function UsageOverviewChart() {
                     640, 680, 660, 630,
                 ],
                 borderWidth: 2,
-                borderColor: "rgb(37,99,235)",
-                backgroundColor: "rgba(37,99,235, 0.5)",
+                borderColor: "#F75384",
+                backgroundColor: "rgba(106, 66, 98,0.5)",
+               
                 lineTension: 0.4,
                 pointBorderWidth: 2,
                 pointHoverRadius: 4,

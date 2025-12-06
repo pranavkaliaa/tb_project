@@ -193,7 +193,7 @@ const handleLogo = (files) => {
         <Layout title="Quiz Generator">
                 <Section className="py-10 ">
                     <Container>
-                        <div className="flex flex-row items-center mt-4">
+                        {/* <div className="flex flex-row items-center mt-4">
                            <div className="flex  flex-wrap grow-1 w-full   bg-white dark:bg-slate-950 rounded-lg border border-slate-200 dark:border-slate-800">
                             <div className=" p-5 xs:p-7 w-full h-135 lg:basis-3/4 lg:w-1/2 border-b lg:border-b-0 lg:border-e border-slate-200 dark:border-slate-800  overflow-y-auto  dark:scrollbar-none scrollbar-thin">
                                 <h3 className="font-bold text-2xl text-slate-700 dark:text-white ">AI Quiz Generator</h3>
@@ -270,7 +270,7 @@ const handleLogo = (files) => {
   </Snackbar>)}
 
    <div>
-      {/* File display */}
+      {/* File display 
       {selectedFiles && (
         <div
           onClick={handlePreview} // 👈 click to preview
@@ -293,7 +293,7 @@ const handleLogo = (files) => {
         </div>
       )}
 
-      {/* PDF Preview */}
+      {/* PDF Preview 
      <Dialog open={open} onClose={handleClose} fullWidth maxWidth="lg">
         <DialogTitle className="flex justify-between items-center  dark:bg-slate-700">
           <h3 className="text-xl font-semibold dark:text-gray-200">Preview</h3>
@@ -448,7 +448,7 @@ const handleLogo = (files) => {
 
     
 
-      {/* File display */}
+      {/* File display 
      
       
 
@@ -530,7 +530,7 @@ const handleLogo = (files) => {
   <div className="text-center py-4">
 
 <div className="flex flex-wrap gap-3 justify-center">
-  {/* Start Quiz Button */}
+  {/* Start Quiz Button 
  <Button
   disabled={!isGenerate || !quizId}  // completely disables click
   className={`font-medium transition-all text-sm px-5 py-2 rounded-md text-white
@@ -550,7 +550,7 @@ const handleLogo = (files) => {
   Preview Quiz
 </Button>
 
-  {/* Single Share Button */}
+  {/* Single Share Button 
   {isGenerate && quizId && (
       <div>
       <Button
@@ -633,7 +633,11 @@ const handleLogo = (files) => {
 
                                 </div>
                         </div>
-                        </div>
+                        </div> */}
+
+                           <div className="container w-full overflow-auto flex relative  bg-white min-h-[calc(100vh-theme(space.52))] max-h-[calc(100vh-theme(space.52))] max-xl:max-h-[calc(100vh-theme(space.40)-theme(space.2))] max-xl:min-h-[calc(100vh-theme(space.40)-theme(space.2))]">
+<img src="/comingsoon.png" className="w-full h-full absolute rounded-xl"/>
+</div>
                         </Container>
                         </Section>
                         </Layout>

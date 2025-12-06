@@ -4,7 +4,7 @@ import { Link } from "react-router";
 
 function Breadcrumbs({ items, className }) {
     const compClass = classNames({
-        "inline-flex items-center text-xs font-medium text-slate-500 dark:text-slate-300 flex gap-2": true,
+        "inline-flex items-center text-xs font-medium text-white dark:text-slate-300 flex gap-2": true,
         [`${className}`]: className,
     });
     return (
@@ -15,7 +15,7 @@ function Breadcrumbs({ items, className }) {
                         {item.link ? (
                             <Link
                                 to={item.link}
-                                className="text-blue-500 hover:text-blue-700"
+                                className="text-[#F75384]"
                             >
                                 {item.text}
                             </Link>
@@ -28,7 +28,7 @@ function Breadcrumbs({ items, className }) {
                             <svg
                                 xmlns="http://www.w3.org/2000/svg"
                                 viewBox="0 0 320 512"
-                                className="h-2 w-2"
+                                className="h-2 w-2 text-white"
                             >
                                 <path
                                     fill="currentColor"

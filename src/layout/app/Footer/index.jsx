@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import Container from "@/layout/global/Container";
 function Footer() {
     return (
-        <div className="isolate relative py-4 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 mt-auto">
+        <div className="isolate relative py-4 border-t border-slate-200 dark:border-slate-800 bg-[#321236] dark:bg-slate-950 mt-auto">
             <Container>
                 <div className="flex items-center justify-between">
                     <p className="text-xs font-medium text-slate-600 dark:text-slate-200">

@@ -10,7 +10,7 @@ import { useTheme } from "@/layout/provider";
 function Sidebar({ mobile, visibility, setVisibility, className }) {
     const theme = useTheme();
     const compClass = classNames({
-        "fixed 2xl:translate-x-0 start-0 top-0 border-e border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 z-[1020] w-64 min-h-screen shrink-0": true,
+        "fixed 2xl:translate-x-0 start-0 top-0  dark:border-slate-800 bg-[#321236] dark:bg-slate-950 z-[1020] w-64 min-h-screen shrink-0": true,
         "-translate-x-full": !visibility && theme.direction === "ltr",
         "translate-x-full": !visibility && theme.direction === "rtl",
         "transition-transform": mobile,

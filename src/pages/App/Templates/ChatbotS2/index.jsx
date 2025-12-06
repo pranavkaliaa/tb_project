@@ -48,13 +48,13 @@ const ChatItem = ({ data, setListVisibility,onDelete }) => {
   return (
     <li className="group flex items-center justify-stretch max-w-full relative" >
         <Link to={`/app/templates/chatbot-s2?id=${data.id}`} onClick={()=> setListVisibility(false)} className={classNames({
-            "flex gap-2 items-center px-4 py-3 w-full rounded-md  [&.active]:bg-blue-100 [&.active]:dark:bg-blue-950":true, 
+            "flex gap-2 items-center px-4 py-3 w-full rounded-md  [&.active]:bg-[#6A4262] [&.active]:dark:bg-blue-950":true, 
             "active": data.id === id}
         )}>
             <div className="shrink-0">
-                <ChatBubbleLeftRightIcon className="h-4 text-slate-600 dark:text-slate-200" />
+                <ChatBubbleLeftRightIcon className="h-4 text-white dark:text-slate-200" />
             </div>
-            <p className="text-sm text-slate-500 dark:text-slate-300 capitalize truncate">{data.title}</p>
+            <p className="text-sm text-white dark:text-slate-300 capitalize truncate">{data.title}</p>
         </Link>
         <Menu className="absolute end-2 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 z-10" as="div">
             <MenuButton className="h-7 w-7 bg-slate-100 dark:bg-slate-900 rounded-full flex justify-center items-center">
@@ -461,20 +461,20 @@ const handleDeleteChat = async (chatIdToDelete) => {
                             "translate-x-full":theme.direction === 'rtl',
                             "translate-x-0":listVisibility
                         })}>
-                            <div className="flex flex-col justify-stretch  h-full xl:rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                            <div className="flex flex-col justify-stretch  h-full xl:rounded-lg bg-[#321236] dark:bg-slate-950 border border-[#F75384] dark:border-slate-800">
                                 <div className="px-4 sm:px-7 pt-4 sm:pt-7">
-                                    <button onClick={handleCreateNewChat} className="flex items-center gap-x-2 text-blue-600 text-sm w-full text-start">
+                                    <button onClick={handleCreateNewChat} className="flex items-center gap-x-2 text-[#F75384] text-sm w-full text-start">
                                         <PlusCircleIcon className="h-4" />
                                         <span>New Conversation</span>
                                     </button>
                                 </div>
                                 <SimpleBar ref={chatWindowRef} className="p-4 sm:p-7 h-full overflow-auto grow">
                                     {loadingChats ? (
-                                        <p className="text-slate-500 dark:text-slate-300 text-center">Loading chats...</p>
+                                        <p className="text-white dark:text-slate-300 text-center">Loading chats...</p>
                                     ) : error ? (
                                         <p className="text-red-500 text-center">{error}</p>
                                     ) : chats.length === 0 ? (
-                                        <p className="text-slate-500 dark:text-slate-300 text-center">No chats found. Start a new conversation!</p>
+                                        <p className="text-white dark:text-slate-300 text-center">No chats found. Start a new conversation!</p>
                                     ) : (
                                         <ul className="flex flex-col -mx-4 -my-3">
                                             {chats.map((item) => (
@@ -497,14 +497,14 @@ const handleDeleteChat = async (chatIdToDelete) => {
                             </button>
                             <div className="flex flex-col justify-stretch h-full">
                                 {selectedChat ? (
-                                    <SimpleBar ref={chatWindowRef} className="h-full overflow-auto grow rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                                    <SimpleBar ref={chatWindowRef} className="h-full overflow-auto grow rounded-lg bg-[#321236] dark:bg-slate-950 border border-[#F75384] dark:border-slate-800">
                                         <div className="flex flex-col justify-end h-full p-4 sm:p-6 -my-2.5">
                                             {loadingMessages ? (
-                                                <p className="text-slate-500 dark:text-slate-300 text-center">Loading messages...</p>
+                                                <p className="text-white dark:text-slate-300 text-center">Loading messages...</p>
                                             ) : error ? (
                                                 <p className="text-red-500 text-center">{error}</p>
                                             ) : messages.length === 0 ? (
-                                                <p className="text-slate-500 dark:text-slate-300 text-center">No messages yet. Start typing!</p>
+                                                <p className="text-white dark:text-slate-300 text-center">No messages yet. Start typing!</p>
                                             ) : (
                                                 messages.map((item,index)=> {
                                                     const isImageMessage = item.content && item.content.startsWith("IMAGE_URL::");
@@ -512,11 +512,11 @@ const handleDeleteChat = async (chatIdToDelete) => {
                                                     return(
                                                         <div key={item.id || index} className="flex flex-col py-2.5">
                                                             <div className="flex items-center gap-x-2">
-                                                                <div className="inline-flex shrink-0 h-8 w-8 rounded-full overflow-hidden border-2 border-white dark:border-slate-700">
+                                                                <div className="inline-flex shrink-0 h-8 w-8 rounded-full overflow-hidden border-2 border-[#F75384] dark:border-slate-700">
                                                                     {item.role === 'user' && <img src={users.profile_picture_url} alt="User Avatar" />}
                                                                     {item.role === 'assistant' && <img src="/vite.svg" alt="Bot Avatar" />}
                                                                 </div>
-                                                                <h6 className="font-bold text-sm capitalize text-slate-600 dark:text-slate-100"> {item.role === 'user' ? 'You' : 'TB-Chatbot'}</h6>
+                                                                <h6 className="font-bold text-sm capitalize text-white dark:text-slate-100"> {item.role === 'user' ? 'You' : 'TB-Chatbot'}</h6>
                                                             </div>
 
                                                             {isImageMessage ? (
@@ -573,13 +573,13 @@ const handleDeleteChat = async (chatIdToDelete) => {
   </DialogContent>
 </Dialog>
                                   <button onClick={handleOpen}>
-                            <img src={imageUrl} alt="Generated Art" className="rounded-lg border border-slate-200 dark:border-slate-700" /></button>
+                            <img src={imageUrl} alt="Generated Art" className="rounded-lg border border-[#F75384] dark:border-slate-700" /></button>
                     </div>
                 </div>
             ) : (
                                                             
                                                             item.content && <div className="ps-10 w-full">
-                                                                <div className=" max-w-full text-slate-500 dark:text-slate-300 prose-strong:dark:text-white text-sm prose prose-code:![text-shadow:none] *:max-w-xl prose-pre:!max-w-full prose-pre:!w-full prose-pre:p-0">
+                                                                <div className=" max-w-full text-white dark:text-slate-300 prose-strong:dark:text-white text-sm prose prose-code:![text-shadow:none] *:max-w-xl prose-pre:!max-w-full prose-pre:!w-full prose-pre:p-0">
                                                                     <Markdown
                                                                         children={item.content}
                                                                         components={{
@@ -709,34 +709,34 @@ const handleDeleteChat = async (chatIdToDelete) => {
                                     <div className="h-full relative">
                                         <div className="pt-2 lg:pt-0.5 pb-2">
                                             <h2 className="font-bold text-3xl w-max pb-2 bg-gradient-to-r from-blue-600 to-pink-500 text-transparent bg-clip-text">Hi, {users.fullName} </h2>
-                                            <h4 className="font-bold text-2xl text-slate-600 dark:text-slate-100">What can i do for you ?</h4>
+                                            <h4 className="font-bold text-2xl text-gray-100 dark:text-slate-100">What can i do for you ?</h4>
                                         </div>
                                         <div className="flex flex-col gap-6">
                                             <div className="">
-                                               <h5 className="font-bold text-sm mb-3 text-slate-700 dark:text-slate-100">Lets try</h5>
+                                               <h5 className="font-bold text-sm mb-3 text-white dark:text-slate-100">Lets try</h5>
                                                 <div className="grid grid-flow-dense grid-cols-3  gap-5">
-                                                    <div className=" cursor-pointer px-4 py-3 rounded-md bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800" onClick={() =>  handleInsertText("Create a day-by-day itinerary for a [Number of Days]-day trip to [Destination] for [Traveler Description, e.g., a couple in our 30s] from [Start Date] to [End Date] on a [Budget, e.g., mid-range] budget; our pace is [Pace, e.g., relaxed] and we're interested in [List of Interests, e.g., history, street food, and photography], but want to avoid [Things to Avoid, e.g., crowded clubs]. Please include suggestions for [Food Preferences, e.g., authentic local food] and tips for getting around.")}>
-                                                        <h6 className="font-bold text-base mb-1 text-slate-600 dark:text-slate-100">Plan a trip</h6>
-                                                        <p className="text-sm line-clamp-1 text-slate-500 dark:text-slate-300 hover:text-sky-500">Create a day-by-day itinerary for a [Number of Days]-day trip to [Destination] for [Traveler Description, e.g., a couple in our 30s] from [Start Date] to [End Date] on a [Budget, e.g., mid-range] budget; our pace is [Pace, e.g., relaxed] and we're interested in [List of Interests, e.g., history, street food, and photography], but want to avoid [Things to Avoid, e.g., crowded clubs]. Please include suggestions for [Food Preferences, e.g., authentic local food] and tips for getting around.</p>
+                                                    <div className=" cursor-pointer px-4 py-3 rounded-md bg-[#321236] dark:bg-slate-950 border border-[#F75384] dark:border-slate-800" onClick={() =>  handleInsertText("Create a day-by-day itinerary for a [Number of Days]-day trip to [Destination] for [Traveler Description, e.g., a couple in our 30s] from [Start Date] to [End Date] on a [Budget, e.g., mid-range] budget; our pace is [Pace, e.g., relaxed] and we're interested in [List of Interests, e.g., history, street food, and photography], but want to avoid [Things to Avoid, e.g., crowded clubs]. Please include suggestions for [Food Preferences, e.g., authentic local food] and tips for getting around.")}>
+                                                        <h6 className="font-bold text-base mb-1 text-white dark:text-slate-100">Plan a trip</h6>
+                                                        <p className="text-sm line-clamp-1 text-[#F75384] dark:text-slate-300 hover:text-sky-500">Create a day-by-day itinerary for a [Number of Days]-day trip to [Destination] for [Traveler Description, e.g., a couple in our 30s] from [Start Date] to [End Date] on a [Budget, e.g., mid-range] budget; our pace is [Pace, e.g., relaxed] and we're interested in [List of Interests, e.g., history, street food, and photography], but want to avoid [Things to Avoid, e.g., crowded clubs]. Please include suggestions for [Food Preferences, e.g., authentic local food] and tips for getting around.</p>
                                                     </div>
                                                     
-                                                    <div className=" cursor-pointer px-4 py-3 rounded-md bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800"  onClick={() =>  handleInsertText("Write some [Language] code that [describe what you want it to do]. It should take [what you give it] and give back [what you want to get].")}>
-                                                        <h6 className="font-bold text-base mb-1 text-slate-600 dark:text-slate-100">Write Code for me</h6>
-                                                      <p className="text-sm line-clamp-1 text-slate-500 dark:text-slate-300 hover:text-sky-500">Write some [Language] code that [describe what you want it to do]</p>
+                                                    <div className=" cursor-pointer px-4 py-3 rounded-md bg-[#321236] dark:bg-slate-950 border border-[#F75384] dark:border-slate-800"  onClick={() =>  handleInsertText("Write some [Language] code that [describe what you want it to do]. It should take [what you give it] and give back [what you want to get].")}>
+                                                        <h6 className="font-bold text-base mb-1 text-white dark:text-slate-100">Write Code for me</h6>
+                                                      <p className="text-sm line-clamp-1 text-[#F75384] dark:text-slate-300 hover:text-sky-500">Write some [Language] code that [describe what you want it to do]</p>
                                                     </div>
-                                                    <div className=" cursor-pointer px-4 py-3 rounded-md bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800" onClick={() =>  handleInsertText("Write an article about [Topic] for [Target Audience]. The tone should be [describe the tone, e.g., casual, professional, funny]. Please make sure you include these key ideas: [Key Idea 1], [Key Idea 2], and [Key Idea 3].")}>
-                                                        <h6 className="font-bold text-base mb-1 text-slate-600 dark:text-slate-100">Article title</h6>
-                                                        <p className="text-sm line-clamp-1 text-slate-500 dark:text-slate-300 hover:text-sky-500">Write an article about [Topic] for [Target Audience].</p>
+                                                    <div className=" cursor-pointer px-4 py-3 rounded-md bg-[#321236] dark:bg-slate-950 border border-[#F75384] dark:border-slate-800" onClick={() =>  handleInsertText("Write an article about [Topic] for [Target Audience]. The tone should be [describe the tone, e.g., casual, professional, funny]. Please make sure you include these key ideas: [Key Idea 1], [Key Idea 2], and [Key Idea 3].")}>
+                                                        <h6 className="font-bold text-base mb-1 text-white dark:text-slate-100">Article title</h6>
+                                                        <p className="text-sm line-clamp-1 text-[#F75384] dark:text-slate-300 hover:text-sky-500">Write an article about [Topic] for [Target Audience].</p>
                                                     </div>
                                                 </div>
                                             </div>
                                             <div>
-                                                <h5 className="font-bold text-sm mb-2 text-slate-700 dark:text-slate-100">Or Create</h5>
+                                                <h5 className="font-bold text-sm mb-2 text-white dark:text-slate-100">Or Create</h5>
                                                 <div className="grid grid-flow-dense grid-cols-3 gap-5">
                                                       
-                                                    <div className="cursor-pointer px-4 py-3 rounded-md bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800"  onClick={() =>  handleInsertText("Generate an image of a [Subject] who is [doing an action] in a [Setting]. The scene is a [Shot type: e.g., close-up] with [Lighting: e.g., soft morning light], creating a [Mood] feel. Key colors are [Main Colors], and the style is inspired by [Artist or influence].")}>
-                                                        <h6 className="font-bold text-base mb-1 text-slate-600 dark:text-slate-100">Generate Image</h6>
-                                                        <p className="text-sm line-clamp-1 text-slate-500 dark:text-slate-300 hover:text-sky-500">Generate an image of a [Subject] who is [doing an action] in a [Setting].</p>
+                                                    <div className="cursor-pointer px-4 py-3 rounded-md  bg-[#321236] dark:bg-slate-950 border border-[#F75384] dark:border-slate-800"  onClick={() =>  handleInsertText("Generate an image of a [Subject] who is [doing an action] in a [Setting]. The scene is a [Shot type: e.g., close-up] with [Lighting: e.g., soft morning light], creating a [Mood] feel. Key colors are [Main Colors], and the style is inspired by [Artist or influence].")}>
+                                                        <h6 className="font-bold text-base mb-1 text-white dark:text-slate-100">Generate Image</h6>
+                                                        <p className="text-sm line-clamp-1 text-[#F75384] dark:text-slate-300 hover:text-sky-500">Generate an image of a [Subject] who is [doing an action] in a [Setting].</p>
                                                     
                                                     </div>
                                                     {/* <div className="px-4 py-3 rounded-md bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
@@ -820,7 +820,7 @@ const handleDeleteChat = async (chatIdToDelete) => {
                                     </ul> */}
                                     
                                     
-                                    <div className="flex items-center gap-1 mt-4 mb-2 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3  shadow-sm focus-within:ring-2 focus-within:ring-blue-500">
+                                    <div className="flex py-1  items-center gap-1 mt-4 mb-2 rounded-2xl border border-[#F75384] dark:border-slate-700 bg-[#321236] dark:bg-slate-900 px-3  shadow-sm focus-within:ring-2 focus-within:ring-[#F75384]">
 
   {/* Editable Input */}
   <div
@@ -832,7 +832,7 @@ const handleDeleteChat = async (chatIdToDelete) => {
         handleStreamedMessage();
       }
     }}
-    className="flex-1 min-h-[24px] max-h-20 overflow-y-auto  px-2 py-2 text-sm text-slate-700 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none"
+    className="flex-1 min-h-[24px] max-h-20 overflow-y-auto  px-2 py-2 text-sm text-white dark:text-slate-200 placeholder:text-slate-400 focus:outline-none"
     placeholder="Type your message..."
   >
    
@@ -849,7 +849,7 @@ const handleDeleteChat = async (chatIdToDelete) => {
   <button
     onClick={handleStreamedMessage}
     disabled={sendingMessage}
-    className="  w-8 h-8 rounded-full bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 transition flex items-center justify-center"
+    className="  w-8 h-8 rounded-full bg-gradient-to-r from-[#F75384] to-[#fa9a92] text-white hover:bg-blue-700 disabled:opacity-50 transition flex items-center justify-center"
   >
     {sendingMessage ? (
       <svg

@@ -254,8 +254,8 @@ function MenuItem({ className, icon, text, link, sub, dropdown, onClick, ...prop
         [`${className}`]: className,
     });
     const linkClass = classNames({
-        "rounded-md flex items-center gap-x-3 transition-all text-slate-500 dark:text-slate-300 menu-link": true,
-        [`px-3 py-2 hover:bg-blue-100 hover:dark:bg-blue-950 group-[.is-active]:text-blue-600 group-[.is-active]:bg-blue-100 group-[.is-active]:dark:bg-blue-950/80`]: !dropdown,
+        "rounded-md flex items-center gap-x-3 transition-all text-white dark:text-slate-300 menu-link": true,
+        [`px-3 py-2 hover:bg-[#6A4262] hover:dark:bg-blue-950 group-[.is-active]:text-white group-[.is-active]:bg-[#321236] group-[.is-active]:border-2 group-[.is-active]:border-[#F75384]  group-[.is-active]:dark:bg-blue-950/80`]: !dropdown,
         [`px-3 py-1 hover:text-blue-600 group-[.is-active]/label1:text-blue-600 group-[.is-active]/label1:dark:text-blue-600`]: dropdown,
         [`has-toggle`]: sub,
     });
@@ -276,7 +276,7 @@ function MenuItem({ className, icon, text, link, sub, dropdown, onClick, ...prop
                             {text}
                         </span>
                         <span className="ms-auto me-1">
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" className="h-2 group-[.is-active]:fill-blue-600 group-[.is-active]:rotate-180 fill-slate-500 dark:fill-slate-300" >
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" className="h-2 group-[.is-active]:fill-white group-[.is-active]:rotate-180 fill-white dark:fill-slate-300" >
                                 <path d="M233.4 406.6c12.5 12.5 32.8 12.5 45.3 0l192-192c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L256 338.7 86.6 169.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3l192 192z" />
                             </svg>
                         </span>

@@ -1,20 +1,27 @@
 export default function getParents(el, selector, filter) {
-    // If no selector defined will bubble up all the way to *document*
-    let parentSelector = (selector === undefined) ? document : document.querySelector(selector);
-    var parents = [];
-    var pNode = el.parentNode;
-    
-    while (pNode !== parentSelector) {
-        var element = pNode;
+    // If no selector is provided, bubble until <html>
+    let parentSelector = (selector === undefined)
+        ? document.documentElement
+        : document.querySelector(selector);
 
-        if(filter === undefined){
-            parents.push(element); // Push that parentSelector you wanted to stop at
-        }else{
-            element.classList.contains(filter) && parents.push(element);
+    if (!parentSelector) parentSelector = document.documentElement; // fallback
+
+    const parents = [];
+    let pNode = el?.parentNode;
+
+    while (pNode && pNode !== parentSelector) {
+        const element = pNode;
+
+        if (!filter) {
+            parents.push(element);
+        } else {
+            if (element.classList && element.classList.contains(filter)) {
+                parents.push(element);
+            }
         }
+
         pNode = element.parentNode;
     }
-    
-    
+
     return parents;
 }

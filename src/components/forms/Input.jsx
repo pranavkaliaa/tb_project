@@ -18,8 +18,8 @@ const Input = React.forwardRef(({
     required
 }, ref) => {
     const compClass = classNames({
-        "z-10 w-full rounded-md text-sm/[1.125rem] bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-200 placeholder:text-slate-400 placeholder:dark:text-slate-500 border-slate-200 dark:border-slate-800 disabled:bg-slate-100 disabled:text-slate-400 focus:border-slate-200 focus:shadow-none focus:outline-hidden": true,
-        ["py-2 text-sm"]: !size,
+        "z-10 w-full rounded-md text-sm/[1.125rem] bg-[#4A246880] dark:bg-slate-950 text-white dark:text-slate-200 placeholder:text-white placeholder:text-base placeholder:font-medium placeholder:dark:text-slate-500 border-slate-200 dark:border-slate-800 disabled:bg-[#6A4262] disabled:text-slate-400 focus:border-slate-200 focus:shadow-none focus:outline-hidden": true,
+        ["py-3 text-sm"]: !size,
         ["rounded-s-none"]: start,
         ["rounded-e-none"]: end,
         [`${className}`]: className,
@@ -46,7 +46,7 @@ const Input = React.forwardRef(({
             required={required}
         />
         {end && (
-            <div className="rounded-e-md border border-s-0 px-3 inline-flex items-center text-sm text-slate-500 dark:text-slate-300 bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+            <div className="rounded-e-md border border-s-0 px-3  inline-flex items-center text-sm text-slate-500 dark:text-slate-300 bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800">
                 {end}
             </div>
         )}

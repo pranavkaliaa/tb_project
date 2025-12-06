@@ -28,7 +28,7 @@ function Settings() {
                     <div className="w-full sm:w-1/2 px-3">
                         <div className="py-2">
                             <Label htmlFor="fullName" className="mb-2">
-                                Full Name
+                                <span className="text-white">Full Name</span>
                             </Label>
                             <Input defaultValue="Kapil Chhabra" id="fullName" />
                         </div>
@@ -36,7 +36,7 @@ function Settings() {
                     <div className="w-full sm:w-1/2 px-3">
                         <div className="py-2">
                             <Label htmlFor="displayName" className="mb-2">
-                                Display Name
+                                <span className="text-white">Display Name</span>
                             </Label>
                             <Select
                                 selected={selectedDisplayname}
@@ -54,9 +54,9 @@ function Settings() {
                                 htmlFor="useremail"
                                 className="mb-2 w-full items-center justify-between"
                             >
-                                Email
+                               <span className="text-white">Email</span>
                                 <a
-                                    className="text-xs text-blue-500 hover:text-blue-700"
+                                    className="text-xs text-[#F75384]"
                                     href="#"
                                 >
                                     Edit Email
@@ -72,7 +72,7 @@ function Settings() {
                     <div className="w-full sm:w-1/2 px-3">
                         <div className="py-2">
                             <Label htmlFor="userphone" className="mb-2">
-                                Phone No
+                                <span className="text-white">Phone No</span>
                             </Label>
                             <Input
                                 defaultValue="09090452039"
@@ -83,7 +83,7 @@ function Settings() {
                     <div className="w-full sm:w-1/2 px-3">
                         <div className="py-2">
                             <Label htmlFor="usercountry" className="mb-2">
-                                Country
+                                 <span className="text-white">Country</span>
                             </Label>
                             <Select
                                 selected={selectedCountry}
@@ -98,7 +98,7 @@ function Settings() {
                     <div className="w-full sm:w-1/2 px-3">
                         <div className="py-2">
                             <Label htmlFor="userlanguage" className="mb-2">
-                                Language
+                                <span className="text-white">Language</span>
                             </Label>
                             <Select
                                 selected={selectedLanguage}
@@ -110,17 +110,9 @@ function Settings() {
                             />
                         </div>
                     </div>
-                    <div className="w-full px-3">
-                        <div className="py-3">
-                            <Checkbox
-                                type="checkbox"
-                                id="allowemail"
-                                label="Allow Marketing  Email"
-                            />
-                        </div>
-                    </div>
+                   
                     <div className="w-full px-3 py-2">
-                        <Button className="bg-blue-600 text-white hover:bg-blue-800">
+                        <Button className=" bg-gradient-to-r from-[#F75384]  to-[#fa9a92] text-white">
                             Update Profile
                         </Button>
                     </div>
@@ -128,10 +120,10 @@ function Settings() {
             </div>
             <div className="px-6 pt-4 pb-5 border-t border-slate-200 dark:border-slate-800">
                 <div className="mt-2 mb-2">
-                    <h2 className="text-xl font-bold text-slate-700 dark:text-white mb-2">
+                    <h2 className="text-xl font-bold text-white dark:text-white mb-2">
                         Reset Password
                     </h2>
-                    <p className="text-sm text-slate-500">
+                    <p className="text-sm text-white">
                         Password must be at least 8 character and contain
                         symbols.
                     </p>
@@ -140,7 +132,7 @@ function Settings() {
                     <div className="w-full  lg:w-1/3 px-3">
                         <div className="py-2">
                             <Label htmlFor="currentPassword" className="mb-2">
-                                Current Password
+                                <span className="text-white">Current Password</span>
                             </Label>
                             <Input
                                 defaultValue=""
@@ -152,7 +144,7 @@ function Settings() {
                     <div className="w-full sm:w-1/2 lg:w-1/3 px-3">
                         <div className="py-2">
                             <Label htmlFor="newPassword" className="mb-2">
-                                New Password
+                                 <span className="text-white">New Password</span>
                             </Label>
                             <Input
                                 defaultValue=""
@@ -164,7 +156,7 @@ function Settings() {
                     <div className="w-full sm:w-1/2 lg:w-1/3 px-3">
                         <div className="py-2">
                             <Label htmlFor="confirmPassword" className="mb-2">
-                                Confirm Password
+                                <span className="text-white">Confirm Password</span>
                             </Label>
                             <Input
                                 defaultValue=""
@@ -174,7 +166,7 @@ function Settings() {
                         </div>
                     </div>
                     <div className="w-full px-3 pb-2 pt-4">
-                        <Button className="bg-blue-600 text-white hover:bg-blue-800">
+                        <Button className="bg-gradient-to-r from-[#F75384]  to-[#fa9a92] text-white ">
                             Update Password
                         </Button>
                     </div>
@@ -182,10 +174,10 @@ function Settings() {
             </div>
             <div className="px-6 pt-4 pb-5 border-t border-slate-200 dark:border-slate-800">
                 <div className="mt-2 mb-2 sm:w-2/3">
-                    <h2 className="text-xl font-bold text-slate-700 dark:text-white mb-2">
+                    <h2 className="text-xl font-bold text-white dark:text-white mb-2">
                         Connected Accounts
                     </h2>
-                    <p className="text-sm text-slate-500">
+                    <p className="text-sm text-white">
                         A feature allowing linking and synchronization of
                         multiple accounts or profiles for seamless integration
                         and access across platforms.
@@ -199,10 +191,10 @@ function Settings() {
                                 className="h-5 w-5 text-white p-2 rounded-md bg-rose-600"
                             />
                             <div className="ps-3">
-                                <h6 className="text-sm font-bold text-slate-600 dark:text-slate-200">
+                                <h6 className="text-sm font-bold text-white dark:text-slate-200">
                                     Google Account
                                 </h6>
-                                <p className="text-xs text-slate-500">
+                                <p className="text-xs text-white">
                                     Your google account is connected.
                                 </p>
                             </div>
@@ -219,10 +211,10 @@ function Settings() {
                                 className="h-5 w-5 text-white p-2 rounded-md bg-blue-600"
                             />
                             <div className="ps-3">
-                                <h6 className="text-sm font-bold text-slate-600 dark:text-slate-200">
+                                <h6 className="text-sm font-bold text-white dark:text-slate-200">
                                     Google Account
                                 </h6>
-                                <p className="text-xs text-slate-500">
+                                <p className="text-xs text-white">
                                     Your google account is connected.
                                 </p>
                             </div>

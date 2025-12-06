@@ -29,7 +29,7 @@ function Header({mobile, visibility, setVisibility, className,sidebarVisibility,
         [`${className}`]: className,
     });
     return (
-        <div className="isolate fixed top-0 start-0 w-full py-4 xl:py-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 z-[1020] px-3">
+        <div className="isolate fixed top-0 start-0 w-full py-4 xl:py-4  dark:border-slate-800 bg-[#321236] dark:bg-slate-950 z-[1020] px-3">
             <Container>
                 <div className="flex items-center w-full justify-between">
                     <div className="flex items-center gap-x-2">
@@ -83,7 +83,7 @@ function Header({mobile, visibility, setVisibility, className,sidebarVisibility,
                                     leaveFrom="transform scale-100 opacity-100"
                                     leaveTo="transform scale-95 opacity-0"
                                 >
-                                    <DropdownItems modal={false} className="absolute end-0 top-10 w-48 bg-white dark:bg-slate-950 shadow-xs border border-slate-200 dark:border-slate-800 rounded-lg">
+                                    <DropdownItems modal={false} className="absolute end-0 top-10 w-48 bg-[#6A4262] dark:bg-slate-950 shadow-xs border border-slate-200 dark:border-slate-800 rounded-lg">
                                         <div className="p-4 flex items-center">
                                             <div className="inline-flex shrink-0 h-10 w-10 rounded-full overflow-hidden outline-2 outline-offset-2 outline-slate-300 dark:outline-slate-700">
                                                 <img
@@ -92,7 +92,7 @@ function Header({mobile, visibility, setVisibility, className,sidebarVisibility,
                                                 />
                                             </div>
                                             <div className="ms-4">
-                                                <h6 className="text-xs font-bold text-slate-700 dark:text-white -mt-0.5">
+                                                <h6 className="text-xs font-bold text-white dark:text-white -mt-0.5">
                                                     Kapil Chhabra
                                                 </h6>
                                                 
@@ -111,7 +111,7 @@ function Header({mobile, visibility, setVisibility, className,sidebarVisibility,
                                             <li>
                                                 <NavLink
                                                     to="/app/profile"
-                                                    className="flex text-xs px-4 py-2 font-bold text-slate-500 dark:text-slate-400 hover:text-blue-600 hover:dark:text-blue-600 transition-all"
+                                                    className="flex text-xs px-4 py-2 font-bold text-white dark:text-slate-400 hover:text-[#F75384] hover:dark:text-blue-600 transition-all"
                                                 >
                                                     <UserIcon className="w-4 me-2" />
                                                     <span>Profile</span>
@@ -128,8 +128,8 @@ function Header({mobile, visibility, setVisibility, className,sidebarVisibility,
                                             </li> */}
                                             <li>
                                                 <NavLink
-                                                    to="/login"
-                                                    className="flex text-xs px-4 py-2 font-bold text-slate-500 dark:text-slate-400 hover:text-blue-600 hover:dark:text-blue-600 transition-all"
+                                                    to="/"
+                                                    className="flex text-xs px-4 py-2 font-bold text-white dark:text-slate-400 hover:text-[#F75384] hover:dark:text-blue-600 transition-all"
                                                onClick={clearAuthData}
                                                >
                                                     <PowerIcon className="w-4 me-2" />

@@ -37,7 +37,7 @@ const ThemeProvider = ({ ...props }) => {
     };
 
     const bodyClass = classNames({
-        "min-w-[320px] bg-slate-100 dark:bg-slate-900": true,
+        "min-w-[320px] bg-[#6A4262] dark:bg-slate-900": true,
     });
     const htmlClass = classNames({
         "dark": theme.mode === 'dark',

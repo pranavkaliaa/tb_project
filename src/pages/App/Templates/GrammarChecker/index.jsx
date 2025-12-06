@@ -16,9 +16,10 @@ function GrammarChecker(){
       <Layout title="Translator">
                          <Section className="py-10">
                              <Container>
-                                   <div className="container w-full overflow-auto flex  bg-white min-h-[calc(100vh-theme(space.52))] max-h-[calc(100vh-theme(space.52))] max-xl:max-h-[calc(100vh-theme(space.40)-theme(space.2))] max-xl:min-h-[calc(100vh-theme(space.40)-theme(space.2))]">
+                                   <div className="container w-full overflow-auto flex relative  bg-white min-h-[calc(100vh-theme(space.52))] max-h-[calc(100vh-theme(space.52))] max-xl:max-h-[calc(100vh-theme(space.40)-theme(space.2))] max-xl:min-h-[calc(100vh-theme(space.40)-theme(space.2))]">
+<img src="/comingsoon.png" className="w-full h-full absolute"/>
 
-      {/* Left Sidebar */}
+      {/* Left Sidebar 
       <div className="w-12 bg-gray-50 border-r border-gray-200 flex flex-col items-center py-4 gap-4">
         <button className="p-2 hover:bg-gray-200 rounded">
           <FileText className="w-5 h-5 text-gray-700" />
@@ -28,9 +29,9 @@ function GrammarChecker(){
         </button>
       </div>
 
-      {/* Main Editor Area */}
+      {/* Main Editor Area 
       <div className="flex-1 flex flex-col">
-        {/* Top Bar */}
+        {/* Top Bar 
         <div className="border-b border-gray-200 px-6 py-3 flex items-center gap-4">
           <span className="text-gray-400">Untitled Document</span>
           
@@ -70,9 +71,9 @@ function GrammarChecker(){
           </button>
         </div>
 
-        {/* Content Area */}
+        {/* Content Area 
         <div className="flex-1 flex">
-          {/* Editor */}
+          {/* Editor 
           <div className="flex-1 p-8">
             <div className="max-w-3xl mx-auto">
               <p className="text-gray-400 text-lg mb-6">Add text or upload doc</p>
@@ -92,7 +93,7 @@ function GrammarChecker(){
           </div>
         </div>
 
-        {/* Bottom Toolbar */}
+        {/* Bottom Toolbar 
         <div className="border-t border-gray-200 px-6 py-1 flex items-center justify-between">
           <div className="flex items-center gap-4">
             <button className="p-2 hover:bg-gray-100 rounded flex items-center gap-1">
@@ -126,10 +127,10 @@ function GrammarChecker(){
         </div>
       </div>
 
-      {/* Right Sidebar */}
+      {/* Right Sidebar 
       {isDrawerOpen && 
       <div className="w-96 bg-white border-l border-gray-200 flex flex-col">
-        {/* Header */}
+        {/* Header
         <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-gray-900 rounded-full flex items-center justify-center text-white font-semibold">
@@ -140,7 +141,7 @@ function GrammarChecker(){
           <ChevronDown className="w-5 h-5 text-gray-600" />
         </div>
 
-        {/* Empty State */}
+        {/* Empty State 
         <div className="flex-1 flex flex-col items-center justify-center px-8 text-center">
           <div className="mb-6">
             <svg className="w-24 h-24 text-gray-300 mx-auto" viewBox="0 0 100 100" fill="none">
@@ -162,14 +163,15 @@ function GrammarChecker(){
           </p>
         </div>
 
-        {/* Footer */}
+        {/* Footer 
         {/* <div className="px-6 py-4 border-t border-gray-200 text-gray-500 text-sm">
           Waiting for words...
           <
-        </div> */}
+        </div> 
         <Input  className="mb-4 mx-2" placeholder="Ask Ai"/>
       </div>
 }
+*/}
     
 </div>
                              </Container>

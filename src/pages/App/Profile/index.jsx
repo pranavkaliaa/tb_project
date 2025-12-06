@@ -30,16 +30,16 @@ function ProfilePage() {
                             </div>
                         </div>
                         <div className="grow-1 w-full md:ms-6 lg:ms-8 ">
-                            <h2 className="text-xl font-bold text-slate-700 dark:text-white mb-4 mt-2">
+                            <h2 className="text-xl font-bold text-white dark:text-white mb-4 mt-2">
                                 My Profile
                             </h2>
-                            <div className="bg-white dark:bg-slate-950 rounded-lg border border-slate-200 dark:border-slate-800 w-full">
+                            <div className="bg-[#321236] dark:bg-slate-950 rounded-lg border border-[#F75384] dark:border-slate-800 w-full">
                                 <TabGroup
                                     selectedIndex={selectedIndex}
                                     onChange={setSelectedIndex}
                                 >
-                                    <TabList className="flex px-3 border-b border-slate-200 dark:border-slate-800">
-                                        <Tab className="flex items-center mx-3 py-3 text-sm text-slate-600 dark:text-slate-200 font-medium ui-selected:text-blue-600 ui-selected:dark:text-blue-600 -mb-[1px] border-b-2 border-b-transparent ui-selected:border-blue-600 focus-visible:outline-hidden">
+                                    <TabList className="flex px-3 ">
+                                        <Tab className="flex items-center mx-3 py-3 text-sm text-white dark:text-slate-200 font-medium ui-selected:text-[#F75384] ui-selected:dark:text-blue-600 -mb-[1px] border-b-2 border-b-transparent ui-selected:border-[#F75384] focus-visible:outline-hidden">
                                             <UserCircleIcon className="h-5 px-2 xs:px-0" />
                                             <span className="hidden xs:block ms-2">
                                                 Overview
@@ -51,7 +51,7 @@ function ProfilePage() {
                                                 Billings
                                             </span>
                                         </Tab> */}
-                                        <Tab className="flex items-center mx-3 py-3 text-sm text-slate-600 dark:text-slate-200 font-medium ui-selected:text-blue-600 ui-selected:dark:text-blue-600 -mb-[1px] border-b-2 border-b-transparent ui-selected:border-blue-600 focus-visible:outline-hidden">
+                                        <Tab className="flex items-center mx-3 py-3 text-sm text-white dark:text-slate-200 font-medium ui-selected:text-[#F75384] ui-selected:dark:text-blue-600 -mb-[1px] border-b-2 border-b-transparent ui-selected:border-[#F75384] focus-visible:outline-hidden">
                                             <Cog6ToothIcon className="h-5 px-2 xs:px-0" />
                                             <span className="hidden xs:block ms-2">
                                                 Settings
