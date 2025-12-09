@@ -8,6 +8,8 @@ from openpyxl.styles import Alignment
 from copy import copy
 from pdf2docx import Converter
 import re
+import subprocess
+import shutil
 
 
 
@@ -456,8 +458,7 @@ class DocumentReplicaTranslator:
 
     async def process_pdf_to_docx(self, input_path: str, output_path: str):
         """
-        Converts PDF to DOCX and performs a specific cleanup to remove 
-        duplicated Serial Numbers (S.No) often created by pdf2docx table detection.
+        Converts PDF to DOCX using pdf2docx and cleans up common artifacts.
         """
         def _convert_and_clean():
             # 1. Convert PDF to DOCX
@@ -469,18 +470,18 @@ class DocumentReplicaTranslator:
                 "detect_horizontal_lines": True,
                 "float_layout": False
             }
+            # Convert specifically to the output path
             cv.convert(output_path, start=0, end=None, **settings)
             cv.close()
 
-            # 2. Cleanup Artifacts (S.No Duplication Fix)
-            # We open the newly created DOCX and strip duplicate numbers from the start of Column 2
+            # 2. Cleanup Artifacts (Optional S.No Duplication Fix)
+            # This handles cases where pdf2docx accidentally duplicates numbered lists
             try:
                 doc = Document(output_path)
                 modified = False
                 
                 for table in doc.tables:
                     for row in table.rows:
-                        # Ensure row has at least 2 cells (S.No and Content)
                         if len(row.cells) < 2:
                             continue
                         
@@ -488,14 +489,11 @@ class DocumentReplicaTranslator:
                         content_cell = row.cells[1]
                         content_text = content_cell.text.strip()
 
-                        # Check if Column 1 is a number and Column 2 starts with that number
+                        # Logic: If col 1 is "1" and col 2 is "1. Introduction", remove the "1."
                         if s_no.isdigit() and content_text.startswith(s_no):
-                            # Remove the number and any following separators (dot, space, parenthesis)
-                            # Regex matches: Start of string -> The S.No -> Optional [. ) - space]
                             pattern = f"^{re.escape(s_no)}[\.\)\-\s]*"
                             cleaned_text = re.sub(pattern, "", content_text, count=1)
                             
-                            # Only apply if we actually changed something
                             if cleaned_text != content_text:
                                 content_cell.text = cleaned_text
                                 modified = True
@@ -505,7 +503,72 @@ class DocumentReplicaTranslator:
                     
             except Exception as e:
                 print(f"⚠️ Warning: Post-conversion PDF cleanup encountered an error: {e}")
-                # We proceed even if cleanup fails, as the file still exists.
 
+        # Run the synchronous conversion in a thread to keep the server responsive
         await asyncio.to_thread(_convert_and_clean)
         return output_path
+   
+   
+    async def convert_docx_to_pdf(self, docx_path: str, output_pdf_path: str):
+        """
+        Converts a DOCX file to PDF using LibreOffice (Headless) on Windows.
+        """
+        def _run_conversion():
+            # 1. Resolve to Absolute Paths (Crucial for Windows)
+            abs_docx_path = os.path.abspath(docx_path)
+            abs_output_pdf_path = os.path.abspath(output_pdf_path)
+            output_dir = os.path.dirname(abs_output_pdf_path)
+
+            # 2. Find LibreOffice
+            possible_paths = [
+                r"C:\Program Files\LibreOffice\program\soffice.exe",
+                r"C:\Program Files (x86)\LibreOffice\program\soffice.exe",
+            ]
+            soffice_path = "soffice"
+            if not shutil.which(soffice_path):
+                for path in possible_paths:
+                    if os.path.exists(path):
+                        soffice_path = path
+                        break
+
+            # 3. Construct Command
+            cmd = [
+                soffice_path,
+                "--headless",
+                "--convert-to", "pdf",
+                "--outdir", output_dir,
+                abs_docx_path  # Use absolute path
+            ]
+
+            try:
+                # print(f"DEBUG: Running command: {cmd}") # Uncomment to debug
+                subprocess.run(cmd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+                # 4. Handle Output Renaming
+                # LibreOffice creates [filename].pdf in the outdir.
+                # We need to find it and rename it to our target path (which includes UUIDs)
+                
+                # Get the base filename without extension
+                base_name = os.path.splitext(os.path.basename(abs_docx_path))[0]
+                created_pdf_path = os.path.join(output_dir, base_name + ".pdf")
+
+                if os.path.exists(created_pdf_path):
+                    # If target name is different from generated name, rename/overwrite
+                    if created_pdf_path.lower() != abs_output_pdf_path.lower():
+                        if os.path.exists(abs_output_pdf_path):
+                            os.remove(abs_output_pdf_path)
+                        os.rename(created_pdf_path, abs_output_pdf_path)
+                else:
+                    raise RuntimeError(f"LibreOffice finished but {created_pdf_path} was not created.")
+
+            except subprocess.CalledProcessError as e:
+                print(f"❌ LibreOffice conversion failed: {e.stderr.decode(errors='ignore')}")
+                raise RuntimeError("LibreOffice conversion command failed.")
+            except Exception as e:
+                print(f"❌ PDF Error: {e}")
+                raise
+
+        await asyncio.to_thread(_run_conversion)
+        return output_pdf_path
+    
+    

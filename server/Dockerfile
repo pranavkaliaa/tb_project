@@ -9,9 +9,14 @@ RUN apt-get update && apt-get install -y \
     libfontconfig1 \
     libgdk-pixbuf-2.0-0 \
     libpangoft2-1.0-0 \
+    libreoffice \
+    default-jre \
+    libreoffice-java-common \
+    && apt-get clean \
     # Clean up the apt cache afterward to keep the image size small
     && rm -rf /var/lib/apt/lists/* 
 
+RUN libreoffice --version
 RUN mkdir -p /usr/local/share/fonts/
 COPY fonts/TiroDevanagariHindi-Regular.ttf /usr/local/share/fonts/
 COPY fonts/NotoSansBengali-Regular.ttf /usr/local/share/fonts/

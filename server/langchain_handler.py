@@ -1135,12 +1135,20 @@ async def run_translation_workflow_streaming(
                 yield {"type": "status", "message": f"Processing {target_lang}..."}
                 
                 # Define Output Filename
-                output_ext = output_format if output_format in ['docx', 'xlsx'] else 'docx'
+                output_ext = output_format if output_format in ['docx', 'xlsx','pdf'] else 'docx'
                 target_filename = f"translated_{target_lang}_{uuid.uuid4().hex[:6]}.{output_ext}"
                 target_path = os.path.join(temp_dir, target_filename)
                 
                 # --- EXECUTE REPLICA LOGIC ---
                 if local_file_path.endswith('.docx'):
+
+                    if output_ext == 'pdf':
+                        intermediate_docx_path = target_path.replace('.pdf', '.docx')
+                        # Safety: If replace failed (rare), force unique docx name
+                        if intermediate_docx_path == target_path:
+                            intermediate_docx_path = target_path + ".temp.docx"
+                    else:
+                        intermediate_docx_path = target_path
                     # 1. Create a Queue to capture progress updates
                     progress_queue = asyncio.Queue()
 
@@ -1152,7 +1160,7 @@ async def run_translation_workflow_streaming(
                     processing_task = asyncio.create_task(
                         translator_service.process_docx_async_safe(
                             local_file_path, 
-                            target_path, 
+                            intermediate_docx_path, 
                             source_nllb_code, 
                             target_code, 
                             status_callback=bridge_callback  # <--- Pass the callback
@@ -1187,7 +1195,18 @@ async def run_translation_workflow_streaming(
                             pass # Task cancellation confirmed
                         raise e
                     
-                    generated_files.append(target_path)
+                    if output_ext == 'pdf':
+                        yield {"type": "status", "message": "Converting to PDF..."}
+                        try:
+                            # Takes the valid DOCX -> Creates valid PDF at target_path
+                            await translator_service.convert_docx_to_pdf(intermediate_docx_path, target_path)
+                            generated_files.append(target_path)
+                        except Exception as e:
+                            print(f"PDF Conversion Failed: {e}")
+                            yield {"type": "status", "message": "PDF generation failed. Returning DOCX."}
+                            generated_files.append(intermediate_docx_path)
+                    else:
+                        generated_files.append(target_path)
                     
                 elif local_file_path.endswith('.xlsx'):
                     # Force xlsx output for xlsx input
@@ -1236,9 +1255,10 @@ async def run_translation_workflow_streaming(
                     yield {"type": "status", "message": "Converting PDF to editable format..."}
                     await translator_service.process_pdf_to_docx(local_file_path, temp_docx_source)
                     
+                    intermediate_docx_target = target_path
                     if output_format == 'pdf':
                          yield {"type": "status", "message": "Returning editable Word Document replica (PDF editing not supported)."}
-                    
+                         intermediate_docx_target = target_path.replace('.pdf', '.docx')
                     progress_queue = asyncio.Queue()
 
                     async def bridge_callback(msg):
@@ -1247,7 +1267,7 @@ async def run_translation_workflow_streaming(
                     processing_task = asyncio.create_task(
                         translator_service.process_docx_async_safe(
                             temp_docx_source, 
-                            target_path, 
+                            intermediate_docx_target, 
                             source_nllb_code, 
                             target_code,
                             status_callback=bridge_callback  # <--- CRITICAL FIX: Passing the callback
@@ -1273,14 +1293,21 @@ async def run_translation_workflow_streaming(
                     except (GeneratorExit, asyncio.CancelledError, Exception) as e:
                         print(f"⚠️ Cancelling PDF-to-DOCX translation task due to: {type(e).__name__}")
                         processing_task.cancel()
-                        try:
-                            await processing_task
-                        except asyncio.CancelledError:
-                            pass
                         raise e
                     
-                    generated_files.append(target_path)
-
+                    if output_format == 'pdf':
+                        yield {"type": "status", "message": "Converting translated document back to PDF..."}
+                        try:
+                            await translator_service.convert_docx_to_pdf(intermediate_docx_target, target_path)
+                            generated_files.append(target_path)
+                        except Exception as e:
+                            print(f"PDF Conversion Failed: {e}")
+                            yield {"type": "status", "message": "PDF generation failed. Returning DOCX instead."}
+                            generated_files.append(intermediate_docx_target)
+                    else:
+                        # User asked for DOCX, just return the translated DOCX
+                        generated_files.append(intermediate_docx_target)
+                
         # 4. Fallback or Text Mode Logic
         if not is_replica_mode:
             yield {"type": "status", "message": "Using Standard Text Translation..."}
