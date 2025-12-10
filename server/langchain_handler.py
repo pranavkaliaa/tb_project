@@ -1013,14 +1013,24 @@ def _save_to_pdf(translations: Dict[str, List[str]], file_path: str):
         /* This forces a new page after each language */
         page-break-after: always;
     }}
+    .rtl-content {{
+        direction: rtl;
+        text-align: right;
+    }}
     """
 
     # --- 3. Build the HTML content ---
     html_content = "<html><head><meta charset='utf-8'></head><body>"
     
     for lang, chunks in translations.items():
+        is_rtl = False
+        lang_lower = lang.lower()
+        if any(x in lang_lower for x in ['arabic', 'urdu', 'hebrew', 'persian', 'sindhi', 'pashto', 'uyghur', 'yiddish']):
+            is_rtl = True
+        dir_attr = "rtl" if is_rtl else "ltr"
+        align_class = "rtl-content" if is_rtl else ""
         # Add the language heading
-        html_content += f"<h1>{lang}</h1>"
+        html_content += f"<h1 class='{align_class}'>{lang}</h1>"
 
         # Process chunk by chunk
         for chunk in chunks:
@@ -1029,7 +1039,7 @@ def _save_to_pdf(translations: Dict[str, List[str]], file_path: str):
                 if paragraph_text.strip(): # Don't add empty lines
                     # Escape HTML special characters
                     p_text_escaped = paragraph_text.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
-                    html_content += f"<p dir='auto'>{p_text_escaped}</p>"
+                    html_content += f"<p dir='{dir_attr}' class='{align_class}'>{p_text_escaped}</p>"
             
             # Add a small visual space between the original document chunks
             html_content += "<div class='chunk-spacer'></div>"

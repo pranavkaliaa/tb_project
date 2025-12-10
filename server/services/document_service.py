@@ -3,6 +3,9 @@ import asyncio
 from typing import List, Any, Callable, Dict, Optional
 from docx import Document
 from docx.enum.text import WD_BREAK
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml.ns import qn
+from docx.oxml import OxmlElement
 from openpyxl import load_workbook
 from openpyxl.styles import Alignment
 from copy import copy
@@ -26,6 +29,10 @@ class DocumentReplicaTranslator:
                                      and returns a list of translated strings.
         """
         self.translate_texts = translation_callback
+    
+    def is_rtl_language(self, lang_code: str) -> bool:
+        """Checks if the language code requires Right-to-Left formatting."""
+        return lang_code.endswith("_Arab") or lang_code.endswith("_Hebr")
 
     # =========================================================================
     # DOCX PROCESSING
@@ -75,7 +82,7 @@ class DocumentReplicaTranslator:
             if status_callback:
                 await status_callback({"type": "status", "message": "Applying formatting, page breaks, and saving..."})
                 
-            await asyncio.to_thread(self._apply_docx_formatting_and_save, doc_obj, text_map, translated_flat_list, output_path)
+            await asyncio.to_thread(self._apply_docx_formatting_and_save, doc_obj, text_map, translated_flat_list, output_path,target_lang_code)
         else:
             # Just save extraction if nothing to translate
             await asyncio.to_thread(doc_obj.save, output_path)
@@ -156,10 +163,11 @@ class DocumentReplicaTranslator:
                 for nested_table in cell.tables:
                     self._iter_table_items(nested_table, collect_func)
 
-    def _apply_docx_formatting_and_save(self, doc, text_map, translated_texts, output_path):
+    def _apply_docx_formatting_and_save(self, doc, text_map, translated_texts, output_path,target_lang_code="eng_Latn"):
         """
         Reconstructs the paragraphs and RESTORES PAGE BREAKS.
         """
+        is_rtl = self.is_rtl_language(target_lang_code)
         current_idx = 0
         
         for item in text_map:
@@ -177,7 +185,7 @@ class DocumentReplicaTranslator:
             combined_text = "\n".join(chunk)
             
             # Apply text and style
-            self._set_paragraph_text_preserving_style(paragraph, combined_text)
+            self._set_paragraph_text_preserving_style(paragraph, combined_text,is_rtl)
             
             # --- RESTORE PAGE BREAKS ---
             # 1. Restore Paragraph Property
@@ -191,10 +199,11 @@ class DocumentReplicaTranslator:
 
         doc.save(output_path)
 
-    def _set_paragraph_text_preserving_style(self, paragraph, new_text):
+    def _set_paragraph_text_preserving_style(self, paragraph, new_text,is_rtl=False):
         """
         Captures style, clears paragraph, and re-applies text with explicit Format Breaks.
         """
+        original_alignment = paragraph.alignment
         if not paragraph.runs:
             paragraph.text = new_text
             return
@@ -221,13 +230,56 @@ class DocumentReplicaTranslator:
             p = paragraph._p
             if p.r_lst:
                 p.remove(p.r_lst[0])
+            if is_rtl:
+            # Force Bidi setting on the paragraph (Text Direction)
+                pPr = p.get_or_add_pPr()
+                pPr.set(qn('w:bidi'), '1')
+
+                # --- INTELLIGENT ALIGNMENT FLIPPING ---
+                # Instead of forcing everything to RIGHT, we mirror the layout:
+                if original_alignment == WD_ALIGN_PARAGRAPH.CENTER:
+                    paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                elif original_alignment == WD_ALIGN_PARAGRAPH.RIGHT:
+                    paragraph.alignment = WD_ALIGN_PARAGRAPH.LEFT
+                elif original_alignment == WD_ALIGN_PARAGRAPH.JUSTIFY:
+                    paragraph.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+                else:
+                    # Default/Left becomes Right for proper RTL reading flow
+                    paragraph.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+
+                if paragraph.paragraph_format:
+                    paragraph.paragraph_format.left_indent = None
+                    paragraph.paragraph_format.right_indent = None
+                    paragraph.paragraph_format.first_line_indent = None
+                    # Clear fixed tab stops which also break RTL flow
+                    paragraph.paragraph_format.tab_stops.clear_all()
+                
 
         # 3. Add new text with Newline handling
         lines = new_text.split('\n')
         total_lines = len(lines)
 
+
         for i, line in enumerate(lines):
             new_run = paragraph.add_run(line)
+            if is_rtl:
+                # 1. Force a font that definitely supports Arabic script (Arial is safe on most OS)
+                new_run.font.name = 'Arial' 
+                
+                # 2. Set RTL flag on the Run
+                rPr = new_run._r.get_or_add_rPr()
+                rPr.set(qn('w:rtl'), '1')
+                
+                # 3. Set Language to trigger Shaping Engine (HarfBuzz)
+                # 'ar-SA' is a safe fallback for all Arabic-script languages (Urdu, Pashto, Persian)
+                lang = OxmlElement('w:lang')
+                lang.set(qn('w:val'), 'ar-SA') 
+                lang.set(qn('w:bidi'), 'ar-SA')
+                rPr.append(lang)
+            else:
+                # Apply original font for non-RTL
+                if style_data['font_name']: 
+                    new_run.font.name = style_data['font_name']
             
             try:
                 new_run.bold = style_data['bold']
@@ -298,7 +350,8 @@ class DocumentReplicaTranslator:
                 cells, 
                 translated_cell_texts, 
                 translated_sheet_titles, 
-                output_path
+                output_path,
+                target_lang_code
             )
         else:
             await asyncio.to_thread(wb_obj.save, output_path)
@@ -355,7 +408,7 @@ class DocumentReplicaTranslator:
             'sheet_titles': sheet_titles
         }
 
-    def _apply_xlsx_and_save(self, wb, cells, translated_cell_texts, translated_sheet_titles, output_path):
+    def _apply_xlsx_and_save(self, wb, cells, translated_cell_texts, translated_sheet_titles, output_path,target_lang_code="eng_Latn"):
         """
         Smart Replica Logic:
         1. Preserves ORIGINAL formatting for numbers and short text (Replica mode).
@@ -365,6 +418,8 @@ class DocumentReplicaTranslator:
         from openpyxl.styles import Alignment
         from copy import copy
         import re
+
+        is_rtl = self.is_rtl_language(target_lang_code)
 
         # 1. Update Sheet Names (Sanitized)
         invalid_chars = r'[:\\/?*\[\]]'
@@ -414,9 +469,15 @@ class DocumentReplicaTranslator:
                 # Only force top-align if it wasn't specified (prevents bottom-aligned headers from breaking)
                 if not new_align.vertical: 
                     new_align.vertical = 'top'
+                if is_rtl:
+                    new_align.readingOrder = 2  # 2 = Right-to-Left in Excel
+                    new_align.horizontal = 'right'
                 cell.alignment = new_align
             else:
-                cell.alignment = Alignment(wrap_text=True, vertical='top')
+                if is_rtl:
+                    cell.alignment = Alignment(wrap_text=True, vertical='top', readingOrder=2, horizontal='right')
+                else: 
+                    cell.alignment = Alignment(wrap_text=True, vertical='top')
 
             # --- D. ROW HEIGHT CALCULATION ---
             # Calculate height based on Visual Wrapping (Column Width) + Explicit Newlines
