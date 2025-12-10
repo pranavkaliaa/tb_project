@@ -5,7 +5,7 @@ const data = [
     { code: "aka_Latn", name: "Akan" },
     { code: "als_Latn", name: "Albanian" },
     { code: "amh_Ethi", name: "Amharic" },
-    { code: "arb_Arab", name: "Arabic" },
+    { code: "arb_Arab", name: "modern standard arabic" },
     { code: "hye_Armn", name: "Armenian" },
     { code: "asm_Beng", name: "Assamese" },
     { code: "ast_Latn", name: "Asturian" },
