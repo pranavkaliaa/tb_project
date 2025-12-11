@@ -3,7 +3,15 @@ import { ChevronDown ,ChevronUp,ArrowRightLeft} from 'lucide-react';
 import { useState } from 'react';
 import SelectLanguages from '../../../../components/forms/SelectLanguages';
 function RealTimeTrans(){
+
+    const [selectedLanguage,setSelectedLanguage] = useState();
     const [isToggle,setIsToggle] = useState(false);
+
+      const handleLanguageChange = (selectedOption) => {
+    setSelectedLanguage(selectedOption.value);
+    console.log("Selected (parent):", selectedOption); // ✅ always latest
+  };
+
     return(
     <div className='relative w-full h-full'>
 
@@ -167,7 +175,7 @@ function RealTimeTrans(){
   "
 >
   <span className="relative px-2 py-2">
-   Arabic
+  Hindi
     {/* Animated underline */}
     <span
       className="
@@ -193,7 +201,7 @@ function RealTimeTrans(){
     </div>
  
     </div>
-         <div className='absolute top-9 w-full px-2'> {isToggle && <SelectLanguages/>}</div> 
+         <div className='absolute top-9 w-full px-2'> {isToggle && <SelectLanguages language={selectedLanguage} onLanguageChange={handleLanguageChange}/>}</div> 
       </div>
     )
 }

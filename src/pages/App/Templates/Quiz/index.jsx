@@ -635,7 +635,7 @@ const handleLogo = (files) => {
                         </div>
                         </div> */}
 
-                           <div className="container w-full overflow-auto flex relative  bg-white min-h-[calc(100vh-theme(space.52))] max-h-[calc(100vh-theme(space.52))] max-xl:max-h-[calc(100vh-theme(space.40)-theme(space.2))] max-xl:min-h-[calc(100vh-theme(space.40)-theme(space.2))]">
+                           <div className="container w-full rounded-xl overflow-auto flex relative  bg-white min-h-[calc(100vh-theme(space.52))] max-h-[calc(100vh-theme(space.52))] max-xl:max-h-[calc(100vh-theme(space.40)-theme(space.2))] max-xl:min-h-[calc(100vh-theme(space.40)-theme(space.2))]">
 <img src="/comingsoon.png" className="w-full h-full absolute rounded-xl"/>
 </div>
                         </Container>

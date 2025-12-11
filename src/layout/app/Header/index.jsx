@@ -29,8 +29,8 @@ function Header({mobile, visibility, setVisibility, className,sidebarVisibility,
         [`${className}`]: className,
     });
     return (
-        <div className="isolate fixed top-0 start-0 w-full py-4 xl:py-4  dark:border-slate-800 bg-[#321236] dark:bg-slate-950 z-[1020] px-3">
-            <Container>
+        <div className="isolate fixed top-0 start-0 w-full py-4 xl:py-4  dark:border-slate-800 bg-[#321236] dark:bg-slate-950 z-[1020] px-4">
+            <>
                 <div className="flex items-center w-full justify-between">
                     <div className="flex items-center gap-x-2">
                         <div className="xl:hidden -ms-1.5">
@@ -143,7 +143,7 @@ function Header({mobile, visibility, setVisibility, className,sidebarVisibility,
                         </li>
                     </ul>
                 </div>
-            </Container>
+            </>
         </div>
     );
 }

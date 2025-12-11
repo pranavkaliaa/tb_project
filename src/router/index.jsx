@@ -19,43 +19,20 @@ import LoginPageAlt from "@/pages/Website/ForgotPassword";
 
 //app
 import AppDashboard from "@/pages/App/Dashboard";
-import DocumentsPage from "@/pages/App/Documents";
-import DocumentsEdit from "@/pages/App/Documents/Edit";
+
 import ProfilePage from "@/pages/App/Profile";
-import PackagesPage from "@/pages/App/Packages";
-import FaqPage from "@/pages/App/Faq";
-import TemplatesPage from "@/pages/App/Templates";
-import TemplatesWriterPage from "@/pages/App/Templates/Writer";
-import ImageGenerator from "@/pages/App/Templates/Image";
-import ImageGeneratorS2 from "@/pages/App/Templates/ImageS2";
-import CodeGenerator from "@/pages/App/Templates/Code";
-import ChatBot from "@/pages/App/Templates/Chatbot";
+
 import ChatBotS2 from "@/pages/App/Templates/ChatbotS2";
-import SpeechText from "@/pages/App/Templates/SpeechText";
+
 import Translator from "@/pages/App/Templates/Translator";
 import GrammarChecker from "../pages/App/Templates/GrammarChecker";
 import QuizGenerator from "../pages/App/Templates/Quiz";
 
-//admin
-// import AdminDashboard from "@/pages/Admin/Dashboard";
-// import UserList from "@/pages/Admin/Users";
-// import UserEdit from "@/pages/Admin/Users/Edit";
-// import TemplateManager from "@/pages/Admin/TemplateManager";
-// import TemplateEdit from "@/pages/Admin/TemplateManager/Edit";
-// import PackageManage from "@/pages/Admin/Packages";
-// import PackageEdit from "@/pages/Admin/Packages/Edit";
-// import Transactions from "@/pages/Admin/Transactions";
-// import SupportMange from "@/pages/Admin/Support";
-// import SupportDetails from "@/pages/Admin/Support/Details";
-// import AddonsPage from "@/pages/Admin/Addons";
-// import CouponsPage from "@/pages/Admin/Coupons";
-// import CouponsEdit from "@/pages/Admin/Coupons/Edit";
-// import Settings from "@/pages/Admin/Settings";
-// import GeneralSettings from "@/pages/Admin/Settings/General";
-// import UsersSettings from "@/pages/Admin/Settings/Users";
-// import PaymentSettings from "@/pages/Admin/Settings/Payment";
-// import NotificationsSettings from "@/pages/Admin/Settings/Notifications";
-// import SocialNetworksSettings from "@/pages/Admin/Settings/SocialNetworks";
+// SuperAdmin
+import SuperAdminDashboard from "@/pages/SuperAdmin/Dashboard";
+import UserList from "@/pages/SuperAdmin/Users";
+import SuperAdminProfilePage from "@/pages/SuperAdmin/SuperAdminProfile";
+
 
 
 import { useLocation } from "react-router";
@@ -79,7 +56,7 @@ const ProtectedRoute = ({ children }) => {
 
   if (!isAuthenticated) {
     // const redirectPath = `${location.pathname}${location.search || ""}`;
-    return <Navigate to={`/login`} replace />;
+    return <Navigate to={`/`} replace />;
   }
  
 
@@ -139,61 +116,18 @@ function Router() {
                             </Route>
                         </Route>
                         
-                        {/* <Route path="admin">
-                            <Route index element={<AdminDashboard />} />
-                            <Route path="dashboard" element={<AdminDashboard />} />
+                          <Route path="ab-master-control">
+                            <Route path="dashboard" element={<SuperAdminDashboard/>} />
                             <Route path="users">
                                 <Route index element={<UserList />} />
-                                <Route path="edit/:userId" element={<UserEdit />} />
                             </Route>
-                            <Route path="template-manager">
-                                <Route index element={<TemplateManager />} />
-                                <Route
-                                    path="edit/:templateId"
-                                    element={<TemplateEdit />}
-                                />
-                            </Route>
-                            <Route path="package-manager">
-                                <Route index element={<PackageManage />} />
-                                <Route
-                                    path="edit/:packageId"
-                                    element={<PackageEdit />}
-                                />
-                            </Route>
-                            <Route path="coupons">
-                                <Route index element={<CouponsPage />} />
-                                <Route
-                                    path="edit/:couponId"
-                                    element={<CouponsEdit />}
-                                />
-                            </Route>
-                            <Route path="support">
-                                <Route index element={<SupportMange />} />
-                                <Route
-                                    path="details/:supportId"
-                                    element={<SupportDetails />}
-                                />
-                            </Route>
-                            <Route path="transactions">
-                                <Route index element={<Transactions />} />
-                            </Route>
-                            <Route path="addons">
-                                <Route index element={<AddonsPage />} />
-                            </Route>
-                            <Route path="settings" element={<Settings />}>
-                                <Route index element={<GeneralSettings />} />
-                                <Route path="users" element={<UsersSettings />} />
-                                <Route path="payment" element={<PaymentSettings />} />
-                                <Route
-                                    path="notifications"
-                                    element={<NotificationsSettings />}
-                                />
-                                <Route
-                                    path="social-networks"
-                                    element={<SocialNetworksSettings />}
-                                />
-                            </Route>
-                        </Route> */}
+                            
+                       
+                          <Route path="profile" element={<SuperAdminProfilePage />} />
+                     
+                        
+                    </Route>
+
                     </Route>
                 </Routes>
             </ScrollToTop>

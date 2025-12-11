@@ -5,7 +5,7 @@ function Logo({rootClassName, className, classNameDark, classNameWhite}) {
     return (
         <div className={twMerge('flex items-center', rootClassName)}>
             <img className={twMerge('h-10 dark:hidden', className, classNameDark)} src="/logo (1).webp" />
-            <img className={twMerge('h-6 hidden dark:block', className, classNameWhite)} src="/logo-white.png" />
+            <img className={twMerge('h-10 hidden dark:block', className, classNameWhite)} src="/logo (1).webp" />
         </div>
     );
 }

@@ -1,17 +1,21 @@
 import languages from "@/store/language";
 import Select from 'react-select'
 import makeAnimated from 'react-select/animated';
-
+import { useState, useEffect } from "react";
 
 const animatedComponents = makeAnimated();
 
 
-function SelectLanguages(){
+function SelectLanguages({language,onLanguageChange}){
+  
 
      const options  = languages.map((lang) => ({
         value: lang.name,
         label: lang.name,
       }));
+
+
+ 
 
     const customStyles = {
 
@@ -76,10 +80,9 @@ input: (base) => ({
                                             id="selectlanguages"
                                             closeMenuOnSelect={true}
                                             components={animatedComponents}
-                                            
                                             options={options} // Uses the updated 'options' map
-                                            // value={selectedLanguages}
-                                            // onChange={handleChange}
+                                            value={language?.value}
+                                            onChange={onLanguageChange}
                                             placeholder="Select Languages"
                                            styles={customStyles}
                                              menuPortalTarget={document.body}

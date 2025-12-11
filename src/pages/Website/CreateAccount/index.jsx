@@ -1,154 +1,216 @@
-import React,{useState} from "react";
+import React ,{useContext, useState,useRef} from "react";
 import Layout from "@/layout/website";
+import { AuthContext } from '../../../context/AuthContext';
 import Section from "@/layout/global/Section";
 import Container from "@/layout/global/Container";
-import { registerUser } from "../../../services/api";
-import {useNavigate} from "react-router-dom";
+import {useNavigate,useSearchParams,Link} from "react-router-dom";
+
 import { Label, Input, Button } from "@/components";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faFacebookF, faGoogle } from "@fortawesome/free-brands-svg-icons";
 
+import { loginUser } from "@/services/api";
+
 function CreateAccountPage() {
-const [fullName,setFullName] = useState("");
-const [email,setEmail] = useState("");
-const [password,setPassword] = useState("");
-const [conPassword,setConPasssword] = useState("");
-const [message,setMessage] = useState();
+    const { setAuthData } = useContext(AuthContext);
+        const navigate = useNavigate();
+        const [searchParams] = useSearchParams();
+        const [email, setEmail] = useState("");
+        const [password, setPassword] = useState("");
+        const [message, setMessage] = useState("");
+        const [isLoading, setIsLoading] = useState(false);
+        const [checkEmail,setCheckEmail] = useState(false);
+        const [checkPassword,setCheckPassword] = useState(false);
+        const [passwordValidate,setPasswordValidate] = useState("");
+    const { setToken } = useContext(AuthContext);
+        const [showPassword, setShowPassword] = useState(false);
     
-    const handleSubmit = async(e)=>{
-        e.preventDefault();
-    if(password !== conPassword){
-        alert("password does not match");
-        return;
-    }
-       try{
-        const response = await registerUser({fullName,email,password});
-        setMessage(response.data.message);
-        if(response.data.message){
-            setTimeout(()=>navigate("/login"),1500)
+        const handleSubmit = async (e) => {
+            e.preventDefault();
+            setMessage("");
+            
+            
+            
+    
+           if(email === ""){
+                      setCheckEmail(true);
+                      return;
+                }
+                if(password === ""){
+                    setCheckPassword(true);
+                    return;
+                }
+    setIsLoading(true);
+            try {
+                const response = await loginUser({ email, password});
+                const { token,role} = response.data;
+                setAuthData(token);// Update global auth state
+                setMessage("Login successful!");
+                
+                // For regular users, use the existing redirect logic.
+            // const redirectPath = searchParams.get('redirect');
+            navigate('/app/templates/chatbot-s2');
+         // Replace history to prevent resubmission on back
+            } catch (error) {
+                setMessage(error.response?.data?.detail || "Login failed. Please check your credentials.");
+            } finally {
+                // Reset CAPTCHA after submission attempt
+                
+               
+                setIsLoading(false);
+            }
+    
+         
+        };
+    
+        const handleChange = (e) => {
+            setPassword(e.target.value);
+            if(password.length < 8){
+                setPasswordValidate("Password must have 8 characters long");
+            }else{
+                setPasswordValidate(" ");
+            }
+    
         }
-       }catch(err){
-        alert("unable to create account");
-       }
-    }
 
     return (
-        <Layout title="Create Account">
-            <Section className="py-10 my-auto">
-                <Container>
-                    <div className="flex justify-center -mx-3">
-                        <div className="w-full xs:w-4/5 sm:w-3/5 md:w-1/2 lg:w-2/5 xl:w-1/3 px-3">
-                            <div className="bg-white dark:bg-slate-950 rounded-lg border border-slate-200 dark:border-slate-800 w-full p-6 pt-5">
-                                <div className="mb-2">
-                                    <h3 className="text-xl font-bold text-slate-700 dark:text-white mb-1">
-                                        Create Account
-                                    </h3>
-                                    <p className="text-sm text-slate-500 dark:text-slate-400">
-                                        With valid information
+       <div className="h-screen w-screen flex flex-row">
+        <div className="w-1/3 h-full bg-gradient-to-r from-[#F75384] flex flex-col p-6  gap-24 items-center   to-[#fa9a92]">
+        <img src="logoFull.webp" width="260px" height="60px"/>
+
+        <div className="w-full relative text-center">
+            <img src="book1.webp" className="w-60 h-80 z-50 relative inline-block "/>
+             <img src="book2.webp" className="w-40 absolute h-60 z-30  inline-block right-15 top-11"/>
+              <img src="book3.webp" width="260px" height="40px"className="w-30 absolute z-10  inline-block right-3 top-21"/>
+        </div>
+        <div className="w-full p-4">
+            <span className="font-bold text-4xl text-white ">Your Personal Library, Anywhere & Anytime</span>
+        </div>
+        </div>
+        <div className="flex-1 bg-[#321236] flex justify-center items-center px-8">
+            <div className=" w-full max-w-[320px] sm:max-w-[350px] lg:max-w-[400px] ">
+                <h1 className="text-3xl font-bold text-white">Create an account</h1>
+                 <p className="text-sm text-white mt-2">
+                                        Already have an account? <a href="/" className="text-[#F75384]">Log in</a>
                                     </p>
-                                </div>
-                                <form onSubmit={handleSubmit}>
-                                <div className="py-2">
-                                    <Label
-                                        htmlFor="full-name"
-                                        className="mb-2"
-                                    >
-                                        Full Name
-                                    </Label>
-                                    <Input
-                                        placeholder="Jhon Doe"
-                                        id="full-name"
-                                        value={fullName}
-                                        onChange = {(e)=>setFullName(e.target.value)}
-                                        required
-                                    />
-                                </div>
-                                <div className="py-2">
-                                    <Label
-                                        htmlFor="emial-address"
-                                        className="mb-2"
-                                    >
-                                        Email Address
-                                    </Label>
-                                    <Input
-                                        placeholder="example@email.com"
-                                        id="emial-address"
-                                        value={email}
-                                        onChange = {(e)=>setEmail(e.target.value)}
-                                    />
-                                </div>
-                                <div className="py-2">
-                                    <Label
-                                        htmlFor="password"
-                                        className="mb-2 justify-between w-full items-center"
-                                    >
-                                        Password
-                                    </Label>
-                                    <Input
-                                        id="password"
-                                        type="password"
-                                        value={password}
-                                        onChange = {(e)=>setPassword(e.target.value)}
-                                    />
-                                </div>
-                                <div className="py-2">
-                                    <Label
-                                        htmlFor="repeat-password"
-                                        className="mb-2 justify-between w-full items-center"
-                                    >
-                                        Confirm Password
-                                    </Label>
-                                    <Input
-                                        id="repeat-password"
-                                        type="password"
-                                        value={conPassword}
-                                        onChange = {(e)=>setConPasssword(e.target.value)}
-                                    />
-                                </div>
-                                <div className="pt-3">
-                                    <Button
-                                    type="submit"
-                                        block
-                                        className="bg-blue-600 text-white hover:bg-blue-800"
-                                    >
-                                        Create Account
-                                    </Button>
+                <form onSubmit={handleSubmit}>
+
+                    <div className="py-3 space-y-2">
+                                        <Label htmlFor="fullname" className="mb-2 text-white ">
+                                            <span className="text-base font-medium">Full name</span>
+                                        </Label>
+                                        <Input
+                                            type="email"
+                                            placeholder="john"
+                                            id="fullname"
+                                            value={email}
+                                            onChange={(e) => setEmail(e.target.value)}
+                                            
+                                            required
+                                        />
+                                    </div>
+
+                                    <div className="py-3 space-y-2">
+                                        <Label htmlFor="email-address" className="mb-2 text-white ">
+                                            <span className="text-base font-medium">Email</span>
+                                        </Label>
+                                        <Input
+                                            type="email"
+                                            placeholder="✉️  Email"
+                                            id="email-address"
+                                            value={email}
+                                            onChange={(e) => setEmail(e.target.value)}
+                                            
+                                            required
+                                        />
+                                    </div>
+                                    {checkEmail &&
+                                    <p style={{color:"red"}}>Please enter valid email</p>}
+
+                                    {/* Password field with toggle icon inside input */}
+                  <div className="py-2 relative">
+                    <Label htmlFor="password" className="mb-2 ">
+                        <span className="text-base font-medium text-white">Password</span>
+                      
+                    </Label>
+                    <Input
+                      id="password"
+                      type={showPassword ? "text" : "password"}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                      className="pr-10 "
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      className=" pt-7 absolute inset-y-0 end-0 flex  items-center pe-3 text-slate-400 dark:text-slate-500 cursor-pointer hover:text-slate-600 dark:hover:text-slate-400 focus:outline-none"
+                      tabIndex={-1}
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                    >
+                      {showPassword ? (
+                        // Eye-off icon (closed eye)
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          className="h-5 w-5 lh-2"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M13.875 18.825A10.05 10.05 0 0112 19
+                               c-5 0-9-4-9-4s1.74-2.958 5.121-4.786M3 3l18 18"
+                          />
+                        </svg>
+                      ) : (
+                        // Eye icon (open eye)
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          className="h-5 w-5"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                          />
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7
+                              -1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                          />
+                        </svg>
+                      )}
+                    </button>
+                  </div>
+                  {passwordValidate && <p style={{color:"orange"}}>{passwordValidate}</p>}
+                                    {checkPassword && 
+                                    <p style={{color:"red"}}>Please enter valid password</p>}
+
+                  {message && message == "Login successful!"?<p className="text-sm text-green-600 dark:text-green-400 mt-2">{message}</p>:<p className="text-sm text-red-600 dark:text-red-400 mt-2">{message}</p>}
                                     
-                                </div>
+                                    <div className="pt-3">
+                                        <Button
+                                            type="submit"
+                                            block
+                                            className="bg-gradient-to-r from-[#F75384] text-white py-3 to-[#fa9a92] text-lg font-semibold rounded-xl"
+                                            disabled={isLoading}
+                                        >
+                                            {isLoading ? "Submitting..." : "Submit"}
+                                        </Button>
+                                    </div>
                                 </form>
-                                {/* <div className="mt-5 mb-4">
-                                    <h6 className="text-slate-400 text-[11px] uppercase text-center font-bold tracking-wider">
-                                        Sign Up With
-                                    </h6>
-                                </div>
-                                <div className="flex flex-wrap -mx-3">
-                                    <div className="w-1/2 px-3">
-                                        <Button
-                                            block
-                                            className="bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-200 hover:bg-blue-100 hover:dark:bg-blue-950 hover:text-blue-600 hover:dark:text-blue-600 border border-slate-200 dark:border-slate-800 hover:dark:border-blue-950"
-                                        >
-                                            <FontAwesomeIcon icon={faGoogle} />
-                                            <span>Google</span>
-                                        </Button>
-                                    </div>
-                                    <div className="w-1/2 px-3">
-                                        <Button
-                                            block
-                                            className="bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-200 hover:bg-blue-100 hover:dark:bg-blue-950 hover:text-blue-600 hover:dark:text-blue-600 border border-slate-200 dark:border-slate-800 hover:dark:border-blue-950"
-                                        >
-                                            <FontAwesomeIcon
-                                                icon={faFacebookF}
-                                            />
-                                            <span>Facebook</span>
-                                        </Button>
-                                    </div>
-                                </div> */}
-                            </div>
-                        </div>
-                    </div>
-                </Container>
-            </Section>
-        </Layout>
+            </div>
+        </div>
+       </div>
     );
 }
 

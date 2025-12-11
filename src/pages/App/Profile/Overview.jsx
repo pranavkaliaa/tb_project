@@ -74,7 +74,7 @@ function Overview({ setSelectedIndex }) {
                                 <h6 className="text-sm font-bold text-white dark:text-slate-200">
                                     Counrty
                                 </h6>
-                                <p className="text-xs ttext-white dark:text-slate-400">
+                                <p className="text-xs text-white dark:text-slate-400">
                                     India
                                 </p>
                             </div>
