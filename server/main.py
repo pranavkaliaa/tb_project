@@ -26,7 +26,7 @@ from google.api_core import exceptions as gcp_exceptions
 from models import UserInDB, UserCreate, TokenData,ChatCreate,MessageRequest,TableData,FileUploadResponse,IngestTextRequest,UserSelectionResponse,UserListResponse
 
 from services.vector_store_handler import ingest_content_to_mongo
-from langchain_handler import  generate_title, stream_llm_response,run_translation_workflow_streaming
+from langchain_handler import  generate_title, stream_llm_response,run_translation_workflow_streaming,run_realtime_text_translation
 from tasks import process_document_task
 from services.exporter import generate_excel_from_json
 from dateutil.relativedelta import relativedelta
@@ -838,39 +838,57 @@ async def websocket_translate(
         # 1. Wait for the job request from the client
         job_data = await websocket.receive_json()
         job_type = job_data.get("type")
+        if job_type == "realtime_text":
+            text_content = job_data.get("content")
+            target_languages = job_data.get("target_languages", [])
+            source_language = job_data.get("source_language", "auto")
 
-        # 2. Prepare arguments for the workflow
-        target_languages = job_data.get("target_languages", [])
-        output_format = job_data.get("output_format", "pdf")
-        source_language = job_data.get("source_language", "auto")
-        
-        if not target_languages or not output_format:
-            raise ValueError("Missing target_languages or output_format.")
+            if not text_content or not target_languages:
+                await websocket.send_json({"type": "error", "message": "Missing content or target languages"})
+                return
 
-        workflow_args = {
-            "target_languages": target_languages,
-            "output_format": output_format,
-            "user_id": user.id,
-            "storage_client": gcs_translation_client,
-            "bucket_name": gcs_translation_bucket_name,
-            "source_language_name": source_language
-        }
-
-        if job_type == "start_text_translation":
-            workflow_args["text_content"] = job_data.get("content")
-        elif job_type == "start_file_translation":
-            workflow_args["file_gcs_path"] = job_data.get("gcs_path")
-            workflow_args["file_content_type"] = job_data.get("content_type")
+            async for update in run_realtime_text_translation(
+                text_content=text_content, 
+                source_language=source_language, 
+                target_languages=target_languages
+            ):
+                await websocket.send_json(update)
+                if update.get("type") == "error": 
+                    break
         else:
-            raise ValueError("Invalid job type specified.")
 
-        # 3. Run the streaming workflow and send updates to the client
-        async for update in run_translation_workflow_streaming(**workflow_args):
-            await websocket.send_json(update)
+            # 2. Prepare arguments for the workflow
+            target_languages = job_data.get("target_languages", [])
+            output_format = job_data.get("output_format", "pdf")
+            source_language = job_data.get("source_language", "auto")
             
-            # If the job is done (download or error), close the connection
-            if update["type"] == "download_ready" or update["type"] == "error":
-                break
+            if not target_languages or not output_format:
+                raise ValueError("Missing target_languages or output_format.")
+
+            workflow_args = {
+                "target_languages": target_languages,
+                "output_format": output_format,
+                "user_id": user.id,
+                "storage_client": gcs_translation_client,
+                "bucket_name": gcs_translation_bucket_name,
+                "source_language_name": source_language
+            }
+
+            if job_type == "start_text_translation":
+                workflow_args["text_content"] = job_data.get("content")
+            elif job_type == "start_file_translation":
+                workflow_args["file_gcs_path"] = job_data.get("gcs_path")
+                workflow_args["file_content_type"] = job_data.get("content_type")
+            else:
+                raise ValueError("Invalid job type specified.")
+
+            # 3. Run the streaming workflow and send updates to the client
+            async for update in run_translation_workflow_streaming(**workflow_args):
+                await websocket.send_json(update)
+                
+                # If the job is done (download or error), close the connection
+                if update["type"] == "download_ready" or update["type"] == "error":
+                    break
                 
     except WebSocketDisconnect:
         print(f"Client {user.id} disconnected.")

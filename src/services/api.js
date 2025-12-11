@@ -639,6 +639,69 @@ export const startTranslationStream = (jobPayload, callbacks) => {
   // Return the WebSocket object so the component can store it
   return ws;
 };
+
+// real time translation api
+export const startRealTimeTextStream = (sourceText, sourceLang, targetLang, callbacks) => {
+    const token = localStorage.getItem('jwt_token');
+    if (!token) {
+      callbacks.onError("Authentication token not found.");
+      return null;
+    }
+  
+    // 1. Setup URL
+    const wsBaseUrl = import.meta.env.VITE_API_BASE_URL.replace(/^http/, 'ws');
+    const wsUrl = `${wsBaseUrl}/ws/translate?token=${token}`;
+    const ws = new WebSocket(wsUrl);
+  
+    // 2. Open: Send the specific 'realtime_text' payload
+    ws.onopen = () => {
+      const payload = {
+        type: "realtime_text", // Matches backend condition
+        content: sourceText,
+        source_language: sourceLang,
+        target_languages: [targetLang] 
+      };
+      ws.send(JSON.stringify(payload));
+    };
+  
+    // 3. Message: Handle chunks
+    ws.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data);
+  
+        if (data.type === 'text_chunk') {
+           // Pass the whole data object (contains index, text, lang)
+           callbacks.onChunk(data); 
+        } 
+        else if (data.type === 'complete') {
+           if(callbacks.onComplete) callbacks.onComplete();
+           ws.close();
+        } 
+        else if (data.type === 'error') {
+           callbacks.onError(data.message || "Translation error");
+           ws.close();
+        }
+        else if (data.type === 'status') {
+            // Optional: You can handle status updates like "Detected language: Hindi" here if you want
+            console.log("Status:", data.message);
+        }
+      } catch (err) {
+        console.error("WS Parse Error:", err);
+        callbacks.onError("Invalid server response");
+      }
+    };
+  
+    ws.onerror = (err) => {
+      console.error("WebSocket Error:", err);
+      callbacks.onError("Connection failed");
+    };
+  
+    ws.onclose = () => {
+      if(callbacks.onClose) callbacks.onClose();
+    };
+  
+    return ws;
+  };
 /**
  * Sends raw text to be translated and returns a file.
  * @param {object} payload - { content: string, target_languages: string[], output_format: string }

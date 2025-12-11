@@ -1095,17 +1095,42 @@ async def run_translation_workflow_streaming(
             
             # Extract small text sample for language detection
             if "pdf" in str(file_content_type):
-                loader = PyPDFLoader(local_file_path)
-                source_text_for_detection = loader.load()[0].page_content
+                try:
+                    loader = PyPDFLoader(local_file_path)
+                    # Load only the first page to minimize overhead
+                    docs = loader.load()
+                    if docs:
+                        source_text_for_detection = docs[0].page_content[:50]
+                except Exception as e:
+                    print(f"⚠️ PDF detection extraction failed: {e}")
+
             elif "spreadsheet" in str(file_content_type) or file_gcs_path.endswith('.xlsx'):
-                wb = load_workbook(local_file_path, read_only=True)
-                ws = wb.active
-                for row in ws.iter_rows(max_row=5):
-                    for cell in row:
-                        if cell.value: source_text_for_detection += str(cell.value) + " "
+                try:
+                    wb = load_workbook(local_file_path, read_only=True)
+                    ws = wb.active
+                    # Loop strictly until we have 50 chars
+                    for row in ws.iter_rows():
+                        for cell in row:
+                            if cell.value:
+                                source_text_for_detection += str(cell.value) + " "
+                            if len(source_text_for_detection) >= 50:
+                                break
+                        if len(source_text_for_detection) >= 50:
+                            break
+                except Exception as e:
+                    print(f"⚠️ Excel detection extraction failed: {e}")
+
             elif "word" in str(file_content_type) or file_gcs_path.endswith('.docx'):
-                doc = PythonDocxDocument(local_file_path)
-                source_text_for_detection = " ".join([p.text for p in doc.paragraphs[:5]])
+                try:
+                    doc = PythonDocxDocument(local_file_path)
+                    for p in doc.paragraphs:
+                        source_text_for_detection += p.text + " "
+                        if len(source_text_for_detection) >= 50:
+                            break
+                except Exception as e:
+                    print(f"⚠️ Word detection extraction failed: {e}")
+                
+                source_text_for_detection = source_text_for_detection[:50].strip()
         else:
              source_text_for_detection = text_content[:500]
 
@@ -1420,3 +1445,76 @@ async def run_translation_workflow_streaming(
         yield {"type": "error", "message": str(e)}
     finally:
         shutil.rmtree(temp_dir, ignore_errors=True)
+
+async def run_realtime_text_translation(
+    text_content: str,
+    source_language: str,
+    target_languages: List[str]
+) -> AsyncGenerator[Dict[str, Any], None]:
+    """
+    Dedicated function for real-time text streaming.
+    Skips all file handling and storage logic for maximum speed.
+    """
+    try:
+        # 1. Detect Source Language Code
+        if source_language == "auto":
+            try:
+                detected = detect(text_content[:500]) # Detect from first 500 chars
+                source_nllb_code = LANGDETECT_TO_NLLB_MAP.get(detected, "eng_Latn")
+                yield {"type": "status", "message": f"Detected language: {detected}"}
+            except Exception as e:
+                print(f"Detection failed: {e}")
+                source_nllb_code = "eng_Latn"
+        else:
+            source_nllb_code = TARGET_LANGUAGE_CODE_MAP.get(source_language.lower(), "eng_Latn")
+
+        # 2. Split Text into manageable chunks for the GPU
+        text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=0)
+        chunks_text = text_splitter.split_text(text_content)
+        total_chunks = len(chunks_text)
+
+        # 3. Process Translations
+        # We limit concurrency to prevent overloading the GPU if multiple users spam requests
+        semaphore = asyncio.Semaphore(5) 
+
+        for target_lang in target_languages:
+            target_code = TARGET_LANGUAGE_CODE_MAP.get(target_lang.lower())
+            
+            if not target_code:
+                yield {"type": "error", "message": f"Unsupported language: {target_lang}"}
+                continue
+
+            # Create tasks for all chunks
+            tasks = []
+            for i, chunk in enumerate(chunks_text):
+                tasks.append(
+                    _translate_text_task(
+                        lang=target_lang,
+                        chunk_content=chunk,
+                        chunk_index=i,
+                        semaphore=semaphore,
+                        source_nllb_code=source_nllb_code,
+                        explicit_target_code=target_code
+                    )
+                )
+            
+            # Stream results as they finish (out of order execution, but indexed)
+            completed_count = 0
+            for future in asyncio.as_completed(tasks):
+                lang, index, translated_text = await future
+                completed_count += 1
+                
+                # Yield the actual text chunk to the frontend
+                yield {
+                    "type": "text_chunk",
+                    "chunk_index": index,
+                    "text": translated_text,
+                    "target_lang": lang,
+                    "progress": (completed_count / total_chunks) * 100
+                }
+
+        yield {"type": "complete", "message": "Translation finished"}
+
+    except Exception as e:
+        print(f"❌ Realtime Translation Error: {e}")
+        yield {"type": "error", "message": str(e)}
