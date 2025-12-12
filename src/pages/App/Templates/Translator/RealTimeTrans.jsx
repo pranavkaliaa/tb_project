@@ -4,25 +4,39 @@ import { useState,useRef,useEffect } from 'react';
 import SelectLanguages from '../../../../components/forms/SelectLanguages';
 import { startRealTimeTextStream } from '../../../../services/api';
 
-const SOURCE_LANGS = ["auto", "English", "Hindi", "French"];
-const TARGET_LANGS = ["Danish", "Urdu", "Arabic", "Hindi", "English", "Spanish"]; // Added a few common ones 
+// const SOURCE_LANGS = ["auto", "English", "Hindi", "French"];
+// const TARGET_LANGS = ["Danish"]; // Added a few common ones 
 
 function RealTimeTrans(){
 
    
-    const [isToggle,setIsToggle] = useState(false);
-
+  const [detectLanguage,setDetectLanguage]= useState("Detect language");
     const [sourceText, setSourceText] = useState("");
     const [targetText, setTargetText] = useState("");
-    const [sourceLang, setSourceLang] = useState("auto");
-    const [targetLang, setTargetLang] = useState("Danish");
+     const [sourceLang, setSourceLang] = useState("auto"); // or "auto"
+      const [targetLang, setTargetLang] = useState("Danish");
+      const [count,setCount] = useState(0);
+  const [selectedIndex, setSelectedIndex] = useState(
+    sourceLang === "auto" ? 0 : 1
+  );
+  const [selectedIndex2, setSelectedIndex2] = useState(
+    targetLang === "Danish" ? 0 : 1
+  );
+  const [isToggle, setIsToggle] = useState(false);
+   
     const [isTranslating, setIsTranslating] = useState(false);
+const [isTargetToggle,setIsTargetToggle] = useState(false);
 
     // -- Refs for Stream Management --
     const chunksRef = useRef({});
     const wsRef = useRef(null);
 
     // -- Handler: Start Translation --
+
+    useEffect(() => {
+setSelectedIndex(sourceLang === "auto" ? 0 : 1);
+setSelectedIndex2(targetLang === "Danish" ? 0 : 1);
+}, [sourceLang,targetLang]);
 
     useEffect(() => {
         // 1. Don't translate if empty
@@ -39,7 +53,7 @@ function RealTimeTrans(){
 
     const handleTranslate = () => {
         if (!sourceText.trim()) return;
-
+     
         setIsTranslating(true);
         setTargetText("");      // Clear previous output
         chunksRef.current = {}; // Reset chunk storage
@@ -55,6 +69,9 @@ function RealTimeTrans(){
             sourceLang,
             targetLang,
             {
+              onMessage:(event)=>{
+                console.log(event.data);
+              },
                 onChunk: (data) => {
                     // 1. Store the chunk by index (handles out-of-order arrival)
                     chunksRef.current[data.chunk_index] = data.text;
@@ -62,9 +79,18 @@ function RealTimeTrans(){
                     // 2. Reassemble the text in order
                     const sortedKeys = Object.keys(chunksRef.current).sort((a, b) => Number(a) - Number(b));
                     const fullText = sortedKeys.map(key => chunksRef.current[key]).join("");
-                    
+                 
                     setTargetText(fullText);
+                    console.log(data);
                 },
+                 
+                onStatus: (data) => {
+          // Defensive: server might return detected_language or message or language
+          const detected =
+            data.detected_language || data.language || data.message || null;
+          setDetectLanguage(data.message);
+          console.log("Status from server:", data);
+        },
                 onComplete: () => {
                     setIsTranslating(false);
                     wsRef.current = null;
@@ -81,6 +107,44 @@ function RealTimeTrans(){
         );
     };
 
+  const handleTabChange = (index) => {
+    setSelectedIndex(index);
+    if (index === 0) {
+      // Detect Language tab clicked
+      setSourceLang("auto");
+    } else {
+      // Selected-language tab clicked: keep current sourceLang if already a language,
+      // otherwise set a sensible default
+      if (sourceLang === "auto") setSourceLang("English");
+    }
+  };
+  const handleTabChange2 = (index) => {
+    setSelectedIndex2(index);
+    if (index === 0) {
+      // Detect Language tab clicked
+      setTargetLang("Danish")
+    } else {
+      // Selected-language tab clicked: keep current sourceLang if already a language,
+      // otherwise set a sensible default
+      if (targetLang === "Danish") setTargetLang("Hindi");
+    }
+  };
+
+    const handleInputChange = (options)=>{
+      setSourceLang(options.value);
+      setIsToggle(false);
+    }
+
+ const handleTargetInputChange = (options)=>{
+setTargetLang(options.value);
+setIsTargetToggle(false);
+ }
+
+ const handleTextArea = (e)=>{
+ setSourceText(e.target.value);
+ setCount(e.target.value.length);
+ }
+
     return(
     <div className='relative w-full h-full'>
 
@@ -88,120 +152,72 @@ function RealTimeTrans(){
             <div className='w-1/2 h-full flex-1'>
             <div className='flex flex-col gap-2 h-full'>
                 <div className="h-10 w-full flex flex-row gap-4">
- <Tab.Group onChange={(index) => setSourceLang(SOURCE_LANGS[index])}>
-      <Tab.List>
-        {/* <Tab
-  className="
-    relative px-2 py-2 
-    ui-selected:text-[#F75384] 
+ 
+    <Tab.Group
+        selectedIndex={selectedIndex}
+        onChange={handleTabChange}
+        defaultIndex={selectedIndex}
+      >
+        <Tab.List className="flex gap-4">
+          <Tab
+            className={`
+    relative px-2 py-2
+    ui-selected:text-[#F75384]
     ui-not-selected:text-white
-  "
->
-  <span className="relative px-2 py-2">
-   Detect Language
-    {/* Animated underline 
-    <span
-      className="
-        absolute left-0 -bottom-1 w-full h-[2px] bg-[#F75384] 
-        transition-all duration-300
-        ui-not-selected:scale-x-0
-        ui-selected:scale-x-100
-        origin-left
-      "
-    />
-  </span>
-</Tab>
+    ${count <= 30 ? "opacity-50 cursor-not-allowed" : ""}
+  `}
+          >
+            <span className="relative px-2 py-2">
+              {detectLanguage}
+              <span
+                className="
+                  absolute left-0 -bottom-1 w-full h-[2px] bg-[#F75384]
+                  transition-all duration-300
+                  ui-not-selected:scale-x-0
+                  ui-selected:scale-x-100
+                  origin-left
+                "
+              />
+            </span>
+          </Tab>
 
-       <Tab
-  className="
-    relative px-2 py-2 
-     ui-selected:text-[#F75384] 
-    ui-not-selected:text-white
-  "
->
-  <span className="relative px-2 py-2">
-   English
-    {/* Animated underline 
-    <span
-      className="
-        absolute left-0 -bottom-1 w-full h-[2px] bg-[#F75384]  
-        transition-all duration-300
-        ui-not-selected:scale-x-0
-        ui-selected:scale-x-100
-        origin-left
-      "
-    />
-  </span>
-</Tab>
-        <Tab
-  className="
-    relative px-2 py-2 
-     ui-selected:text-[#F75384] 
-    ui-not-selected:text-white
-  "
->
-  <span className="relative px-2 py-2">
-   Hindi
-    {/* Animated underline 
-    <span
-      className="
-        absolute left-0 -bottom-1 w-full h-[2px] bg-[#F75384]  
-        transition-all duration-300
-        ui-not-selected:scale-x-0
-        ui-selected:scale-x-100
-        origin-left
-      "
-    />
-  </span>
-</Tab>
-        <Tab
-  className="
-    relative px-2 py-2 
-    ui-selected:text-[#F75384] 
-    ui-not-selected:text-white
-  "
->
-  <span className="relative px-2 py-2">
-  French
-    {/* Animated underline 
-     <span
-      className="
-        absolute left-0 -bottom-1 w-full h-[2px] bg-[#F75384]  
-        transition-all duration-300
-        ui-not-selected:scale-x-0
-        ui-selected:scale-x-100
-        origin-left
-      "
-    />
-  </span>
-</Tab>  */}
+          <Tab
+            className="
+              relative px-2 py-2
+              ui-selected:text-[#F75384]
+              ui-not-selected:text-white
+            "
+          >
+            <span className="relative px-2 py-2">
+              {sourceLang === "auto" ? "English" : sourceLang}
+              <span
+                className="
+                  absolute left-0 -bottom-1 w-full h-[2px] bg-[#F75384]
+                  transition-all duration-300
+                  ui-not-selected:scale-x-0
+                  ui-selected:scale-x-100
+                  origin-left
+                "
+              />
+            </span>
+          </Tab>
+        </Tab.List>
 
-{/* <Tab className="relative px-2 py-2 ui-selected:text-[#F75384] ui-not-selected:text-white outline-none">
-                                        <span className="relative px-2 py-2">
-                                            Detect Languages
-                                            <span className="absolute left-0 -bottom-1 w-full h-[2px] bg-[#F75384] transition-all duration-300 ui-not-selected:scale-x-0 ui-selected:scale-x-100 origin-left" />
-                                        </span>
-                                    </Tab> */}
-                                    {/* Other Source Tabs */}
-                                    {SOURCE_LANGS.slice(1).map((lang) => (
-                                        <Tab key={lang} className="relative px-2 py-2 ui-selected:text-[#F75384] ui-not-selected:text-white outline-none">
-                                            <span className="relative px-2 py-2">
-                                                {lang}
-                                                <span className="absolute left-0 -bottom-1 w-full h-[2px] bg-[#F75384] transition-all duration-300 ui-not-selected:scale-x-0 ui-selected:scale-x-100 origin-left" />
-                                            </span>
-                                        </Tab>
-                                    ))}
-
-      </Tab.List>
-    </Tab.Group>
+        {/* Optional panels; keep empty or show preview */}
+        <Tab.Panels>
+          <Tab.Panel />
+          <Tab.Panel />
+        </Tab.Panels>
+      </Tab.Group>
     <button className='px-2 rounded-full hover:bg-[#6A4262]' onClick={()=>setIsToggle(!isToggle)}>{isToggle?<ChevronUp className='h-6 w-6 text-white'/>:<ChevronDown className='h-6 w-6 text-white'/>}</button>
     
 
     </div>
     <div className='flex-1 h-full'>
         <textarea rows="5" cols="33" value={sourceText}
-                                onChange={(e) => setSourceText(e.target.value)} placeholder='Enter text to Translate' className='placeholder:text-gray-200 w-full text-lg p-4 bg-[#6A4262] border border-[#F75384] rounded-lg h-110 text-gray-200'/>
+                                onChange={handleTextArea} placeholder='Enter text to Translate' className='placeholder:text-gray-200 w-full text-lg p-4 bg-[#6A4262] border border-[#F75384] rounded-lg h-110 text-gray-200'/>
     </div>
+    <div className="w-full text-right px-3 "><p className='text-white'>Total Characters : {count}</p></div>
     </div>
     </div>
 
@@ -218,96 +234,71 @@ function RealTimeTrans(){
   <div className='w-1/2 h-full flex-1'>
             <div className='flex flex-col gap-2 h-full'>
                 <div className="h-10 w-full flex flex-row gap-4">
- <Tab.Group onChange={(index) => setTargetLang(TARGET_LANGS[index])}>
-      <Tab.List>
-        {/* <Tab
-  className="
-    relative px-2 py-2 
-     ui-selected:text-[#F75384] 
-    ui-not-selected:text-white
-  "
->
-  <span className="relative px-2 py-2">
-  Danish
-    {/* Animated underline
-    <span
-      className="
-        absolute left-0 -bottom-1 w-full h-[2px] bg-[#F75384]  
-        transition-all duration-300
-        ui-not-selected:scale-x-0
-        ui-selected:scale-x-100
-        origin-left
-      "
-    />
-  </span>
-</Tab>
+  <Tab.Group
+        selectedIndex={selectedIndex2}
+        onChange={handleTabChange2}
+        defaultIndex={selectedIndex2}
+      >
+        <Tab.List className="flex gap-4">
+          <Tab
+            className="
+              relative px-2 py-2
+              ui-selected:text-[#F75384]
+              ui-not-selected:text-white
+            "
+          >
+            <span className="relative px-2 py-2">
+              Danish
+              <span
+                className="
+                  absolute left-0 -bottom-1 w-full h-[2px] bg-[#F75384]
+                  transition-all duration-300
+                  ui-not-selected:scale-x-0
+                  ui-selected:scale-x-100
+                  origin-left
+                "
+              />
+            </span>
+          </Tab>
 
-       <Tab
-  className="
-    relative px-2 py-2 
-     ui-selected:text-[#F75384] 
-    ui-not-selected:text-white
-  "
->
-  <span className="relative px-2 py-2">
-   Urdu
-    {/* Animated underline 
-    <span
-      className="
-        absolute left-0 -bottom-1 w-full h-[2px] bg-[#F75384]  
-        transition-all duration-300
-        ui-not-selected:scale-x-0
-        ui-selected:scale-x-100
-        origin-left
-      "
-    />
-  </span>
-</Tab>
-        <Tab
-  className="
-    relative px-2 py-2 
-     ui-selected:text-[#F75384] 
-    ui-not-selected:text-white
-  "
->
-  <span className="relative px-2 py-2">
-  Hindi
-    {/* Animated underline 
-    <span
-      className="
-        absolute left-0 -bottom-1 w-full h-[2px] bg-[#F75384]  
-        transition-all duration-300
-        ui-not-selected:scale-x-0
-        ui-selected:scale-x-100
-        origin-left
-      "
-    />
-  </span>
-</Tab> */}
+          <Tab
+            className="
+              relative px-2 py-2
+              ui-selected:text-[#F75384]
+              ui-not-selected:text-white
+            "
+          >
+            <span className="relative px-2 py-2">
+              {targetLang === "Danish" ? "Hindi" : targetLang}
+              <span
+                className="
+                  absolute left-0 -bottom-1 w-full h-[2px] bg-[#F75384]
+                  transition-all duration-300
+                  ui-not-selected:scale-x-0
+                  ui-selected:scale-x-100
+                  origin-left
+                "
+              />
+            </span>
+          </Tab>
+        </Tab.List>
 
-{TARGET_LANGS.slice(0, 3).map((lang) => (
-                                        <Tab key={lang} className="relative px-2 py-2 ui-selected:text-[#F75384] ui-not-selected:text-white outline-none">
-                                            <span className="relative px-2 py-2">
-                                                {lang}
-                                                <span className="absolute left-0 -bottom-1 w-full h-[2px] bg-[#F75384] transition-all duration-300 ui-not-selected:scale-x-0 ui-selected:scale-x-100 origin-left" />
-                                            </span>
-                                        </Tab>
-                                    ))}
-      
-      </Tab.List>
-    </Tab.Group>
-    <button className='px-2 rounded-full hover:bg-[#6A4262]' onClick={()=>setIsToggle(!isToggle)}>{isToggle?<ChevronUp className='h-6 w-6 text-white'/>:<ChevronDown className='h-6 w-6 text-white'/>}</button>
+        {/* Optional panels; keep empty or show preview */}
+        
+         </Tab.Group>
+    <button className='px-2 rounded-full hover:bg-[#6A4262]' onClick={()=>setIsTargetToggle(!isTargetToggle)}>{isTargetToggle?<ChevronUp className='h-6 w-6 text-white'/>:<ChevronDown className='h-6 w-6 text-white'/>}</button>
 
     </div>
     <div className='flex-1 h-full'>
-        <textarea rows="5" cols="33" value={targetText}
+        <textarea rows="5" cols="33" value={targetText} onChange={(event)=>setCount(event.target.value.length)}
                                 readOnly placeholder='Translation' className='placeholder:text-gray-200 w-full text-lg p-4 bg-[#6A4262] border border-[#F75384] rounded-lg h-110 text-gray-200'/>
     </div>
     </div>
     </div>
  
     </div>
-         <div className='absolute top-9 w-full px-2'> {isToggle && <SelectLanguages language={selectedLanguage} onLanguageChange={handleLanguageChange}/>}</div> 
+         <div className='absolute top-9 w-full px-2'> {isToggle && <SelectLanguages language={sourceLang} onLanguageChange={handleInputChange} />}</div> 
+         <div className='absolute top-9 w-full px-2'> {isTargetToggle && <SelectLanguages language={sourceLang} onLanguageChange={handleTargetInputChange} />}</div> 
       </div>
     )
 }

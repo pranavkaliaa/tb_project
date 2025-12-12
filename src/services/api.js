@@ -682,7 +682,9 @@ export const startRealTimeTextStream = (sourceText, sourceLang, targetLang, call
            ws.close();
         }
         else if (data.type === 'status') {
-            // Optional: You can handle status updates like "Detected language: Hindi" here if you want
+           callbacks.onStatus && callbacks.onStatus(data);
+        
+          // Optional: You can handle status updates like "Detected language: Hindi" here if you want
             console.log("Status:", data.message);
         }
       } catch (err) {

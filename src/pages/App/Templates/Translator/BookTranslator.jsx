@@ -4,7 +4,7 @@ import Container from "@/layout/global/Container";
 
 import UploadZone from "../../../../components/forms/UploadZone";
 import { Languages,ArrowRight ,Trash,FileText, Loader2, Paperclip,Download} from "lucide-react";
-
+import { MultiSelect } from "react-multi-select-component";
 import React,{useState,useRef} from "react";
 import { ChevronUp , ChevronDown} from "lucide-react";
 import { uploadForTranslation, startTranslationStream, handleFileDownload } from "@/services/api";
@@ -60,6 +60,11 @@ function BookTranslator(){
     setSelectedLanguages(selectedOptions);
     console.log("Selected payload:", selectedOptions);
   };
+
+ const handleSelectAll = (e) => {
+  e.preventDefault();
+  setSelectedLanguages(options);  // <-- This selects ALL items
+};
     const ALLOWED_FILE_TYPES = [
   "application/pdf", // .pdf [cite: 12]
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document", // .docx [cite: 11]
@@ -225,59 +230,61 @@ const handleTranslate = async () => {
     
 }),
   }
-
-  const customStyles = {
-
-     control: (base, state) => ({
+const customStyles = {
+  control: (base, state) => ({
     ...base,
-    backgroundColor: "#4A246880",   // 🔥 input box background,  // focus / normal border
+    backgroundColor: "#4A246880",
     color: "white",
-     }),
-
-     menuPortal: (base) => ({ 
-    ...base, 
-    zIndex: 9999 ,
-    height: 200,
+    borderColor: state.isFocused ? "#F75384" : base.borderColor,
+    boxShadow: state.isFocused ? "0 0 0 1px #F75384" : base.boxShadow,
   }),
 
-   placeholder: (base) => ({
+  placeholder: (base) => ({ ...base, color: "white", opacity: 0.8 }),
+
+  // menuPortal must be positioned fixed when portalling to body
+  menuPortal: (base) => ({
     ...base,
-    color: "white",        // 🔥 placeholder color
-    opacity: 0.7,          // optional: slightly lighter
+    zIndex: 9999,
+    position: "fixed",
+    left: 0,
+    right: 0,
+    top: 56, // adjust to match your input vertical offset (or compute)
+    width: "100vw",
   }),
 
+  // keep menu visible ordering (if not portalling, menu uses absolute)
   menu: (base) => ({
     ...base,
-    zIndex: 9999
+    zIndex: 9999,
+    marginTop: 0,
+    borderRadius: 0,
   }),
+
   menuList: (base) => ({
     ...base,
     display: "grid",
     gridTemplateColumns: "repeat(4, 1fr)", // 4 columns
     gap: "8px",
-    padding: "10px",
-    backgroundColor:"#6A4262",
-      border: "1px solid #F75384",
-
+    padding: "12px",
+    backgroundColor: "#6A4262",
+    border: "1px solid #F75384",
+    maxHeight: 400,
+    overflowY: "auto",
   }),
-  option: (base,state) => ({
+
+  option: (base, state) => ({
     ...base,
     padding: "10px",
     display: "flex",
-    justifyContent: "center",
     alignItems: "center",
     border: "2px solid #F75384",
     borderRadius: "6px",
     cursor: "pointer",
-    zIndex:'999',
-    backgroundColor: state.isFocused
-    ? "#6A4262"   // 👉 hover color
-    : "#321236",
-    color:"white"
-
+    backgroundColor: state.isSelected ? "#4b2544" : state.isFocused ? "#6A4262" : "#321236",
+    color: "white",
+    justifyContent: "flex-start", // so checkbox + label align left
   }),
 };
-
     return(
         <>
           {/* 🚀 Hidden file input */}
@@ -409,8 +416,10 @@ const handleTranslate = async () => {
 
                                 {/* 🚀 ADDED: Output Format Selection [cite: 33] */}
                                 <div className="py-5 xs:py-7 w-full h-full lg:basis-3/4 border-b lg:border-b-0 lg:border-e border-slate-200 dark:border-slate-800">
+                                     
                                     <Label className="mb-2">
                                         <span className="text-lg text-white">Select Output Format</span>
+                                     
                                     </Label>
                                     <div className="flex flex-col sm:flex-row gap-4 mt-3">
                                         <div className="flex items-center">
@@ -466,10 +475,10 @@ const handleTranslate = async () => {
                                         </div>
                                     </div>
                                 </div>
-                                <div className="py-5 xs:py-7 w-full h-full lg:basis-3/4 border-b lg:border-b-0 lg:border-e border-slate-200 dark:border-slate-800">
+                                <div className="py-5 grid grid-cols-2 gap-3  xs:py-7 w-full h-full lg:basis-3/4 border-b lg:border-b-0 lg:border-e border-slate-200 dark:border-slate-800">
                                     <div className="flex flex-col gap-3">
                                         <Label htmlFor="sourceLanguage" className="mb-2">
-                                            <span className="text-lg text-white">Source Language</span>
+                                            <span className="text-lg text-white py-1">Source Language</span>
                                         </Label>
                                         <Select
                                             id="sourceLanguage"
@@ -483,15 +492,12 @@ const handleTranslate = async () => {
                                             
                                         />
                                     </div>
-                                </div>
-
-                                {/* 🚀 UPDATED: Language Selection */}
-                                <div className="py-5 xs:py-7 w-full h-full lg:basis-3/4 border-b lg:border-b-0 lg:border-e border-slate-200 dark:border-slate-800">
                                     <div className="flex flex-col gap-3 ">
-                                        <Label htmlFor="selectlanguages" className="mb-2">
+                                        <Label htmlFor="selectlanguages" className="mb-2 flex flex-row items-center justify-between">
                                             <span className="text-lg text-white">Select Target Languages</span>
+                                               <button className="text-white bg-green-500 px-2 py-2  rounded-sm" onClick={handleSelectAll}>SelectAll</button>
                                         </Label>
-                                        <Select
+                                        <MultiSelect
                                             id="selectlanguages"
                                             closeMenuOnSelect={false}
                                             components={animatedComponents}
@@ -506,6 +512,11 @@ const handleTranslate = async () => {
                                              menuShouldScrollIntoView={false}
                                         />
                                     </div>
+                                </div>
+
+                                {/* 🚀 UPDATED: Language Selection */}
+                                <div className="py-5 xs:py-7 w-full h-full lg:basis-3/4 border-b lg:border-b-0 lg:border-e border-slate-200 dark:border-slate-800">
+                                    
                                 </div>
                                 
                                 {/* 🚀 UPDATED: Selected Languages Display */}
