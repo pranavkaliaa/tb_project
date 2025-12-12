@@ -659,7 +659,7 @@ export const startRealTimeTextStream = (sourceText, sourceLang, targetLang, call
         type: "realtime_text", // Matches backend condition
         content: sourceText,
         source_language: sourceLang,
-        target_languages: [targetLang] 
+        target_languages: Array.isArray(targetLang) ? targetLang : [targetLang]
       };
       ws.send(JSON.stringify(payload));
     };

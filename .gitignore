@@ -6,3 +6,4 @@ server/__pycache__
 *.pyc
 dist
 keys
+server/lid.218e.bin

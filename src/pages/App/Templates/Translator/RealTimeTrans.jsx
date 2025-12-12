@@ -3,7 +3,7 @@ import { ChevronDown ,ChevronUp,ArrowRightLeft,Loader2} from 'lucide-react';
 import { useState,useRef,useEffect } from 'react';
 import SelectLanguages from '../../../../components/forms/SelectLanguages';
 import { startRealTimeTextStream } from '../../../../services/api';
-
+import data from '../../../../store/language';
 // const SOURCE_LANGS = ["auto", "English", "Hindi", "French"];
 // const TARGET_LANGS = ["Danish"]; // Added a few common ones 
 
@@ -38,6 +38,11 @@ setSelectedIndex(sourceLang === "auto" ? 0 : 1);
 setSelectedIndex2(targetLang === "Danish" ? 0 : 1);
 }, [sourceLang,targetLang]);
 
+const getLanguageNameFromCode = (code) => {
+      const found = data.find((l) => l.code === code);
+      return found ? found.name : code;
+  };
+
     useEffect(() => {
         // 1. Don't translate if empty
         if (!sourceText.trim()) return;
@@ -67,7 +72,7 @@ setSelectedIndex2(targetLang === "Danish" ? 0 : 1);
         wsRef.current = startRealTimeTextStream(
             sourceText,
             sourceLang,
-            targetLang,
+          [targetLang],
             {
               onMessage:(event)=>{
                 console.log(event.data);
@@ -85,12 +90,21 @@ setSelectedIndex2(targetLang === "Danish" ? 0 : 1);
                 },
                  
                 onStatus: (data) => {
-          // Defensive: server might return detected_language or message or language
-          const detected =
-            data.detected_language || data.language || data.message || null;
-          setDetectLanguage(data.message);
-          console.log("Status from server:", data);
-        },
+                // --- CHANGE 2: Handle FastText Codes ---
+                // Backend sends: "Detected language: hin_Deva"
+                if (data.message && data.message.includes("Detected language:")) {
+                    const rawCode = data.message.split(":")[1].trim(); // Extract 'hin_Deva'
+                    const readableName = getLanguageNameFromCode(rawCode); // Convert to 'Hindi'
+                    setDetectLanguage(readableName);
+                } else if (data.message) {
+                    // Fallback for other status messages
+                    // Only update if it looks like a language name, otherwise ignore status updates like "Translating..."
+                    if (!data.message.includes("...")) {
+                         setDetectLanguage(data.message);
+                    }
+                }
+                console.log("Status from server:", data);
+            },
                 onComplete: () => {
                     setIsTranslating(false);
                     wsRef.current = null;
@@ -221,14 +235,15 @@ setIsTargetToggle(false);
     </div>
     </div>
 
-    <button 
+
+    {/* <div 
                                 onClick={handleTranslate}
                                 disabled={isTranslating}
-                                className='absolute bottom-4 right-4 bg-[#F75384] hover:bg-[#d63d6b] text-white px-4 py-2 rounded-full shadow-lg disabled:opacity-50 flex items-center gap-2 transition-all z-10'
+                                className='absolute z- bottom-4 right-4 bg-[#F75384] hover:bg-[#d63d6b] text-white px-4 py-2 rounded-full shadow-lg disabled:opacity-50 flex items-center gap-2 transition-all z-10'
                             >
                                 {isTranslating ? <Loader2 className="animate-spin h-5 w-5"/> : <ArrowRightLeft className="h-5 w-5"/>}
                                 {isTranslating ? "Translating..." : "Translate"}
-                            </button>
+                            </div> */}
     <button className='px-3 rounded-full hover:bg-[#6A4262] h-12 w-12 flex-none text-white' ><ArrowRightLeft /></button>
  
   <div className='w-1/2 h-full flex-1'>
@@ -289,9 +304,18 @@ setIsTargetToggle(false);
     <button className='px-2 rounded-full hover:bg-[#6A4262]' onClick={()=>setIsTargetToggle(!isTargetToggle)}>{isTargetToggle?<ChevronUp className='h-6 w-6 text-white'/>:<ChevronDown className='h-6 w-6 text-white'/>}</button>
 
     </div>
-    <div className='flex-1 h-full'>
+    <div className='relative flex w-full flex-1 h-full'>
         <textarea rows="5" cols="33" value={targetText} onChange={(event)=>setCount(event.target.value.length)}
-                                readOnly placeholder='Translation' className='placeholder:text-gray-200 w-full text-lg p-4 bg-[#6A4262] border border-[#F75384] rounded-lg h-110 text-gray-200'/>
+                                readOnly placeholder={isTranslating ? "Translating..." : "Translate"} className='placeholder:text-gray-200 w-full text-lg p-4 bg-[#6A4262] border border-[#F75384] rounded-lg h-110 text-gray-200'/>
+   {isTranslating && (
+  <div className="absolute  inset-0 flex items-center justify-center bg-black/30 backdrop-blur-sm z-50">
+    <div className="flex flex-col items-center gap-3 p-6  g">
+      <Loader2 className="animate-spin h-8 w-8 text-gray-200" />
+      <p className="text-gray-800 font-semibold text-lg text-white">Translating...</p>
+    </div>
+  </div>
+)}
+   
     </div>
     </div>
     </div>

@@ -40,8 +40,50 @@ from weasyprint import HTML, CSS
 
 #nltk
 import nltk
-# --- Language Detection Import ---
-from langdetect import detect, LangDetectException
+
+#language detection
+import fasttext
+
+PRETRAINED_MODEL_PATH = "lid.218e.bin"  # Ensure this file is in your root directory
+fasttext_model = None
+
+try:
+    # We suppress warning logs from fasttext for cleaner output
+    fasttext.FastText.eprint = lambda x: None
+    if os.path.exists(PRETRAINED_MODEL_PATH):
+        fasttext_model = fasttext.load_model(PRETRAINED_MODEL_PATH)
+        print(f"✅ FastText language detection model loaded: {PRETRAINED_MODEL_PATH}")
+    else:
+        print(f"⚠️ WARNING: FastText model '{PRETRAINED_MODEL_PATH}' not found. Language detection will fail.")
+except Exception as e:
+    print(f"❌ Error loading FastText model: {e}")
+
+def detect_language_fasttext(text: str) -> str:
+    """
+    Detects language using FastText and returns the NLLB-compatible code.
+    Example return: 'eng_Latn', 'hin_Deva', 'urd_Arab'
+    """
+    if not fasttext_model:
+        return "eng_Latn" # Fallback
+    
+    # FastText works best without newlines
+    clean_text = text.replace("\n", " ").strip()
+    if not clean_text:
+        return "eng_Latn"
+        
+    try:
+        # Predict top 1 label
+        prediction = fasttext_model.predict(clean_text, k=1)
+        # Result format is like: (('__label__eng_Latn',), array([0.98]))
+        label = prediction[0][0]
+        score = prediction[1][0]
+        
+        # Remove the __label__ prefix to get the code (e.g., 'eng_Latn')
+        lang_code = label.replace("__label__", "")
+        return lang_code
+    except Exception as e:
+        print(f"⚠️ Language detection error: {e}")
+        return "eng_Latn"
 
 try:
     nltk.data.find('tokenizers/punkt')
@@ -1140,9 +1182,9 @@ async def run_translation_workflow_streaming(
             source_nllb_code = TARGET_LANGUAGE_CODE_MAP.get(source_language_name.lower(), "eng_Latn")
         else:
             try:
-                detected = detect(source_text_for_detection)
-                source_nllb_code = LANGDETECT_TO_NLLB_MAP.get(detected, "eng_Latn")
-                yield {"type": "status", "message": f"Detected language: {detected}"}
+                detected_code = detect_language_fasttext(source_text_for_detection)
+                source_nllb_code = detected_code
+                yield {"type": "status", "message": f"{detected_code}"}
             except:
                 pass
 
@@ -1459,9 +1501,9 @@ async def run_realtime_text_translation(
         # 1. Detect Source Language Code
         if source_language == "auto":
             try:
-                detected = detect(text_content[:500]) # Detect from first 500 chars
-                source_nllb_code = LANGDETECT_TO_NLLB_MAP.get(detected, "eng_Latn")
-                yield {"type": "status", "message": f"Detected language: {detected}"}
+                detected_code = detect_language_fasttext(text_content[:500]) # Detect from first 500 chars
+                source_nllb_code = detected_code
+                yield {"type": "status", "message": f"Detected language: {detected_code}"}
             except Exception as e:
                 print(f"Detection failed: {e}")
                 source_nllb_code = "eng_Latn"

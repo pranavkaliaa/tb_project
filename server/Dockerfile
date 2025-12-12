@@ -10,6 +10,7 @@ RUN apt-get update && apt-get install -y \
     libgdk-pixbuf-2.0-0 \
     libpangoft2-1.0-0 \
     libreoffice \
+    wget \
     default-jre \
     libreoffice-java-common \
     && apt-get clean \
@@ -34,6 +35,8 @@ COPY fonts/NotoSerifTibetan-Regular.ttf /usr/local/share/fonts/
 COPY fonts/NotoSansOriya-Regular.ttf /usr/local/share/fonts/
 COPY fonts/NotoSansGurmukhi-Regular.ttf /usr/local/share/fonts/
 RUN fc-cache -fv
+
+RUN wget https://dl.fbaipublicfiles.com/nllb/lid/lid218e.bin -O lid.218e.bin
 
 
 COPY pyproject.toml .
