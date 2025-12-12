@@ -1,0 +1,90 @@
+/* Root theme vars */
+
+
+/* Input / control area */
+.rmsc .dropdown-container {
+  
+  color: #ddd;
+  border-radius: 6px;
+  border: 1px solid rgba(247,83,132,0.2);
+  background-color: #4A246880 !important; 
+  
+}
+
+/* The dropdown overlay: full viewport width, fixed, left aligned */
+.rmsc .dropdown-content{
+             /* will be adjusted by JS to sit under input */
+  margin: 0 !important;
+  background-color: #4A246880 !important; 
+                 /* inner padding */
+  box-sizing: border-box;
+  border-top: 4px solid rgba(247,83,132,0.12) !important;
+}
+
+/* Grid of items: 4 columns on wide screens, responsive */
+.rmsc .options {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(220px, 1fr));
+  gap: 14px;
+  align-items: stretch;
+background-color: #6A4262;
+border: 1px solid black;
+
+}
+
+/* Individual item shown like a big button */
+.rmsc .item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  border: 3px solid rgba(247,83,132,0.5) !important;
+  background-color: rgb(214, 41, 119);
+  color: #952c2c;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform .08s ease, box-shadow .08s;
+  box-shadow: 0 0 0 2px rgba(152, 31, 31, 0.15) inset;
+}
+
+/* Hover / focus */
+.rmsc .item:hover {
+  transform: translateY(-2px);
+  background: var(--rmsc-hover);
+}
+
+/* Selected style */
+.rmsc .item.selected {
+  background: linear-gradient(180deg, rgba(40,10,20,0.95), rgba(28,10,18,0.95));
+  box-shadow: 0 6px 18px rgba(247,83,132,0.08);
+  border-color: var(--rmsc-main);
+}
+
+/* Small checkbox indicator on left inside each tile */
+.rmsc .item .checkbox {
+  width: 18px;
+  height: 18px;
+  margin-right: 12px;
+  accent-color: var(--rmsc-main);
+  flex: 0 0 auto;
+  appearance: auto;
+}
+
+/* Label text (centered but wraps) */
+.rmsc .item .label {
+  display: block;
+  flex: 1 1 auto;
+  color: #fff;
+  font-size: 18px;
+  line-height: 1.0;
+}
+
+/* Responsive: fewer columns on small screens */
+@media (max-width: 1100px) {
+  .rmsc .options { grid-template-columns: repeat(3, minmax(180px, 1fr)); }
+}
+@media (max-width: 700px) {
+  .rmsc .options { grid-template-columns: repeat(2, minmax(140px, 1fr)); }
+}

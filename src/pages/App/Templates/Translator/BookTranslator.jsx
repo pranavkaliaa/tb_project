@@ -1,7 +1,7 @@
 import Layout from "@/layout/app";
 import Section from "@/layout/global/Section";
 import Container from "@/layout/global/Container";
-
+import "./style.css";
 import UploadZone from "../../../../components/forms/UploadZone";
 import { Languages,ArrowRight ,Trash,FileText, Loader2, Paperclip,Download} from "lucide-react";
 import { MultiSelect } from "react-multi-select-component";
@@ -499,17 +499,13 @@ const customStyles = {
                                         </Label>
                                         <MultiSelect
                                             id="selectlanguages"
-                                            closeMenuOnSelect={false}
-                                            components={animatedComponents}
-                                            isMulti
+                                            
                                             options={options} // Uses the updated 'options' map
                                             value={selectedLanguages}
                                             onChange={handleChange}
                                             placeholder="Select Languages"
-                                           styles={customStyles}
-                                             menuPortalTarget={document.body}
-                                              menuPlacement="auto"
-                                             menuShouldScrollIntoView={false}
+                                           labelledBy="Select"
+                                            className="w-full"
                                         />
                                     </div>
                                 </div>
