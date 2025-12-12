@@ -60,27 +60,49 @@ except Exception as e:
 
 def detect_language_fasttext(text: str) -> str:
     """
-    Detects language using FastText and returns the NLLB-compatible code.
-    Example return: 'eng_Latn', 'hin_Deva', 'urd_Arab'
+    Detects language using FastText with a 'Script Mismatch Guard'.
+    If text is Latin-based but model predicts non-Latin (e.g., Chinese), it forces English.
     """
     if not fasttext_model:
-        return "eng_Latn" # Fallback
-    
-    # FastText works best without newlines
-    clean_text = text.replace("\n", " ").strip()
-    if not clean_text:
         return "eng_Latn"
-        
+    
+    # 1. Clean the text: Remove newlines and excess whitespace
+    clean_text = text.replace("\n", " ").strip()
+    
+    # Safety: If text is too short, FastText guesses randomly. Default to English.
+    if not clean_text or len(clean_text) < 20:
+        return "eng_Latn"
+
     try:
-        # Predict top 1 label
-        prediction = fasttext_model.predict(clean_text, k=1)
-        # Result format is like: (('__label__eng_Latn',), array([0.98]))
-        label = prediction[0][0]
-        score = prediction[1][0]
+        # 2. PRE-CHECK: Calculate "Latin Density"
+        # Count how many characters are A-Z (standard Latin alphabet)
+        latin_chars = sum(1 for c in clean_text if 'a' <= c.lower() <= 'z')
+        total_chars = len(clean_text)
         
-        # Remove the __label__ prefix to get the code (e.g., 'eng_Latn')
+        # If > 50% of the text is Latin characters, we treat it as a Latin-script language
+        is_mostly_latin = (latin_chars / total_chars) > 0.5
+
+        # 3. Predict
+        prediction = fasttext_model.predict(clean_text, k=1)
+        label = prediction[0][0] # e.g., '__label__yue_Hant'
+        score = prediction[1][0] # e.g., 0.85
+        
         lang_code = label.replace("__label__", "")
+        
+        # 4. SCRIPT MISMATCH GUARD (The Fix)
+        # If text is Latin-heavy, but prediction DOES NOT contain 'Latn' (e.g. yue_Hant, hin_Deva),
+        # then the model is hallucinating. Force English.
+        if is_mostly_latin and "Latn" not in lang_code:
+            print(f"⚠️ Correction: Text is Latin-based but detected '{lang_code}'. Defaulting to 'eng_Latn'.")
+            return "eng_Latn"
+
+        # 5. Confidence Threshold
+        # If the model is unsure (< 40% confidence), fallback to English
+        if score < 0.4:
+            return "eng_Latn"
+            
         return lang_code
+
     except Exception as e:
         print(f"⚠️ Language detection error: {e}")
         return "eng_Latn"
@@ -1139,25 +1161,33 @@ async def run_translation_workflow_streaming(
             if "pdf" in str(file_content_type):
                 try:
                     loader = PyPDFLoader(local_file_path)
-                    # Load only the first page to minimize overhead
+                    # Load first 3 pages (Title pages often have no text, we need the body)
+                    # This increases the chance of finding actual sentences for FastText
                     docs = loader.load()
-                    if docs:
-                        source_text_for_detection = docs[0].page_content[:50]
+                    pages_to_check = docs[:3] if len(docs) > 3 else docs
+                    for page in pages_to_check:
+                        source_text_for_detection += page.page_content + " "
+                        if len(source_text_for_detection) >= 1000: # Increased sample size
+                            break
                 except Exception as e:
                     print(f"⚠️ PDF detection extraction failed: {e}")
 
             elif "spreadsheet" in str(file_content_type) or file_gcs_path.endswith('.xlsx'):
                 try:
-                    wb = load_workbook(local_file_path, read_only=True)
-                    ws = wb.active
-                    # Loop strictly until we have 50 chars
-                    for row in ws.iter_rows():
-                        for cell in row:
-                            if cell.value:
-                                source_text_for_detection += str(cell.value) + " "
-                            if len(source_text_for_detection) >= 50:
+                    wb = load_workbook(local_file_path, read_only=True, data_only=True)
+                    # Iterate through ALL visible sheets, not just the active one
+                    # (The active sheet might be empty or just a dashboard)
+                    for sheet_name in wb.sheetnames:
+                        ws = wb[sheet_name]
+                        if ws.sheet_state != 'visible': continue
+                        
+                        for row in ws.iter_rows(max_row=50): # Check first 50 rows of each sheet
+                            for cell in row:
+                                if cell.value and isinstance(cell.value, str):
+                                    source_text_for_detection += cell.value + " "
+                            if len(source_text_for_detection) >= 1000:
                                 break
-                        if len(source_text_for_detection) >= 50:
+                        if len(source_text_for_detection) >= 1000:
                             break
                 except Exception as e:
                     print(f"⚠️ Excel detection extraction failed: {e}")
@@ -1165,16 +1195,29 @@ async def run_translation_workflow_streaming(
             elif "word" in str(file_content_type) or file_gcs_path.endswith('.docx'):
                 try:
                     doc = PythonDocxDocument(local_file_path)
+                    # 1. Read Paragraphs
                     for p in doc.paragraphs:
                         source_text_for_detection += p.text + " "
-                        if len(source_text_for_detection) >= 50:
+                        if len(source_text_for_detection) >= 1000:
                             break
+                    
+                    # 2. IMPORTANT: Read Tables (Many official docs use tables for layout)
+                    if len(source_text_for_detection) < 1000:
+                        for table in doc.tables:
+                            for row in table.rows:
+                                for cell in row.cells:
+                                    source_text_for_detection += cell.text + " "
+                                    if len(source_text_for_detection) >= 1000: break
+                                if len(source_text_for_detection) >= 1000: break
+                            if len(source_text_for_detection) >= 1000: break
+                            
                 except Exception as e:
                     print(f"⚠️ Word detection extraction failed: {e}")
                 
-                source_text_for_detection = source_text_for_detection[:50].strip()
+            # Clean the text: remove newlines and extra spaces to help FastText
+            source_text_for_detection = re.sub(r'\s+', ' ', source_text_for_detection).strip()[:1000]
         else:
-             source_text_for_detection = text_content[:500]
+             source_text_for_detection = text_content[:400]
 
         # 2. Detect Source Language
         source_nllb_code = "eng_Latn"
@@ -1182,7 +1225,9 @@ async def run_translation_workflow_streaming(
             source_nllb_code = TARGET_LANGUAGE_CODE_MAP.get(source_language_name.lower(), "eng_Latn")
         else:
             try:
-                detected_code = detect_language_fasttext(source_text_for_detection)
+                text_for_detection_cleaned = re.sub(r'[0-9\W_]+', ' ', source_text_for_detection)
+                
+                detected_code = detect_language_fasttext(text_for_detection_cleaned)
                 source_nllb_code = detected_code
                 yield {"type": "status", "message": f"{detected_code}"}
             except:
