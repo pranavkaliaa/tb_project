@@ -278,7 +278,7 @@ setSourceLang(targetLang);
     </div>
     <div className='flex-1 h-full'>
         <textarea rows="5" cols="33" value={sourceText}
-                                onChange={handleTextArea} maxlength="1000" required placeholder='Enter text to Translate' className='placeholder:text-gray-200 w-full text-lg p-4 bg-[#6A4262] border border-[#F75384] rounded-lg h-110 text-gray-200'/>
+                                onChange={handleTextArea} maxlength="1000" required placeholder='Enter text to Translate' className='placeholder:text-gray-200 w-full text-lg p-4 bg-[#6A4262] border border-[#F75384] rounded-lg h-90 text-gray-200'/>
     </div>
     <div className="w-full text-right px-3 "><p className='text-white'>Total Characters : {count}</p></div>
     </div>
@@ -355,7 +355,7 @@ setSourceLang(targetLang);
     </div>
     <div className='relative flex w-full flex-1 h-full'>
         <textarea rows="5" cols="33" value={targetText}  onChange={(event)=>setCount(event.target.value.length)}
-                                readOnly placeholder={isTranslating ? "Translating..." : "Translate"} className='placeholder:text-gray-200 w-full text-lg p-4 bg-[#6A4262] border border-[#F75384] rounded-lg h-110 text-gray-200'/>
+                                readOnly placeholder={isTranslating ? "Translating..." : "Translate"} className='placeholder:text-gray-200 w-full text-lg p-4 bg-[#6A4262] border border-[#F75384] rounded-lg h-90 text-gray-200'/>
    {isTranslating && (
   <div className="absolute  inset-0 flex items-center justify-center bg-black/30 backdrop-blur-sm z-50">
     <div className="flex flex-col items-center gap-3 p-6  g">

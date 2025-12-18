@@ -370,8 +370,8 @@ const customStyles = {
             />
                    
                     
-                         <div className="w-full my-3   bg-[#321236] dark:bg-slate-950 rounded-lg border border-[#F75384] dark:border-slate-800"> 
-                            <div className=" px--5 xs:px-7 mt-2  min-w-full h-full lg:basis-3/4  border-b lg:border-b-0  border-slate-200 dark:border-slate-800  overflow-y-auto  dark:scrollbar-none scrollbar-thin">
+                         <div className="w-full my-2   bg-[#321236] dark:bg-slate-950 rounded-lg border border-[#F75384] dark:border-slate-800"> 
+                            <div className=" px-5 xs:px-7 mt-2  min-w-full h-full lg:basis-3/4  border-b lg:border-b-0  border-slate-200 dark:border-slate-800  overflow-y-auto  dark:scrollbar-none scrollbar-thin">
                                 <h3 className="font-bold text-2xl text-[#fa9a92] dark:text-white "><span className="text-[#F75384]">Omni</span>Translate</h3>     
                                 <h2 className="text-xl mt-2 font-semibold text-white dark:text-white">Translate Text or Documents Into Multiple Languages</h2>
                                 
