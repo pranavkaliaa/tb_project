@@ -1533,6 +1533,87 @@ async def run_translation_workflow_streaming(
     finally:
         shutil.rmtree(temp_dir, ignore_errors=True)
 
+def split_text_safely(text: str, chunk_size: int = 600) -> List[str]:
+    """
+    Splits text into chunks respecting sentence boundaries for ALL MAJOR SCRIPTS.
+    Uses Explicit Unicode Capture Groups to ensure no delimiter is missed.
+    """
+    # 1. Define delimiters using explicit Unicode for safety
+    # \u0964 = Devanagari Danda (।) - Hindi/Awadhi/Marathi/Bengali
+    # \u0965 = Double Danda (॥) - Sanskrit
+    # \u06D4 = Urdu Full Stop (۔)
+    # \u061F = Arabic Question Mark (؟)
+    # \u104A\u104B = Myanmar punctuation
+    # \u3002\uff01\uff1f = CJK punctuation
+    # \u1362 = Ethiopic
+    
+    delimiters = r'([.!?\u0964\u0965\u06D4\u061F\u1362\u104B\u104A\u0F0D\u17D4\u0589\u3002\uff01\uff1f;])'
+    
+    # 2. Split keeping the delimiters (Capture Group)
+    # Result looks like: ['Sentence', '।', 'Next sentence', '?', '']
+    parts = re.split(delimiters, text)
+    
+    sentences = []
+    current_sent = ""
+    
+    # 3. Reconstruct sentences by attaching delimiters back to text
+    for part in parts:
+        if not part: 
+            continue
+            
+        # If this part is a delimiter, append it to the current sentence and finalize it
+        if re.match(delimiters, part):
+            current_sent += part
+            sentences.append(current_sent.strip())
+            current_sent = ""
+        else:
+            # Otherwise, it's text. If we had a previous hanging sentence (rare), push it.
+            if current_sent:
+                sentences.append(current_sent.strip())
+            current_sent = part
+            
+    # Catch any remaining text (e.g. text without a final punctuation)
+    if current_sent:
+        sentences.append(current_sent.strip())
+
+    # 4. Group sentences into chunks of max `chunk_size`
+    chunks = []
+    current_chunk = []
+    current_length = 0
+    
+    for sentence in sentences:
+        if not sentence:
+            continue
+            
+        sent_len = len(sentence)
+        
+        # If sentence fits, add it
+        if current_length + sent_len <= chunk_size:
+            current_chunk.append(sentence)
+            current_length += sent_len + 1 # +1 for space
+            
+        # If it doesn't fit, push current chunk and start new
+        else:
+            if current_chunk:
+                chunks.append(" ".join(current_chunk))
+                current_chunk = []
+                current_length = 0
+            
+            # EDGE CASE: A single sentence is massive (larger than limit)
+            # We MUST split it, but we do it safely to avoid losing chars
+            if sent_len > chunk_size:
+                # Recursive split or simple chunking if truly massive
+                for i in range(0, sent_len, chunk_size):
+                    chunks.append(sentence[i:i + chunk_size])
+            else:
+                current_chunk.append(sentence)
+                current_length = sent_len + 1
+        
+    if current_chunk:
+        chunks.append(" ".join(current_chunk))
+        
+    return chunks
+
 async def run_realtime_text_translation(
     text_content: str,
     source_language: str,
@@ -1540,13 +1621,14 @@ async def run_realtime_text_translation(
 ) -> AsyncGenerator[Dict[str, Any], None]:
     """
     Dedicated function for real-time text streaming.
-    Skips all file handling and storage logic for maximum speed.
+    Uses regex-based sentence splitting to handle long paragraphs without context loss.
     """
     try:
         # 1. Detect Source Language Code
         if source_language == "auto":
             try:
-                detected_code = detect_language_fasttext(text_content[:500]) # Detect from first 500 chars
+                # Detect from first 500 chars
+                detected_code = detect_language_fasttext(text_content[:500]) 
                 source_nllb_code = detected_code
                 yield {"type": "status", "message": f"Detected language: {detected_code}"}
             except Exception as e:
@@ -1555,13 +1637,13 @@ async def run_realtime_text_translation(
         else:
             source_nllb_code = TARGET_LANGUAGE_CODE_MAP.get(source_language.lower(), "eng_Latn")
 
-        # 2. Split Text into manageable chunks for the GPU
-        text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=0)
-        chunks_text = text_splitter.split_text(text_content)
+        # 2. SAFE SPLITTING
+        # Use our custom regex splitter with a safe limit (1000 chars)
+        chunks_text = split_text_safely(text_content, chunk_size=500)
         total_chunks = len(chunks_text)
 
         # 3. Process Translations
-        # We limit concurrency to prevent overloading the GPU if multiple users spam requests
+        # Limit concurrency to 5 to prevent GPU Overload
         semaphore = asyncio.Semaphore(5) 
 
         for target_lang in target_languages:
@@ -1585,20 +1667,34 @@ async def run_realtime_text_translation(
                     )
                 )
             
-            # Stream results as they finish (out of order execution, but indexed)
+            # STRICT ORDERING BUFFER
+            # Ensures Chunk 1 always arrives before Chunk 2 in the frontend
+            results_buffer = {}
+            next_expected_index = 0
             completed_count = 0
+
             for future in asyncio.as_completed(tasks):
                 lang, index, translated_text = await future
                 completed_count += 1
                 
-                # Yield the actual text chunk to the frontend
-                yield {
-                    "type": "text_chunk",
-                    "chunk_index": index,
-                    "text": translated_text,
-                    "target_lang": lang,
-                    "progress": (completed_count / total_chunks) * 100
-                }
+                # Store result in buffer
+                results_buffer[index] = translated_text
+                
+                # Yield only when the NEXT expected chunk is ready
+                while next_expected_index in results_buffer:
+                    ordered_text = results_buffer[next_expected_index]
+                    
+                    yield {
+                        "type": "text_chunk",
+                        "chunk_index": next_expected_index,
+                        "text": ordered_text,
+                        "target_lang": lang,
+                        "progress": (completed_count / total_chunks) * 100
+                    }
+                    
+                    # Clean up and move pointer
+                    del results_buffer[next_expected_index]
+                    next_expected_index += 1
 
         yield {"type": "complete", "message": "Translation finished"}
 
