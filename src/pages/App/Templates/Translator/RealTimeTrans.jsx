@@ -23,7 +23,7 @@ function RealTimeTrans(){
   const [selectedIndex2, setSelectedIndex2] = useState(
     targetLang === "Danish" ? 0 : 1
   );
-  const [isToggle, setIsToggle] = useState(false);
+  const [isToggle, setIsToggle] = useState(false); 
    
     const [isTranslating, setIsTranslating] = useState(false);
 const [isTargetToggle,setIsTargetToggle] = useState(false);
@@ -110,6 +110,7 @@ const getLanguageNameFromCode = (code) => {
                     const rawCode = data.message.split(":")[1].trim(); // Extract 'hin_Deva'
                     const readableName = getLanguageNameFromCode(rawCode); // Convert to 'Hindi'
                     setDetectLanguage(`${readableName}-detected`);
+                    
                 } else if (data.message) {
                     // Fallback for other status messages
                     // Only update if it looks like a language name, otherwise ignore status updates like "Translating..."
@@ -169,13 +170,29 @@ setIsTargetToggle(false);
  }
 
  const handleTextArea = (e)=>{
- setSourceText(e.target.value);
+ 
  setCount(e.target.value.length);
+ if(e.target.value.length >= 1000){
+  alert("Maximum Character limit reached . limit = 1000 ");
+  return;
+ }
+ setSourceText(e.target.value);
  }
 
  const handleSwapLangauge = ()=>{
-  setSourceLang(targetLang);
+  if(sourceLang === "auto"){
+    setTargetLang(detectLanguage.split("-")[0]);
+    setSourceLang(targetLang);
+    setTargetText(sourceText);
+    setSourceText(targetText);
+  }else{
+setSourceLang(targetLang);
   setTargetLang(sourceLang);
+  setTargetText(sourceText);
+    setSourceText(targetText);
+  }
+  
+  
  }
 
     return(
@@ -261,7 +278,7 @@ setIsTargetToggle(false);
     </div>
     <div className='flex-1 h-full'>
         <textarea rows="5" cols="33" value={sourceText}
-                                onChange={handleTextArea} placeholder='Enter text to Translate' className='placeholder:text-gray-200 w-full text-lg p-4 bg-[#6A4262] border border-[#F75384] rounded-lg h-110 text-gray-200'/>
+                                onChange={handleTextArea} maxlength="1000" required placeholder='Enter text to Translate' className='placeholder:text-gray-200 w-full text-lg p-4 bg-[#6A4262] border border-[#F75384] rounded-lg h-110 text-gray-200'/>
     </div>
     <div className="w-full text-right px-3 "><p className='text-white'>Total Characters : {count}</p></div>
     </div>
@@ -337,7 +354,7 @@ setIsTargetToggle(false);
 
     </div>
     <div className='relative flex w-full flex-1 h-full'>
-        <textarea rows="5" cols="33" value={targetText} onChange={(event)=>setCount(event.target.value.length)}
+        <textarea rows="5" cols="33" value={targetText}  onChange={(event)=>setCount(event.target.value.length)}
                                 readOnly placeholder={isTranslating ? "Translating..." : "Translate"} className='placeholder:text-gray-200 w-full text-lg p-4 bg-[#6A4262] border border-[#F75384] rounded-lg h-110 text-gray-200'/>
    {isTranslating && (
   <div className="absolute  inset-0 flex items-center justify-center bg-black/30 backdrop-blur-sm z-50">

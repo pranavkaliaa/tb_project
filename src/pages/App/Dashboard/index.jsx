@@ -19,14 +19,14 @@ function Home() {
                             <h2 className="text-xl font-bold text-white dark:text-white mb-2">
                                 Overview
                             </h2>
-                            <Breadcrumbs
+                            {/* <Breadcrumbs
                                 items={[
                                     { text: "Home", link: "/" },
                                     { text: "Kapil Chhabra" },
                                 ]}
-                            />
+                            /> */}
                         </div>
-                        <div className="px-3">
+                        {/* <div className="px-3">
                             <Button
                                 as="Link"
                                 to="#"
@@ -34,22 +34,22 @@ function Home() {
                             >
                                 Create New
                             </Button>
-                        </div>
+                        </div> */}
                     </div>
-                    <div className="flex flex-wrap -m-3">
-                        <div className="w-full xs:w-1/2 lg:w-1/4 p-3">
+                    <div className="flex flex-wrap w-full -m-3">
+                        <div className="w-1/2 h-60 p-3">
                             <div className="bg-slate-800 rounded-md border border-slate-800 p-5 h-full">
-                                <div className="flex flex-col isolate relative h-full">
-                                    <div className=" absolute end-0 top-0"></div>
-                                    <div className="mb-auto">
-                                        <h6 className="font-bold text-xl w-max bg-gradient-to-r from-blue-300 to-pink-500 text-transparent bg-clip-text">
+                                <div className="flex flex-col isolate justify-center items-center relative h-full">
+                                    {/* <div className=" absolute end-0 top-0"></div> */}
+                                    <div className="mb-auto ">
+                                        <h6 className="font-bold text-xl  w-max bg-gradient-to-r from-blue-300 to-pink-500 text-transparent bg-clip-text">
                                             Welcome
                                         </h6>
                                         <div className="font-bold text-sm text-white mt-2">
                                             Mr. Kapil Chhabra
                                         </div>
                                     </div>
-                                    <div className="flex gap-x-6 mt-4">
+                                    {/* <div className="flex gap-x-6 mt-4">
                                         <div className="">
                                             <div className="text-xs text-slate-300 mt-1">
                                                 Words Available
@@ -66,11 +66,11 @@ function Home() {
                                                 1987
                                             </div>
                                         </div>
-                                    </div>
+                                    </div> */}
                                 </div>
                             </div>
                         </div>
-                        <div className="w-full xs:w-1/2 lg:w-1/4 p-3">
+                        <div className="w-1/2 p-3">
                             <div className="bg-[#321236] dark:bg-slate-950 rounded-md border border-[#F75384] dark:border-slate-800 p-5 h-full">
                                 <div className="flex flex-col isolate relative">
                                     <div className=" absolute end-0 top-0"></div>
@@ -87,19 +87,19 @@ function Home() {
                                             </span>
                                         </p>
                                         <h6 className="text-md font-bold text-white dark:text-white mb-1">
-                                            Document Created
+                                            Translations Done
                                         </h6>
                                         <Link
-                                            to="#"
+                                            to="/app/templates/translator"
                                             className="font-medium text-sm text-[#F75384]"
                                         >
-                                            Create Document
+                                            Translate a Document
                                         </Link>
                                     </div>
                                 </div>
                             </div>
                         </div>
-                        <div className="w-full xs:w-1/2 lg:w-1/4 p-3">
+                        <div className="w-1/2 h-60 p-3">
                             <div className="bg-[#321236] dark:bg-slate-950 rounded-md border border-[#F75384] dark:border-slate-800 p-5 h-full">
                                 <div className="flex flex-col isolate relative">
                                     <div className=" absolute end-0 top-0"></div>
@@ -128,14 +128,10 @@ function Home() {
                                 </div>
                             </div>
                         </div>
-                        <div className="w-full xs:w-1/2 lg:w-1/4 p-3">
+                        <div className="w-1/2 p-3">
                             <div className="bg-[#321236]  dark:bg-slate-950 rounded-md border border-[#F75384] dark:border-slate-800 p-5 h-full">
                                 <div className="flex flex-col isolate relative">
-                                    <div className=" absolute end-0 top-0">
-                                        <div className="text-[11px] font-medium text-white bg-gradient-to-r from-blue-600 to-pink-500 px-2 py-0.5 rounded-sm">
-                                            Premium
-                                        </div>
-                                    </div>
+                                   
                                     <div className="h-16 opacity-40 -mb-8 relative -z-10">
                                         <Message />
                                     </div>
@@ -161,7 +157,7 @@ function Home() {
                                 </div>
                             </div>
                         </div>
-                        <div className="w-full lg:w-2/5 p-3">
+                        {/* <div className="w-full lg:w-2/5 p-3">
                             <Card className="h-full">
                                 <div className="flex flex-col isolate relative">
                                     <div className="p-5 pb-2">
@@ -177,10 +173,10 @@ function Home() {
                                     </div>
                                 </div>
                             </Card>
-                        </div>
-                        <div className="w-full lg:w-3/5 p-3">
+                        </div> */}
+                        {/* <div className="w-full lg:w-3/5 p-3">
                             <RecentDocument />
-                        </div>
+                        </div> */}
                     </div>
                     
                 </Container>
