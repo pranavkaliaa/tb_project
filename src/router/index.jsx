@@ -4,7 +4,7 @@ import { AuthContext } from "../context/AuthContext";
 import ThemeProvider from "@/layout/provider";
 import WebsiteIntro from "@/pages/Website/Home";
 import NotFoundPage from "@/pages/Website/NotFound";
-import LoginPage from "@/pages/Website/Login";
+// import LoginPage from "@/pages/Website/Login";
 import CreateAccountPage from "@/pages/Website/CreateAccount";
 import TwoStepPage from "@/pages/Website/TwoStep";
 
@@ -82,7 +82,7 @@ function Router() {
                             <Route path="about" element={<AboutPage />} />
                             <Route path="contact" element={<ContactPage />} />
                             <Route path="terms" element={<TermsPage />} />
-                            <Route path="login" element={<LoginPage />} />
+                            {/* <Route path="login" element={<LoginPage />} /> */}
                             <Route path="two-step" element={<TwoStepPage />} />
                             <Route path="create-account" element={<CreateAccountPage />} />
                             <Route path="forget-password" element={<LoginPageAlt/>}/>

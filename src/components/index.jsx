@@ -9,12 +9,14 @@ import Radio from "./forms/Radio";
 import UploadZone from "./forms/UploadZone";
 import DatePicker from "./forms/DatePicker";
 
+
 //Ui
 import Breadcrumbs from "./ui/Breadcrumbs";
 import Button from "./ui/Button";
 import ButtonIcon from "./ui/ButtonIcon";
 import Card from "./ui/Card";
 import Tooltip from "./ui/Tooltip";
+import Loader from "./ui/Loader";
 //Componenets
 import Accordion from "./Accordion";
 import Pagination from "./Pagination";
@@ -41,5 +43,6 @@ export {
     DataTable,
     DataCard,
     Tooltip,
-    UploadZone2
+    UploadZone2,
+    Loader
 };

@@ -15,16 +15,8 @@ import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { Gallery, Item } from 'react-photoswipe-gallery';
 import { useTheme } from "@/layout/provider";
 // import  {getProfile,uploadChatFile}  from "../../../../services/api";
+import { Loader } from "../../../../components";
 
-import { LuAudioLines } from "react-icons/lu";
-import { MdOutlineVideoLibrary } from "react-icons/md";
-import { RiMindMap } from "react-icons/ri";
-import { MdEdit } from "react-icons/md";
-import { TbReportSearch } from "react-icons/tb";
-import { TbCards } from "react-icons/tb";
-import { MdOutlineQuiz } from "react-icons/md";
-import AddDialog from "./AddDialog";
-import DiscoverDialog from "./DiscoverDialog";
 import Dialog from "@mui/material/Dialog";
 import DialogTitle from "@mui/material/DialogTitle";
 import DialogContent from "@mui/material/DialogContent";
@@ -63,18 +55,11 @@ const ChatItem = ({ data, setListVisibility,onDelete }) => {
             <MenuItems className="absolute end-0 top-full me-3 -mt-2 w-36 bg-white dark:bg-slate-950 shadow-xs border border-slate-200 dark:border-slate-800 rounded-lg">
                 <ul className="py-2 border-slate-200 dark:border-slate-800">
                     <li>
-                        <a href="#" className="flex text-xs px-4 py-2 font-medium text-slate-500 dark:text-slate-200 hover:text-blue-600 hover:dark:text-blue-600 transition-all" >
-                            <PencilSquareIcon className="w-4 me-2" />
-                            <span>Rename</span>
-                        </a>
-                        <a href="#" className="flex text-xs px-4 py-2 font-medium text-slate-500 dark:text-slate-200 hover:text-blue-600 hover:dark:text-blue-600 transition-all" >
-                            <ShareIcon className="w-4 me-2" />
-                            <span>Share</span>
-                        </a>
-                        <a href="#" className="flex text-xs px-4 py-2 font-medium text-slate-500 dark:text-slate-200 hover:text-blue-600 hover:dark:text-blue-600 transition-all" >
+                        
+                        <button onClick={handleDelete} className="flex text-xs px-4 py-2 font-medium text-slate-500 dark:text-slate-200 hover:text-blue-600 hover:dark:text-blue-600 transition-all" >
                             <TrashIcon className="w-4 me-2" />
                             <span>Delete</span>
-                        </a>
+                        </button>
                     </li>
                 </ul>
             </MenuItems>
@@ -84,18 +69,18 @@ const ChatItem = ({ data, setListVisibility,onDelete }) => {
 }
 
 function ChatBotS2() {
-    const chatWindow = useRef(null);
+    
     
     const [users,setUsers] = useState(' ');
     const [Newerror,setNewError] = useState(null);
     
     const [selectedChat, setSelectedChat] = useState('');
-    const [mobile, setMobile] = useState(false);
-    const [listVisibility, setListVisibility] = useState(false);
+    
 
        const [openDialog, setOpenDialog] = useState(false);
     const handleOpen = () => setOpenDialog(true);
     const handleCloseShare = () => setOpenDialog(false);
+   
 
     
     useEffect(()=>{
@@ -123,6 +108,14 @@ function ChatBotS2() {
     const [currentChatId, setCurrentChatId] = useState(null);
     const [error, setError] = useState(null);
     const [errorMessage,setErrorMessage] = useState(null);
+
+
+    const [mobile, setMobile] = useState(false);
+    const [listVisibility, setListVisibility] = useState(false); // Controls sidebar visibility on mobile
+    
+    const { isCopied, copyToClipboard } = useCopyToClipboard();
+
+   
 
     useEffect(() => {
         const handleMobile = () => {
@@ -180,7 +173,7 @@ function ChatBotS2() {
             try {
                 const chatResponse = await getChat(id);
                 setSelectedChat(chatResponse.data);
-                // setVisibleAttachFile(true);
+                
                 const messagesResponse = await getMessages(id);
                 setMessages(messagesResponse.data);
             } catch (err) {
@@ -200,13 +193,16 @@ function ChatBotS2() {
     fetchSelectedChatData();
 }, [id]);
 
+const handleNewConversation = ()=>{
+    navigate('/app/templates/chatbot-s2');
+}
+
 const handleCreateNewChat = async () => {
         setError(null);
         try {
             const response = await createChat({ title: "New Conversation"}); //
             const newChat = response.data; 
             setChats(prevChats => [newChat, ...prevChats]); // chat history 
-            //  setVisibleAttachFile(true);
             navigate(`/app/templates/chatbot-s2?id=${newChat.id}`);
             setListVisibility(false); // mobile sidebar visibility
             return newChat; // Return the new chat object
@@ -269,47 +265,20 @@ const handleCreateNewChat = async () => {
 
   try {
     //The `chunk` received here is the full object yielded from Python (e.g., {"type": "text", "data": ...})
-    await streamMessage(currentChat.id, { content: messageText }, (rawChunk) => {
-      
-      let chunk;
-      let streamedText = '';
+     await streamMessage(currentChat.id, { content: messageText }, (chunk) => {
+    if (chunk.type === "text") {
+    const text = chunk.data ?? "";  // text comes in `data`
 
-      // 🛑 CRITICAL FIX: Attempt to parse the raw string chunk into a JS object
-      try {
-          // If rawChunk is already an object (from the old project working), this will fail harmlessly
-          // If rawChunk is a JSON string (the new project's issue), this will create the object.
-          chunk = (typeof rawChunk === 'string' && rawChunk.trim().startsWith('{')) 
-                    ? JSON.parse(rawChunk) 
-                    : rawChunk;
-      } catch (e) {
-          console.warn("Could not parse stream chunk as JSON:", rawChunk, e);
-          // If parsing fails, treat it as raw text or skip the chunk
-          streamedText = String(rawChunk); 
-          chunk = null; // Prevent the main logic from running on a bad object
-      }
-      
-      // Now use the robust extraction logic on the *parsed* object 'chunk'
+    if (!text) return; // ignore empty chunks
 
-      if (chunk) {
-          // 1. Try to extract the text from the complex structure (RAG/Web Search)
-          if (chunk.type === 'text' && chunk.data && typeof chunk.data === 'object' && chunk.data.answer) {
-              streamedText = chunk.data.answer;
-          }
-          // 2. Try to extract the text from the simpler structure (General/Image)
-          else if (chunk.type === 'text' && typeof chunk.data === 'string') {
-              streamedText = chunk.data;
-          }
-      } 
-      // If parsing failed above, streamedText already has the fallback string
-
-      // Append the extracted STRING content
-      setMessages((prev) =>
-        prev.map((msg) =>
-          msg._id === tempAssistantMessage._id
-            ? { ...msg, content: msg.content + streamedText }
-            : msg
-        )
-      );
+    setMessages(prev =>
+      prev.map(msg =>
+        msg._id === tempAssistantMessage._id
+          ? { ...msg, content: msg.content + text }
+          : msg
+      )
+    );
+  }
     });
     if (currentChat.title === "New Conversation" || selectedChat?.title === "New Conversation") {
         const updatedChatResponse = await getChat(currentChat.id);
@@ -361,69 +330,7 @@ const handleInsertText = (text) => {
   }
 };
 
-const handleSendMessage = async () => {
-        const messageText = messageInputRef.current.textContent.trim();
-        
-        if (!messageText && !selectedChat) {
-            return; // Don't send empty messages
-        }
 
-        setSendingMessage(true);
-        setError(null);
-
-        let currentChat = selectedChat;
-        const tempMessageId = `temp-user-${Date.now()}`; // Generate a temporary ID
-
-        // If no chat is selected, create a new one first
-        if (!currentChat) {
-            try {
-                currentChat = await handleCreateNewChat();
-                        } catch (createError) {
-                setSendingMessage(false);
-                return; // Stop if chat creation failed
-            }
-        }
-
-        // Optimistically add user message to UI
-        const newUserMessage = {
-            id: `temp-user-${Date.now()}`,
-            chat_id: currentChat.id,
-            role: "user",
-            content: messageText,
-            timestamp: new Date().toISOString()
-        };
-        setMessages(prevMessages => [...prevMessages, newUserMessage]);
-        messageInputRef.current.textContent = ''; // Clear input field
-
-        try {
-            const response = await sendMessage(currentChat.id, { content: messageText }); //
-            const { userMessage, assistantMessage } = response.data;
-
-            setMessages(prevMessages => {
-                const updatedMessages = prevMessages.filter(msg => msg.id !== newUserMessage.id);
-                return prevMessages.map(msg =>
-                    msg.id === tempMessageId ? userMessage : msg
-                ).concat(assistantMessage);
-            });
-
-            // If it was the first message in a newly created chat, update the chat title in the list
-            if (currentChat.title === "New Conversation" && assistantMessage.content) {
-                const updatedChatResponse = await getChat(currentChat.id); //
-                setSelectedChat(updatedChatResponse.data);
-
-                setChats(prevChats => prevChats.map(chat => 
-                    chat.id === currentChat.id ? updatedChatResponse.data : chat
-                ));
-            }
-
-        } catch (err) {
-            console.error("Error sending message:", err);
-            setError("Failed to send message. Please try again.");
-            setMessages(prevMessages => prevMessages.filter(msg => msg.id !== tempMessageId));
-        } finally {
-            setSendingMessage(false);
-        }
-    };
 
 const handleDeleteChat = async (chatIdToDelete) => {
         setError(null);
@@ -463,7 +370,7 @@ const handleDeleteChat = async (chatIdToDelete) => {
                         })}>
                             <div className="flex flex-col justify-stretch  h-full xl:rounded-lg bg-[#321236] dark:bg-slate-950 border border-[#F75384] dark:border-slate-800">
                                 <div className="px-4 sm:px-7 pt-4 sm:pt-7">
-                                    <button onClick={handleCreateNewChat} className="flex items-center gap-x-2 text-[#F75384] text-sm w-full text-start">
+                                    <button onClick={handleNewConversation} className="flex items-center gap-x-2 text-[#F75384] text-sm w-full text-start">
                                         <PlusCircleIcon className="h-4" />
                                         <span>New Conversation</span>
                                     </button>
@@ -514,13 +421,13 @@ const handleDeleteChat = async (chatIdToDelete) => {
                                                             <div className="flex items-center gap-x-2">
                                                                 <div className="inline-flex shrink-0 h-8 w-8 rounded-full overflow-hidden border-2 border-[#F75384] dark:border-slate-700">
                                                                     {item.role === 'user' && <img src={users.profile_picture_url} alt="User Avatar" />}
-                                                                    {item.role === 'assistant' && <img src="/vite.svg" alt="Bot Avatar" />}
+                                                                    {item.role === 'assistant' && <img src="/logo (1).webp" alt="Bot Avatar" />}
                                                                 </div>
                                                                 <h6 className="font-bold text-sm capitalize text-white dark:text-slate-100"> {item.role === 'user' ? 'You' : 'TB-Chatbot'}</h6>
                                                             </div>
 
                                                             {isImageMessage ? (
-                // This block renders the image
+                // This block renders the images
                 <div className="ps-10 w-full">
                     <div className="mt-2 max-w-sm">
                        <Dialog open={openDialog} onClose={handleCloseShare} fullWidth maxWidth="lg">
@@ -579,7 +486,9 @@ const handleDeleteChat = async (chatIdToDelete) => {
             ) : (
                                                             
                                                             item.content && <div className="ps-10 w-full">
-                                                                <div className=" max-w-full text-white dark:text-slate-300 prose-strong:dark:text-white text-sm prose prose-code:![text-shadow:none] *:max-w-xl prose-pre:!max-w-full prose-pre:!w-full prose-pre:p-0">
+                                                                <div className=" max-w-full text-white text-gray-300 prose-strong:text-[#fa9a92] text-sm prose prose-code:![text-shadow:none] *:max-w-xl prose-pre:!max-w-full prose-pre:!w-full prose-pre:p-0">
+                                                                                      
+                                                                    
                                                                     <Markdown
                                                                         children={item.content}
                                                                         components={{
@@ -590,7 +499,7 @@ const handleDeleteChat = async (chatIdToDelete) => {
                                                                             return !inline && match ? (
                                                                                 <>
                                                                                     <div className="flex flex-wrap justify-between px-4 py-2 bg-slate-800">
-                                                                                        <h6 className="font-bold uppercase tracking-widest">{match[1]}</h6> 
+                                                                                        <h6 className="font-bold uppercase  tracking-widest">{match[1]}</h6> 
                                                                                         <button className={classNames({"text-green-500": isCopied})} onClick={() => copyToClipboard(String(children))}>{isCopied ? 'Copied!' : 'Copy'}</button>
                                                                                     </div>
                                                                                     <SyntaxHighlighter
@@ -600,14 +509,14 @@ const handleDeleteChat = async (chatIdToDelete) => {
                                                                                         language={match[1]}
                                                                                         useInlineStyles={false}
                                                                                         className={classNames({
-                                                                                            'p-4 overflow-x-auto bg-slate-900 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-slate-600':true,
+                                                                                            'p-4  overflow-x-auto bg-slate-900  scrollbar-thin scrollbar-track-transparent scrollbar-thumb-slate-600':true,
                                                                                             [`${className}`]:className
                                                                                         })}
                                                                                     />
                                                                                 </>
                                                                             ) : (
                                                                             <code {...rest} className={classNames({
-                                                                                'p-4':true,
+                                                                                'p-4 text-[#F75384]':true,
                                                                                 [`${className}`]:className
                                                                             })}>
                                                                                 {children}
@@ -617,14 +526,14 @@ const handleDeleteChat = async (chatIdToDelete) => {
                                                                         }}
                                                                     />
                                                                 </div>
-                                                                {item.role === 'assistant' && <ul className="pt-4 flex gap-x-2 blur-xs">
-                                                                    {/* <li>
+                                                                {/* {item.role === 'assistant' && <ul className="pt-4 flex gap-x-2 blur-xs">
+                                                                    <li>
                                                                         <Tooltip content="Regenerate">
                                                                             <ButtonIcon size="xs" className="bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-100 border border-slate-200 dark:border-slate-800 hover:border-blue-500 hover:bg-blue-500 hover:dark:border-blue-500 hover:dark:bg-blue-500 hover:text-white hover:dark:text-white">
                                                                                 <ArrowPathRoundedSquareIcon className="h-4" />
                                                                             </ButtonIcon>
                                                                         </Tooltip>
-                                                                    </li> */}
+                                                                    </li>
                                                                     <li>
                                                                         <Tooltip content="Good Response">
                                                                             <ButtonIcon size="xs" className="bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-100 border border-slate-200 dark:border-slate-800 hover:border-blue-500 hover:bg-blue-500 hover:dark:border-blue-500 hover:dark:bg-blue-500 hover:text-white hover:dark:text-white">
@@ -637,8 +546,10 @@ const handleDeleteChat = async (chatIdToDelete) => {
                                                                             Share
                                                                         </Button>
                                                                     </li>
-                                                                </ul>}
+                                                                </ul>} */}
+                                                                
                                                             </div> 
+                                                            
                                                 )}
                                                             {item.images &&
                                                                 <div className="ps-10 w-full">
@@ -697,13 +608,18 @@ const handleDeleteChat = async (chatIdToDelete) => {
                                                                             </li>
                                                                         </ul>
                                                                     </div>
+                                                                    
                                                                 </div>
                                                             }
+                                                             
                                                         </div>
                                                     );
                                                 })
                                             )}
+                                            { sendingMessage  &&
+                                                <div className="pl-10"><Loader/></div>     } 
                                         </div>
+                                         
                                     </SimpleBar>
                                 ) : (
                                     <div className="h-full relative">

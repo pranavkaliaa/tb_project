@@ -9,5 +9,5 @@ function Logo({rootClassName, className, classNameDark, classNameWhite}) {
         </div>
     );
 }
-
+ 
 export default Logo;

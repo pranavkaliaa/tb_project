@@ -4,6 +4,7 @@ import { useState,useRef,useEffect } from 'react';
 import SelectLanguages from '../../../../components/forms/SelectLanguages';
 import { startRealTimeTextStream } from '../../../../services/api';
 import data from '../../../../store/language';
+import Tooltip from '@mui/material/Tooltip';
 // const SOURCE_LANGS = ["auto", "English", "Hindi", "French"];
 // const TARGET_LANGS = ["Danish"]; // Added a few common ones 
 
@@ -30,6 +31,18 @@ const [isTargetToggle,setIsTargetToggle] = useState(false);
     // -- Refs for Stream Management --
     const chunksRef = useRef({});
     const wsRef = useRef(null);
+  const toggleRef = useRef(null);
+    useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (toggleRef.current && !toggleRef.current.contains(event.target)) {
+        setIsToggle(false);
+         setIsTargetToggle(false); // 🔴 turn OFF
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
 
     // -- Handler: Start Translation --
 
@@ -43,6 +56,7 @@ const getLanguageNameFromCode = (code) => {
       return found ? found.name : code;
   };
 
+ 
     useEffect(() => {
         // 1. Don't translate if empty
         if (!sourceText.trim()) return;
@@ -95,7 +109,7 @@ const getLanguageNameFromCode = (code) => {
                 if (data.message && data.message.includes("Detected language:")) {
                     const rawCode = data.message.split(":")[1].trim(); // Extract 'hin_Deva'
                     const readableName = getLanguageNameFromCode(rawCode); // Convert to 'Hindi'
-                    setDetectLanguage(readableName);
+                    setDetectLanguage(`${readableName}-detected`);
                 } else if (data.message) {
                     // Fallback for other status messages
                     // Only update if it looks like a language name, otherwise ignore status updates like "Translating..."
@@ -159,20 +173,37 @@ setIsTargetToggle(false);
  setCount(e.target.value.length);
  }
 
-    return(
-    <div className='relative w-full h-full'>
+ const handleSwapLangauge = ()=>{
+  setSourceLang(targetLang);
+  setTargetLang(sourceLang);
+ }
 
-        <div className='w-full h-full flex flex-row p-4  justify-center itmems-center'>
+    return(
+    <div className='relative w-full h-full' >
+
+        <div className='w-full h-full flex flex-row p-4  justify-center itmems-center' >
             <div className='w-1/2 h-full flex-1'>
             <div className='flex flex-col gap-2 h-full'>
-                <div className="h-10 w-full flex flex-row gap-4">
- 
+                <div className="h-10 w-full flex flex-row gap-4" ref={toggleRef}>
+    
     <Tab.Group
         selectedIndex={selectedIndex}
         onChange={handleTabChange}
         defaultIndex={selectedIndex}
       >
         <Tab.List className="flex gap-4">
+          <Tooltip  title="this will only work when text is more than 50 Characters" followCursor slotProps={{
+    tooltip: {
+      sx: {
+        fontSize: "16px",        // 🔥 text size
+        maxWidth: 400,           // 🔥 tooltip width
+        padding: "12px 16px",    // 🔥 box size
+        lineHeight: 1.6,
+      },
+    },
+  }}>
+      
+    
           <Tab
             className={`
     relative px-2 py-2
@@ -194,6 +225,7 @@ setIsTargetToggle(false);
               />
             </span>
           </Tab>
+</Tooltip>
 
           <Tab
             className="
@@ -244,7 +276,7 @@ setIsTargetToggle(false);
                                 {isTranslating ? <Loader2 className="animate-spin h-5 w-5"/> : <ArrowRightLeft className="h-5 w-5"/>}
                                 {isTranslating ? "Translating..." : "Translate"}
                             </div> */}
-    <button className='px-3 rounded-full hover:bg-[#6A4262] h-12 w-12 flex-none text-white' ><ArrowRightLeft /></button>
+    <button onClick={handleSwapLangauge} className='px-3 rounded-full hover:bg-[#6A4262] h-12 w-12 flex-none text-white' ><ArrowRightLeft /></button>
  
   <div className='w-1/2 h-full flex-1'>
             <div className='flex flex-col gap-2 h-full'>

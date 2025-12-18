@@ -23,6 +23,7 @@ function SelectLanguages({language,onLanguageChange}){
     ...base,
     backgroundColor: "#4A246880",   // 🔥 input box background,  // focus / normal border
     color: "white",
+     zIndex: '999' ,
      }),
 
      menuPortal: (base) => ({ 
@@ -69,14 +70,16 @@ input: (base) => ({
     ...base,
     color: "white",      // text while typing
     opacity: 0.7, 
+    zIndex:'999',
   }),
 };
     return(
-  <div className="relative  py-5 xs:py-7 w-full h-full lg:basis-3/4 border-b lg:border-b-0 lg:border-e border-slate-200 dark:border-slate-800">
-                             <div className="absolute w-full h-full bg-[#6A4262]"></div>
+  <div className="relative  py-5 xs:py-7 w-full h-full lg:basis-3/4 border-b lg:border-b-0  border-slate-200 dark:border-slate-800">
+                             <div className="absolute w-full h-full bg-[#6A4262] "></div>
                                     <div className="flex flex-col gap-2 ">
                                         
                                         <Select
+                                        
                                             id="selectlanguages"
                                             closeMenuOnSelect={true}
                                             components={animatedComponents}
@@ -86,8 +89,8 @@ input: (base) => ({
                                             placeholder="Select Languages"
                                            styles={customStyles}
                                              menuPortalTarget={document.body}
-      menuPlacement="auto"
-      menuShouldScrollIntoView={false}
+                                            menuPosition="fixed"
+                                            autoFocus={true} 
        menuIsOpen={true} 
                                         />
                                     </div>

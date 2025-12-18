@@ -1,31 +1,62 @@
-import Layout from "@/layout/app";
-import Section from "@/layout/global/Section";
-import Container from "@/layout/global/Container";
-import "./style.css";
-import UploadZone from "../../../../components/forms/UploadZone";
-import { Languages,ArrowRight ,Trash,FileText, Loader2, Paperclip,Download} from "lucide-react";
-import { MultiSelect } from "react-multi-select-component";
+
+import {Trash,FileText, Loader2, Paperclip,Download} from "lucide-react";
 import React,{useState,useRef} from "react";
-import { ChevronUp , ChevronDown} from "lucide-react";
 import { uploadForTranslation, startTranslationStream, handleFileDownload } from "@/services/api";
 import toast from "react-hot-toast";
 import languages from "@/store/language";
-import {
-    Label,
-    Input,
-    Checkbox,
-    Button,
-    Radio,
-    Textarea
-} from "@/components";
 import Select from 'react-select'
 import makeAnimated from 'react-select/animated';
+import { components } from "react-select";
+import {Label} from "@/components";
+
 
 
 const animatedComponents = makeAnimated();
 
 
 function BookTranslator(){
+  const CheckboxOption = (props) => {
+  const { isSelected, label } = props;
+
+  return (
+     <components.Option {...props}>
+      <div className="flex items-center gap-2 w-full">
+        {/* Custom checkbox */}
+        <div
+          style={{
+            width: 16,
+            height: 16,
+            border: "2px solid #F75384",
+            borderRadius: 4,
+            backgroundColor: isSelected ? "#F75384" : "transparent",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            flexShrink: 0,
+          }}
+        >
+          {isSelected && (
+            <svg
+              width="10"
+              height="10"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="white"
+              strokeWidth="3"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
+          )}
+        </div>
+
+        {/* Label */}
+        <span style={{ color: "white", fontSize: 14 }}>{label}</span>
+      </div>
+    </components.Option>
+  );
+};
   const [active,setActive] = useState(false);
   const [insertText,setInsertText] = useState("");
   const [selectedLanguages, setSelectedLanguages] = useState([]);
@@ -56,10 +87,49 @@ function BookTranslator(){
         label: lang.name,
     }))
   ];
-    const handleChange = (selectedOptions) => {
-    setSelectedLanguages(selectedOptions);
-    console.log("Selected payload:", selectedOptions);
-  };
+    const handleChange = (selectedOptions, actionMeta) => {
+  // If cleared using backspace / clear button
+  if (!selectedOptions || selectedOptions.length === 0) {
+    setSelectedLanguages([]);
+    return;
+  }
+
+  // Select All clicked
+  if (selectedOptions.some(opt => opt.value === "__all__")) {
+    // Toggle behavior
+    if (selectedLanguages.length === options.length) {
+      // 🔥 DESELECT ALL (force clear)
+      setSelectedLanguages([]);
+    } else {
+      // 🔥 SELECT ALL
+      setSelectedLanguages(options);
+    }
+    return;
+  }
+
+  // Normal selection (filter out __all__ just in case)
+  const cleaned = selectedOptions.filter(
+    opt => opt.value !== "__all__"
+  );
+
+  setSelectedLanguages(cleaned);
+};
+
+
+const SELECT_ALL_OPTION = {
+  value: "__all__",
+  label: "Select All Languages",
+};
+
+const allOptions = [SELECT_ALL_OPTION, ...options];
+
+const isAllSelected =
+  selectedLanguages.length > 0 &&
+  selectedLanguages.length === options.length;
+
+const valueWithSelectAll = isAllSelected
+  ? [...selectedLanguages]   // ❌ DO NOT include SELECT_ALL_OPTION
+  : selectedLanguages;
 
  const handleSelectAll = (e) => {
   e.preventDefault();
@@ -248,7 +318,7 @@ const customStyles = {
     position: "fixed",
     left: 0,
     right: 0,
-    top: 56, // adjust to match your input vertical offset (or compute)
+     // adjust to match your input vertical offset (or compute)
     width: "100vw",
   }),
 
@@ -285,6 +355,9 @@ const customStyles = {
     justifyContent: "flex-start", // so checkbox + label align left
   }),
 };
+
+
+
     return(
         <>
           {/* 🚀 Hidden file input */}
@@ -298,12 +371,12 @@ const customStyles = {
                    
                     
                          <div className="w-full my-3   bg-[#321236] dark:bg-slate-950 rounded-lg border border-[#F75384] dark:border-slate-800"> 
-                            <div className=" p-5 xs:p-7 my-8  min-w-full h-full lg:basis-3/4  border-b lg:border-b-0 lg:border-e border-slate-200 dark:border-slate-800  overflow-y-auto  dark:scrollbar-none scrollbar-thin">
+                            <div className=" px--5 xs:px-7 mt-2  min-w-full h-full lg:basis-3/4  border-b lg:border-b-0  border-slate-200 dark:border-slate-800  overflow-y-auto  dark:scrollbar-none scrollbar-thin">
                                 <h3 className="font-bold text-2xl text-[#fa9a92] dark:text-white "><span className="text-[#F75384]">Omni</span>Translate</h3>     
-                                <h2 className="text-xl mt-6 font-semibold text-white dark:text-white">Translate Text or Documents Into Multiple Languages</h2>
+                                <h2 className="text-xl mt-2 font-semibold text-white dark:text-white">Translate Text or Documents Into Multiple Languages</h2>
                                 
                                 {/* 🚀 UPDATED: Text Area Input */}
-                                <div onClick={()=> { if (!uploadedFile) setActive(true); }} className={`mt-6  border-2 flex flex-col rounded-3xl p-4 h-1/2 ${active ? "border-[#fa9a92]" : "border-[#F75384]"} ${uploadedFile ? "bg-gray-100 dark:bg-slate-800" : ""}`} >
+                                <div onClick={()=> { if (!uploadedFile) setActive(true); }} className={`mt-3  border-2 flex flex-col rounded-3xl p-4 h-1/2 ${active ? "border-[#fa9a92]" : "border-[#F75384]"} ${uploadedFile ? "bg-[#321236] dark:bg-slate-800" : ""}`} >
                                     <div className="basis-2/3 mb-2">
                                         <textarea
                                         value={insertText}
@@ -312,7 +385,7 @@ const customStyles = {
                                             if (!uploadedFile) setInsertText(e.target.value);
                                         }}
                                         disabled={!!uploadedFile} // Disable if file is uploaded
-                                        className="placeholder:text-gray-200 w-full p-2 h-full text-white rounded-lg border-none focus:outline-none focus:ring-0 resize-none bg-[#321236] dark:bg-slate-900 disabled:bg-gray-100 disabled:dark:bg-slate-800 disabled:cursor-not-allowed"
+                                        className="placeholder:text-gray-200 w-full p-2 h-full text-white rounded-lg border-none focus:outline-none focus:ring-0 resize-none bg-[#321236] dark:bg-slate-900 disabled:bg-[#6A4262] disabled:dark:bg-slate-800 disabled:cursor-not-allowed"
                                         />
                                     </div>
                                     <div className="basis-1/3 mx-4">
@@ -342,10 +415,10 @@ const customStyles = {
 
                                 {/* 🚀 ADDED: Display for uploaded file */}
                                 {uploadedFile && (
-                                    <div className="mt-4 p-3 bg-blue-50 dark:bg-slate-800 border border-blue-200 dark:border-slate-700 rounded-lg flex justify-between items-center">
+                                    <div className="mt-4 p-3 bg-[#6A4262] dark:bg-slate-800 border border-[#F75384] dark:border-slate-700 rounded-lg flex justify-between items-center">
                                         <div className="flex items-center gap-2">
                                             <FileText className="text-blue-500" />
-                                            <span className="font-medium text-slate-700 dark:text-slate-200">{uploadedFile.name}</span>
+                                            <span className="font-medium text-gray-200 dark:text-slate-200">{uploadedFile.name}</span>
                                         </div>
                                         <div 
                                             className="p-2 rounded-lg cursor-pointer hover:bg-red-100"
@@ -357,7 +430,7 @@ const customStyles = {
                                     </div>
                                 )}
 
-                                <div className="flex flex-col md:flex-row md:justify-between md:items-center my-4 mx-4">
+                                <div className="flex flex-col md:flex-row md:justify-between md:items-center my-1 mx-4">
                                     <span className="text-lg text-gray-200">{wordCount}/100000</span>
                                     {/* 🚀 UPDATED: Translate Button Logic */}
                                     <button 
@@ -377,18 +450,18 @@ const customStyles = {
                                 </div> 
                                 {/* ⬇️ ADDED: Progress and Status Display ⬇️ */}
                                 {isTranslating && (
-            <div className="mt-6 w-full px-4">
+            <div className="my-3 w-full px-4">
                 <div className="flex justify-between mb-1">
-                    <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                    <span className="text-sm font-medium text-gray-400 dark:text-slate-300">
                         {translationStatus} {/* This will now show "Batch 1/5..." */}
                     </span>
-                    <span className="text-sm font-medium text-blue-600 dark:text-blue-400">
+                    <span className="text-sm font-medium text-[#F75384] dark:text-blue-400">
                         {Math.round(translationProgress * 100)}%
                     </span>
                 </div>
                 <div className="w-full bg-gray-200 dark:bg-slate-700 rounded-full h-2.5">
                     <div 
-                        className="bg-blue-500 h-2.5 rounded-full transition-all duration-300 ease-in-out"
+                        className="bg-gradient-to-r from-[#F75384] to-[#fa9a92] h-2.5 rounded-full transition-all duration-300 ease-in-out"
                         style={{ width: `${translationProgress * 100}%` }}
                     ></div>
                 </div>
@@ -415,8 +488,9 @@ const customStyles = {
                                     }
 
                                 {/* 🚀 ADDED: Output Format Selection [cite: 33] */}
-                                <div className="py-5 xs:py-7 w-full h-full lg:basis-3/4 border-b lg:border-b-0 lg:border-e border-slate-200 dark:border-slate-800">
+                                <div className="py-1 xs:py-1 w-full h-full flex  lg:basis-3/4 border-b lg:border-b-0  border-slate-200 dark:border-slate-800">
                                      
+                                     <div className="w-1/2">
                                     <Label className="mb-2">
                                         <span className="text-lg text-white">Select Output Format</span>
                                      
@@ -475,29 +549,47 @@ const customStyles = {
                                         </div>
                                     </div>
                                 </div>
-                                <div className="py-5 grid grid-cols-2 gap-3  xs:py-7 w-full h-full lg:basis-3/4 border-b lg:border-b-0 lg:border-e border-slate-200 dark:border-slate-800">
-                                    <div className="flex flex-col gap-3">
-                                        <Label htmlFor="sourceLanguage" className="mb-2">
-                                            <span className="text-lg text-white py-1">Source Language</span>
+                                 
+                                {/* <div className="py-5 grid grid-cols-2 gap-3  xs:py-7 w-full h-full lg:basis-3/4 border-b lg:border-b-0 lg:border-e border-slate-200 dark:border-slate-800"> */}
+                                    <div className="flex flex-col gap-1 w-1/2">
+                                        <Label htmlFor="sourceLanguage" className="mb-1">
+                                            <span className="text-lg text-white ">Source Language</span>
                                         </Label>
                                         <Select
                                             id="sourceLanguage"
+                                             closeMenuOnSelect={true}
                                             components={animatedComponents}
                                             options={sourceOptions}
                                             value={sourceLanguage}
                                             onChange={setSourceLanguage}
                                             placeholder="Auto Detect"
                                             menuPortalTarget={document.body}
-                                              styles={customStyles2}
-                                            
+                                            styles={customStyles2}
+                                            menuPlacement="top"
                                         />
                                     </div>
-                                    <div className="flex flex-col gap-3 ">
-                                        <Label htmlFor="selectlanguages" className="mb-2 flex flex-row items-center justify-between">
+                                   </div>
+                                    <div className="flex flex-col gap-3 mt-2">
+                                        <Label htmlFor="selectlanguages" className="">
                                             <span className="text-lg text-white">Select Target Languages</span>
-                                               <button className="text-white bg-green-500 px-2 py-2  rounded-sm" onClick={handleSelectAll}>SelectAll</button>
                                         </Label>
-                                        <MultiSelect
+
+                             <Select
+  isMulti
+  closeMenuOnSelect={false}
+  options={allOptions}
+  value={valueWithSelectAll}
+  onChange={handleChange}
+  hideSelectedOptions={false}
+  styles={customStyles}
+   menuPlacement="top"
+  menuPortalTarget={document.body}
+  components={{
+    ...animatedComponents,
+    Option: CheckboxOption,
+  }}
+/>                     
+                                         {/* <MultiSelect
                                             id="selectlanguages"
                                             
                                             options={options} // Uses the updated 'options' map
@@ -505,18 +597,16 @@ const customStyles = {
                                             onChange={handleChange}
                                             placeholder="Select Languages"
                                            labelledBy="Select"
-                                            className="w-full"
-                                        />
+                                            className="w-full rsmc"
+                                        /> */}
                                     </div>
-                                </div>
+                                {/* </div> */}
 
                                 {/* 🚀 UPDATED: Language Selection */}
-                                <div className="py-5 xs:py-7 w-full h-full lg:basis-3/4 border-b lg:border-b-0 lg:border-e border-slate-200 dark:border-slate-800">
-                                    
-                                </div>
+                                
                                 
                                 {/* 🚀 UPDATED: Selected Languages Display */}
-                                <div className="mt-3 p-4 bg-[#321236] text-white dark:bg-slate-800 rounded-lg">
+                                <div className="mt-2 pb-5 bg-[#321236] text-white dark:bg-slate-800 rounded-lg">
                                     <strong className="text-white">Selected Languages:</strong>{" "}
                                     {selectedLanguages.length > 0 
                                         ? selectedLanguages.map((lang) => lang.label).join(", ")
