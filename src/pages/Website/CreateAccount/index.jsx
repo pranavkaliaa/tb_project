@@ -9,13 +9,14 @@ import { Label, Input, Button } from "@/components";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faFacebookF, faGoogle } from "@fortawesome/free-brands-svg-icons";
 
-import { loginUser } from "@/services/api";
+import { registerUser } from "@/services/api";
 
 function CreateAccountPage() {
     const { setAuthData } = useContext(AuthContext);
         const navigate = useNavigate();
         const [searchParams] = useSearchParams();
         const [email, setEmail] = useState("");
+        const [fullName, setFullName] = useState("");
         const [password, setPassword] = useState("");
         const [message, setMessage] = useState("");
         const [isLoading, setIsLoading] = useState(false);
@@ -42,17 +43,17 @@ function CreateAccountPage() {
                 }
     setIsLoading(true);
             try {
-                const response = await loginUser({ email, password});
+                const response = await registerUser({ fullName,email, password});
                 const { token,role} = response.data;
                 setAuthData(token);// Update global auth state
-                setMessage("Login successful!");
+                setMessage("Register successful!");
                 
                 // For regular users, use the existing redirect logic.
             // const redirectPath = searchParams.get('redirect');
-            navigate('/app/templates/chatbot-s2');
+            navigate('/');
          // Replace history to prevent resubmission on back
             } catch (error) {
-                setMessage(error.response?.data?.detail || "Login failed. Please check your credentials.");
+                setMessage(error.response?.data?.detail || "Register failed. Please check your credentials.");
             } finally {
                 // Reset CAPTCHA after submission attempt
                 
@@ -100,12 +101,11 @@ function CreateAccountPage() {
                                             <span className="text-base font-medium">Full name</span>
                                         </Label>
                                         <Input
-                                            type="email"
+                                            type="text"
                                             placeholder="john"
                                             id="fullname"
-                                            value={email}
-                                            onChange={(e) => setEmail(e.target.value)}
-                                            
+                                            value={fullName}
+                                            onChange={(e) => setFullName(e.target.value)}
                                             required
                                         />
                                     </div>

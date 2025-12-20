@@ -232,6 +232,8 @@ def serialize_user_for_admin_list(user_doc):
         "name": user_doc.get("fullName", "N/A"),
         "email": user_doc.get("email"),
         "role": user_doc["role"],
+        "joined": user_doc.get("created_at"),
+        "avatar": user_doc.get("profile_picture_url") or "https://storage.googleapis.com/allbot-profile-pics/default_pic/0684456b-aa2b-4631-86f7-93ceaf33303c.jpg",
         "status": "active" # Assuming all registered users are active
     }
 

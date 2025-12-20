@@ -54,12 +54,10 @@ class UserListResponse(BaseModel):
     id: str
     name: str  # Corresponds to fullName
     email: EmailStr
-    phoneNo :Optional[str] = None
     role: str
-    country: Optional[str] = None
     avatar: Optional[str] = None # Corresponds to profile_picture_url
     joined: datetime # Corresponds to created_at
-    status: str # e.g., 'active'
+    status: Optional[str] = None # e.g., 'active'
 
 #translation 
 class TranslateTextRequest(BaseModel):

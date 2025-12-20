@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from "react";
-// import moment from "moment";
+import moment from "moment";
 import { DataTable } from "@/components"; // Assuming this component works correctly
 // import { getAllUsersForAdmin } from "@/services/api";
 // import countryList from "../../../store/country";
 import { createColumnHelper } from "@tanstack/react-table";
 import { PencilIcon, TrashIcon } from "@heroicons/react/24/outline";
+import { getAllUsersForAdmin } from "@/services/api";
+
 // import { ButtonIcon } from "@/components";
 
 // --- Column Definitions (with the fix) ---
@@ -62,8 +64,8 @@ const columns = [
     columnHelper.accessor("joined", {
         header: "Joined At",
         cell: (info) => {
-            // const date = moment(info.getValue()).format("ll");
-            // const time = moment(info.getValue()).format("LT");
+            const date = moment(info.getValue()).format("ll");
+            const time = moment(info.getValue()).format("LT");
             return (
                 <>
                     <span className="block text-slate-600 dark:text-slate-200 text-xs font-bold whitespace-nowrap mb-1">

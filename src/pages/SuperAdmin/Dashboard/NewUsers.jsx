@@ -1,6 +1,6 @@
 import React from "react";
 import { Link } from "react-router";
-// import moment from "moment";
+import moment from "moment";
 import   Card  from "../../../components/ui/Card";
 import { EyeIcon } from "@heroicons/react/24/outline";
 import { Button } from "../../../components";
@@ -116,7 +116,7 @@ const [ users, setUsers] = useState([]);
                                             <td className="ps-2 pe-5 py-3 border-t border-slate-200 dark:border-slate-800 sticky end-0 bg-white dark:bg-slate-950">
                                                 <ul className="flex justify-end gap-2">
                                                     <li>
-                                                        <ButtonIcon
+                                                        <Button
                                                             as="Link"   
                                                             to={`/ab-master-control/users/edit/${item.id}`}
                                                             circle
@@ -124,7 +124,7 @@ const [ users, setUsers] = useState([]);
                                                             className="bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-white hover:bg-blue-600 hover:dark:bg-blue-600 hover:text-white"
                                                         >
                                                             <EyeIcon className="h-3 w-3" />
-                                                        </ButtonIcon>
+                                                        </Button>
                                                     </li>
                                                 </ul>
                                             </td>
