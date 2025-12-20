@@ -1208,7 +1208,7 @@ async def upload_profile_picture(
         content = await file.read()
         # upload_from_string is generally better for in-memory content
         blob.upload_from_string(content, content_type=file.content_type)
-        blob.make_public()
+        # blob.make_public()
         file_url = blob.public_url
 
         await db.user_collection.update_one(
