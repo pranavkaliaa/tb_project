@@ -196,7 +196,11 @@ function IntroPage() {
                                         </Button>
                                     </div>
                                 </form>
+                                <div className="pt-3">
+                                  <span className="text-white">Don't have an account ? <a className="text-[#F75384] underline decoration-solid" href="/create-account">Sign up</a></span>
+                                </div>
             </div>
+
         </div>
        </div>
     );
