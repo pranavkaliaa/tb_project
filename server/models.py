@@ -21,6 +21,11 @@ class UserInDB(BaseModel):
     phoneNo: Optional[str] = None
     country: Optional[str] = None
 
+class UserUpdate(BaseModel):
+    fullName: Optional[str] = None
+    email: Optional[str] = None
+    country: Optional[str] = None
+
 
 class TokenData(BaseModel):
     user_id: Optional[str] = None
@@ -53,7 +58,14 @@ class PasswordChangeRequest(BaseModel):
     old_password: str
     new_password: str
 
-    
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+class ResetPasswordRequest(BaseModel):
+    token: str
+    new_password: str
+
 #superadmin
 class UserSelectionResponse(BaseModel):
     id: str

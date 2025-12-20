@@ -20,10 +20,12 @@ import db
 import json
 from openai import AsyncOpenAI
 from dotenv import load_dotenv
+from email.mime.text import MIMEText
+import smtplib
 #google imports
 from google.cloud import storage
 from google.api_core import exceptions as gcp_exceptions
-from models import UserInDB, UserCreate, TokenData,ChatCreate,MessageRequest,TableData,FileUploadResponse,IngestTextRequest,UserSelectionResponse,UserListResponse,PasswordChangeRequest
+from models import UserInDB, UserCreate, TokenData,ChatCreate,MessageRequest,TableData,FileUploadResponse,IngestTextRequest,UserSelectionResponse,UserListResponse,PasswordChangeRequest,ForgotPasswordRequest,ResetPasswordRequest,UserUpdate
 
 from services.vector_store_handler import ingest_content_to_mongo
 from langchain_handler import  generate_title, stream_llm_response,run_translation_workflow_streaming,run_realtime_text_translation
@@ -38,6 +40,7 @@ ALLOWED_ORIGINS = os.getenv('ALLOWED_ORIGINS', "").split(',')
 JWT_SECRET_KEY = os.getenv('JWT_SECRET_KEY')
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_HOURS = 24
+PASSWORD_RESET_TOKEN_EXPIRE_MINUTES = 15
 
 # --- Global Variables for FastAPI Lifespan ---
 llm_chain = None
@@ -57,6 +60,13 @@ gcs_storage_rag_client = None
 gcs_voice_assistant_speech_client = None
 gcs_voice_assistant_text_client = None
 gcs_translation_client = None
+
+# --- Email Configuration ---
+SMTP_SERVER = os.getenv("SMTP_SERVER")
+SMTP_PORT = int(os.getenv("SMTP_PORT", 587))
+SMTP_USERNAME = os.getenv("SMTP_USERNAME")
+SENDER_EMAIL = os.getenv("SMTP_USERNAME")
+SMTP_PASSWORD = os.getenv("SMTP_PASSWORD")
 
 
 @asynccontextmanager
@@ -161,6 +171,15 @@ def serialize_message(message):
         "timestamp": message["timestamp"].isoformat()
     }
 
+
+#reset password token creation and email sending
+
+def create_password_reset_token(email: str):
+    """Creates a short-lived JWT for password reset."""
+    expires = datetime.utcnow() + timedelta(minutes=PASSWORD_RESET_TOKEN_EXPIRE_MINUTES)
+    to_encode = {"exp": expires, "email_for_reset": email}
+    encoded_jwt = jwt.encode(to_encode, JWT_SECRET_KEY, algorithm=ALGORITHM)
+    return encoded_jwt
 # --- JWT Token Verification Dependency ---
 async def get_current_user(request: Request) -> UserInDB:
     credentials_exception = HTTPException(
@@ -209,6 +228,544 @@ async def get_current_user(request: Request) -> UserInDB:
         profile_picture_url=user_data.get("profile_picture_url")
         )
 
+def send_password_reset_email(email: str, token: str):
+    """Sends a password reset email to the user."""
+    frontend_url_link = os.getenv("FRONTEND_URL_LINK", "http://localhost:3000")
+    reset_url = f"{frontend_url_link}/reset-password?token={token}"
+
+    email_body = f"""
+    <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+    <html xmlns="http://www.w3.org/1999/xhtml">
+    <head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="x-apple-disable-message-reformatting" />
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="supported-color-schemes" content="light dark" />
+    <title></title>
+    <style type="text/css" rel="stylesheet" media="all">
+    /* Base ------------------------------ */
+    
+    @import url("https://fonts.googleapis.com/css?family=Nunito+Sans:400,700&display=swap");
+    body {{
+      width: 100% !important;
+      height: 100%;
+      margin: 0;
+      -webkit-text-size-adjust: none;
+    }}
+    
+    a {{
+      color: #3869D4;
+    }}
+    
+    a img {{
+      border: none;
+    }}
+    
+    td {{
+      word-break: break-word;
+    }}
+    
+    .preheader {{
+      display: none !important;
+      visibility: hidden;
+      mso-hide: all;
+      font-size: 1px;
+      line-height: 1px;
+      max-height: 0;
+      max-width: 0;
+      opacity: 0;
+      overflow: hidden;
+    }}
+    /* Type ------------------------------ */
+    
+    body,
+    td,
+    th {{
+      font-family: "Nunito Sans", Helvetica, Arial, sans-serif;
+    }}
+    
+    h1 {{
+      margin-top: 0;
+      color: #333333;
+      font-size: 22px;
+      font-weight: bold;
+      text-align: left;
+    }}
+    
+    h2 {{
+      margin-top: 0;
+      color: #333333;
+      font-size: 16px;
+      font-weight: bold;
+      text-align: left;
+    }}
+    
+    h3 {{
+      margin-top: 0;
+      color: #333333;
+      font-size: 14px;
+      font-weight: bold;
+      text-align: left;
+    }}
+    
+    td,
+    th {{
+      font-size: 16px;
+    }}
+    
+    p,
+    ul,
+    ol,
+    blockquote {{
+      margin: .4em 0 1.1875em;
+      font-size: 16px;
+      line-height: 1.625;
+    }}
+    
+    p.sub {{
+      font-size: 13px;
+    }}
+    /* Utilities ------------------------------ */
+    
+    .align-right {{
+      text-align: right;
+    }}
+    
+    .align-left {{
+      text-align: left;
+    }}
+    
+    .align-center {{
+      text-align: center;
+    }}
+    
+    .u-margin-bottom-none {{
+      margin-bottom: 0;
+    }}
+    /* Buttons ------------------------------ */
+    
+    .button {{
+      background-color: #3869D4;
+      border-top: 10px solid #3869D4;
+      border-right: 18px solid #3869D4;
+      border-bottom: 10px solid #3869D4;
+      border-left: 18px solid #3869D4;
+      display: inline-block;
+      color: #FFF;
+      text-decoration: none;
+      border-radius: 3px;
+      box-shadow: 0 2px 3px rgba(0, 0, 0, 0.16);
+      -webkit-text-size-adjust: none;
+      box-sizing: border-box;
+    }}
+    
+    .button--green {{
+      background-color: #22BC66;
+      border-top: 10px solid #22BC66;
+      border-right: 18px solid #22BC66;
+      border-bottom: 10px solid #22BC66;
+      border-left: 18px solid #22BC66;
+    }}
+    
+    .button--red {{
+      background-color: #FF6136;
+      border-top: 10px solid #FF6136;
+      border-right: 18px solid #FF6136;
+      border-bottom: 10px solid #FF6136;
+      border-left: 18px solid #FF6136;
+    }}
+    
+    @media only screen and (max-width: 500px) {{
+      .button {{
+        width: 100% !important;
+        text-align: center !important;
+      }}
+    }}
+    /* Attribute list ------------------------------ */
+    
+    .attributes {{
+      margin: 0 0 21px;
+    }}
+    
+    .attributes_content {{
+      background-color: #F4F4F7;
+      padding: 16px;
+    }}
+    
+    .attributes_item {{
+      padding: 0;
+    }}
+    /* Related Items ------------------------------ */
+    
+    .related {{
+      width: 100%;
+      margin: 0;
+      padding: 25px 0 0 0;
+      -premailer-width: 100%;
+      -premailer-cellpadding: 0;
+      -premailer-cellspacing: 0;
+    }}
+    
+    .related_item {{
+      padding: 10px 0;
+      color: #CBCCCF;
+      font-size: 15px;
+      line-height: 18px;
+    }}
+    
+    .related_item-title {{
+      display: block;
+      margin: .5em 0 0;
+    }}
+    
+    .related_item-thumb {{
+      display: block;
+      padding-bottom: 10px;
+    }}
+    
+    .related_heading {{
+      border-top: 1px solid #CBCCCF;
+      text-align: center;
+      padding: 25px 0 10px;
+    }}
+    /* Discount Code ------------------------------ */
+    
+    .discount {{
+      width: 100%;
+      margin: 0;
+      padding: 24px;
+      -premailer-width: 100%;
+      -premailer-cellpadding: 0;
+      -premailer-cellspacing: 0;
+      background-color: #F4F4F7;
+      border: 2px dashed #CBCCCF;
+    }}
+    
+    .discount_heading {{
+      text-align: center;
+    }}
+    
+    .discount_body {{
+      text-align: center;
+      font-size: 15px;
+    }}
+    /* Social Icons ------------------------------ */
+    
+    .social {{
+      width: auto;
+    }}
+    
+    .social td {{
+      padding: 0;
+      width: auto;
+    }}
+    
+    .social_icon {{
+      height: 20px;
+      margin: 0 8px 10px 8px;
+      padding: 0;
+    }}
+    /* Data table ------------------------------ */
+    
+    .purchase {{
+      width: 100%;
+      margin: 0;
+      padding: 35px 0;
+      -premailer-width: 100%;
+      -premailer-cellpadding: 0;
+      -premailer-cellspacing: 0;
+    }}
+    
+    .purchase_content {{
+      width: 100%;
+      margin: 0;
+      padding: 25px 0 0 0;
+      -premailer-width: 100%;
+      -premailer-cellpadding: 0;
+      -premailer-cellspacing: 0;
+    }}
+    
+    .purchase_item {{
+      padding: 10px 0;
+      color: #51545E;
+      font-size: 15px;
+      line-height: 18px;
+    }}
+    
+    .purchase_heading {{
+      padding-bottom: 8px;
+      border-bottom: 1px solid #EAEAEC;
+    }}
+    
+    .purchase_heading p {{
+      margin: 0;
+      color: #85878E;
+      font-size: 12px;
+    }}
+    
+    .purchase_footer {{
+      padding-top: 15px;
+      border-top: 1px solid #EAEAEC;
+    }}
+    
+    .purchase_total {{
+      margin: 0;
+      text-align: right;
+      font-weight: bold;
+      color: #333333;
+    }}
+    
+    .purchase_total--label {{
+      padding: 0 15px 0 0;
+    }}
+    
+    body {{
+      background-color: #F2F4F6;
+      color: #51545E;
+    }}
+    
+    p {{
+      color: #51545E;
+    }}
+    
+    .email-wrapper {{
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      -premailer-width: 100%;
+      -premailer-cellpadding: 0;
+      -premailer-cellspacing: 0;
+      background-color: #F2F4F6;
+    }}
+    
+    .email-content {{
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      -premailer-width: 100%;
+      -premailer-cellpadding: 0;
+      -premailer-cellspacing: 0;
+    }}
+    /* Masthead ----------------------- */
+    
+    .email-masthead {{
+      padding: 25px 0;
+      text-align: center;
+    }}
+    
+    .email-masthead_logo {{
+      width: 94px;
+    }}
+    
+    .email-masthead_name {{
+      font-size: 16px;
+      font-weight: bold;
+      color: #A8AAAF;
+      text-decoration: none;
+      text-shadow: 0 1px 0 white;
+    }}
+    /* Body ------------------------------ */
+    
+    .email-body {{
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      -premailer-width: 100%;
+      -premailer-cellpadding: 0;
+      -premailer-cellspacing: 0;
+    }}
+    
+    .email-body_inner {{
+      width: 570px;
+      margin: 0 auto;
+      padding: 0;
+      -premailer-width: 570px;
+      -premailer-cellpadding: 0;
+      -premailer-cellspacing: 0;
+      background-color: #FFFFFF;
+    }}
+    
+    .email-footer {{
+      width: 570px;
+      margin: 0 auto;
+      padding: 0;
+      -premailer-width: 570px;
+      -premailer-cellpadding: 0;
+      -premailer-cellspacing: 0;
+      text-align: center;
+    }}
+    
+    .email-footer p {{
+      color: #A8AAAF;
+    }}
+    
+    .body-action {{
+      width: 100%;
+      margin: 30px auto;
+      padding: 0;
+      -premailer-width: 100%;
+      -premailer-cellpadding: 0;
+      -premailer-cellspacing: 0;
+      text-align: center;
+    }}
+    
+    .body-sub {{
+      margin-top: 25px;
+      padding-top: 25px;
+      border-top: 1px solid #EAEAEC;
+    }}
+    
+    .content-cell {{
+      padding: 45px;
+    }}
+    /*Media Queries ------------------------------ */
+    
+    @media only screen and (max-width: 600px) {{
+      .email-body_inner,
+      .email-footer {{
+        width: 100% !important;
+      }}
+    }}
+    
+    @media (prefers-color-scheme: dark) {{
+      body,
+      .email-body,
+      .email-body_inner,
+      .email-content,
+      .email-wrapper,
+      .email-masthead
+      ,
+      .logo{{
+        background-color: #000000 !important;
+      }},
+      .email-footer {{
+        background-color: #333333 !important;
+        color: #FFF !important;
+      }}
+      p,
+      ul,
+      ol,
+      blockquote,
+      h1,
+      h2,
+      h3,
+      span,
+      .purchase_item {{
+        color: #FFF !important;
+      }}
+      .attributes_content,
+      .discount {{
+        background-color: #222 !important;
+      }}
+      .email-masthead_name {{
+        text-shadow: none !important;
+      }}
+    }}
+    
+    :root {{
+      color-scheme: light dark;
+      supported-color-schemes: light dark;
+    }}
+    </style>
+    <!--[if mso]>
+    <style type="text/css">
+      .f-fallback  {{
+        font-family: Arial, sans-serif;
+      }}
+    </style>
+  <![endif]-->
+  </head>
+  <body>
+    <span class="preheader">Use this link to reset your password. The link is only valid for 24 hours.</span>
+    <table class="email-wrapper" width="100%" cellpadding="0" cellspacing="0" role="presentation">
+      <tr>
+        <td align="center">
+          <table class="email-content" width="100%" cellpadding="0" cellspacing="0" role="presentation">
+            <tr>
+              <td class="email-masthead"><div class = logo style=width="100%>
+                <a href="https://all-bot.tech" class="f-fallback email-masthead_name">
+                <img src="https://www.allbot.tech/Logo_dark2.png"></img>
+              </a></div>
+              </td>
+            </tr>
+            <!-- Email Body -->
+            <tr>
+              <td class="email-body" width="570" cellpadding="0" cellspacing="0">
+                <table class="email-body_inner" align="center" width="570" cellpadding="0" cellspacing="0" role="presentation">
+                  <!-- Body content -->
+                  <tr>
+                    <td class="content-cell">
+                      <div class="f-fallback">
+                        <h1>Hi User,</h1>
+                        <p>You recently requested to reset your password for your All-Bot account. Use the button below to reset it. <strong>This password reset is only valid for the next {PASSWORD_RESET_TOKEN_EXPIRE_MINUTES} minutes.</strong></p>
+                        <!-- Action -->
+                        <table class="body-action" align="center" width="100%" cellpadding="0" cellspacing="0" role="presentation">
+                          <tr>
+                            <td align="center">
+                              <!-- Border based button
+           https://litmus.com/blog/a-guide-to-bulletproof-buttons-in-email-design -->
+                              <table width="100%" border="0" cellspacing="0" cellpadding="0" role="presentation">
+                                <tr>
+                                  <td align="center">
+                                    <a href="{reset_url}" class="f-fallback button button--green" target="_blank">Reset your password</a>
+                                  </td>
+                                </tr>
+                              </table>
+                            </td>
+                          </tr>
+                        </table>
+                        <p> If you did not request a password reset, please ignore this email.</p>
+                        <p>Thanks,
+                          <br>The All-Bot team</p>
+                        <!-- Sub copy -->
+                        <table class="body-sub" role="presentation">
+                          <tr>
+                            <td>
+                              <p class="f-fallback sub">If you’re having trouble with the button above, copy and paste the URL below into your web browser.</p>
+                              <p class="f-fallback sub"><a>{reset_url}</a></p>
+                            </td>
+                          </tr>
+                        </table>
+                      </div>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>
+    """
+    message = MIMEText(email_body, 'html')
+    message['Subject'] = 'Password Reset Request'
+    message['From'] = f"AI-BOT <{SENDER_EMAIL}>"
+    message['To'] = email
+
+    if not all([SMTP_SERVER, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD]):
+        print("🔴 SMTP settings are not fully configured. Cannot send email.")
+        return
+
+    try:
+        print(f"✉️ Attempting to send password reset email to {email}...")
+        server = smtplib.SMTP(SMTP_SERVER, SMTP_PORT)
+        server.starttls()
+        server.login(SMTP_USERNAME, SMTP_PASSWORD)
+        server.sendmail(SENDER_EMAIL, email, message.as_string())
+        server.quit()
+        print(f"✅ Password reset email sent successfully to {email}")
+    except Exception as e:
+        print(f"❌ Failed to send password reset email: {e}")
+
+
 #superadmin 
 async def get_current_superadmin_user(current_user: UserInDB = Depends(get_current_user)):
     """
@@ -231,9 +788,11 @@ def serialize_user_for_admin_list(user_doc):
         "id": str(user_doc["_id"]),
         "name": user_doc.get("fullName", "N/A"),
         "email": user_doc.get("email"),
+        "phoneNo": user_doc.get("phoneNo"),
+        "country": user_doc.get("country"),
         "role": user_doc["role"],
         "joined": user_doc.get("created_at"),
-        "avatar": user_doc.get("profile_picture_url") or "https://storage.googleapis.com/allbot-profile-pics/default_pic/0684456b-aa2b-4631-86f7-93ceaf33303c.jpg",
+        "avatar": user_doc.get("profile_picture_url") or "https://storage.googleapis.com/tb-profile-pics/default_pic/default_pic.jpg",
         "status": "active" # Assuming all registered users are active
     }
 
@@ -402,6 +961,66 @@ async def login(request: Request):
 
     raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid username or password!")
 
+@app.post("/api/forgot-password")
+async def forgot_password(request: ForgotPasswordRequest):
+    """
+    Handles the request to reset a password.
+    Finds the user by email, generates a reset token, and sends a reset email.
+    """
+    if not db.db_connected:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Database not connected.")
+
+    user = await db.user_collection.find_one({"email": request.email})
+    if not user:
+        # NOTE: We don't want to reveal if an email exists or not for security reasons.
+        # We'll return a success message regardless, but only send an email if the user is found.
+        print(f"Password reset requested for non-existent email: {request.email}")
+    else:
+        password_reset_token = create_password_reset_token(email=request.email)
+        send_password_reset_email(email=request.email, token=password_reset_token)
+
+    return {"message": "If an account with that email exists, a password reset link has been sent."}
+
+@app.post("/api/reset-password")
+async def reset_password(request: ResetPasswordRequest):
+    """
+    Resets the user's password using a valid token.
+    """
+    if not db.db_connected:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Database not connected.")
+
+    try:
+        payload = jwt.decode(request.token, JWT_SECRET_KEY, algorithms=[ALGORITHM])
+        email: str = payload.get("email_for_reset")
+        if not email:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid token: no email present.")
+
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="The password reset link has expired. Please request a new one."
+        )
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid password reset token.")
+
+    user = await db.user_collection.find_one({"email": email})
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+
+    # Hash the new password
+    hashed_password_bytes = await asyncio.to_thread(
+        bcrypt.hashpw, request.new_password.encode('utf-8'), bcrypt.gensalt()
+    )
+    hashed_password = hashed_password_bytes.decode('utf-8')
+
+    # Update the user's password in the database
+    await db.user_collection.update_one(
+        {"_id": user["_id"]},
+        {"$set": {"password": hashed_password}}
+    )
+
+    return {"message": "Your password has been reset successfully."}
+
 @app.post("/api/logout")
 async def logout(current_user: UserInDB = Depends(get_current_user)):
     return {"message": "Logged out successfully"}
@@ -414,7 +1033,7 @@ async def get_user_profile(current_user: UserInDB = Depends(get_current_user)):
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Database not connected. Profile access not available.")
 
     if current_user.profile_picture_url is None:
-        current_user.profile_picture_url = "https://storage.googleapis.com/allbot-profile-pics/default_pic/0684456b-aa2b-4631-86f7-93ceaf33303c.jpg"
+        current_user.profile_picture_url = "https://storage.googleapis.com/tb-profile-pics/default_pic/default_pic.jpg"
 
     return current_user
 
@@ -456,6 +1075,43 @@ async def get_user_image_count(current_user: UserInDB = Depends(get_current_user
         print(f"❌ Error counting user images: {e}")
         raise HTTPException(status_code=500, detail="An error occurred while counting your generated images.")
 
+@app.patch("/api/user/profile", response_model=UserInDB)
+async def update_user_profile(update_data: UserUpdate, current_user: UserInDB = Depends(get_current_user)):
+    """
+    Update the logged-in user's profile details.
+    """
+    if not db.db_connected:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Database not connected.")
+
+    update_fields = update_data.model_dump(exclude_unset=True)
+
+    if not update_fields:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No update data provided.")
+
+    if "email" in update_fields:
+        existing_user = await db.user_collection.find_one({'email': update_fields['email']})
+        if existing_user and str(existing_user['_id']) != current_user.id:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This email is already registered to another account.")
+
+    await db.user_collection.update_one(
+        {'_id': ObjectId(current_user.id)},
+        {'$set': update_fields}
+    )
+
+    updated_user_doc = await db.user_collection.find_one({'_id': ObjectId(current_user.id)})
+
+    if not updated_user_doc:
+         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found after update.")
+
+    return UserInDB(
+        id=str(updated_user_doc["_id"]),
+        fullName=updated_user_doc.get("fullName"),
+        email=updated_user_doc.get("email"),
+        role=updated_user_doc.get("role"),
+        phoneNo=updated_user_doc.get("phoneNo"),
+        country=updated_user_doc.get("country"),
+        profile_picture_url=updated_user_doc.get("profile_picture_url"),
+    )
 
 @app.get("/api/user/translations/count")
 async def count_user_translations(current_user: UserInDB = Depends(get_current_user)):
