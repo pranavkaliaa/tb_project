@@ -25,6 +25,7 @@ class UserUpdate(BaseModel):
     fullName: Optional[str] = None
     email: Optional[str] = None
     country: Optional[str] = None
+    phoneNo: Optional[str] = None
 
 
 class TokenData(BaseModel):

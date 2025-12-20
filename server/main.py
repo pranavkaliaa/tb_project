@@ -225,7 +225,9 @@ async def get_current_user(request: Request) -> UserInDB:
         fullName=user_data["fullName"],
         email=user_data.get("email"),
         role=user_data.get("role"),
-        profile_picture_url=user_data.get("profile_picture_url")
+        profile_picture_url=user_data.get("profile_picture_url"),
+        phoneNo=user_data.get("phoneNo"),
+        country=user_data.get("country"),
         )
 
 def send_password_reset_email(email: str, token: str):
