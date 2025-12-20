@@ -25,42 +25,42 @@ const columns = [
                     />
                 </span>
                 <div className="ms-3">
-                    <span className="block text-slate-600 dark:text-slate-200 font-bold text-xs mb-1">
+                    <span className="block text-gray-200 dark:text-slate-200 font-bold text-xs mb-1">
                         {row.original.name}
                     </span>
-                    <span className="block text-slate-500 dark:text-slate-400 text-xs font-medium">
+                    <span className="block text-gray-300 dark:text-slate-400 text-xs font-medium">
                         {row.original.email}
                     </span>
                 </div>
             </div>
         ),
     }),
-    columnHelper.accessor("plan", {
-        header: "Plan",
-        cell: (info) => (
-             <span
-                className={`block w-max text-xs font-bold ${
-                    "free" === "free"
-                        ? "bg-gradient-to-r from-blue-600 to-pink-500 text-transparent bg-clip-text"
-                        : "text-slate-600 dark:text-slate-200"
-                }`}
-            >
-                {"free"}
-            </span>
-        )
-    }),
+    // columnHelper.accessor("plan", {
+    //     header: "Plan",
+    //     cell: (info) => (
+    //          <span
+    //             className={`block w-max text-xs font-bold ${
+    //                 "free" === "free"
+    //                     ? "bg-gradient-to-r from-blue-600 to-pink-500 text-transparent bg-clip-text"
+    //                     : "text-slate-600 dark:text-slate-200"
+    //             }`}
+    //         >
+    //             {"free"}
+    //         </span>
+    //     )
+    // }),
     // ✅ FIXED Country Column
-    columnHelper.accessor("country", {
-        header: "Country",
-        cell: (info) => {
-            const country = info.getValue();
-            return (
-                <span className="block text-slate-500 dark:text-slate-400 text-xs font-boldn whitespace-nowrap">
-                    {country}
-                </span>
-            );
-        },
-    }),
+    // columnHelper.accessor("country", {
+    //     header: "Country",
+    //     cell: (info) => {
+    //         const country = info.getValue();
+    //         return (
+    //             <span className="block text-slate-500 dark:text-slate-400 text-xs font-boldn whitespace-nowrap">
+    //                 {country}
+    //             </span>
+    //         );
+    //     },
+    // }),
     columnHelper.accessor("joined", {
         header: "Joined At",
         cell: (info) => {
@@ -94,24 +94,24 @@ const columns = [
             </span>
         )
     }),
-    columnHelper.display({
-        id: "tableAction",
-        header: "",
-        cell: (info) => (
-            <ul className="flex justify-end gap-2">
-                <li>
-                    <button as="Link" to={`/ab-master-control/users/edit/${info.row.original.id}`} circle size="sm" className="bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-200 hover:bg-blue-600 hover:text-white hover:dark:bg-blue-600 hover:dark:text-white">
-                        <PencilIcon className="h-3 w-3" />
-                    </button>
-                </li>
-                <li>
-                    <button circle size="sm" className="bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-200 hover:bg-rose-600 hover:text-white hover:dark:bg-rose-600 hover:dark:text-white">
-                        <TrashIcon className="h-3 w-3" />
-                    </button>
-                </li>
-            </ul>
-        )
-    }),
+    // columnHelper.display({
+    //     id: "tableAction",
+    //     header: "",
+    //     cell: (info) => (
+    //         <ul className="flex justify-end gap-2">
+    //             <li>
+    //                 <button as="Link" to={`/ab-master-control/users/edit/${info.row.original.id}`} circle size="sm" className="bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-200 hover:bg-blue-600 hover:text-white hover:dark:bg-blue-600 hover:dark:text-white">
+    //                     <PencilIcon className="h-3 w-3" />
+    //                 </button>
+    //             </li>
+    //             <li>
+    //                 <button circle size="sm" className="bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-200 hover:bg-rose-600 hover:text-white hover:dark:bg-rose-600 hover:dark:text-white">
+    //                     <TrashIcon className="h-3 w-3" />
+    //                 </button>
+    //             </li>
+    //         </ul>
+    //     )
+    // }),
 ];
 
 

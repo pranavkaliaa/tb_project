@@ -11,8 +11,7 @@ import {
 } from "@heroicons/react/24/outline";
 
 import Settings from "./Settings";
-// import Billings from "./Billings";
-// import Overview from "./Overview";
+
 import Skeleton from "@mui/material/Skeleton";
 import Alert from '@mui/material/Alert';
 import Snackbar from "@mui/material/Snackbar";

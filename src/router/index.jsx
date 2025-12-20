@@ -16,6 +16,7 @@ import AboutPage from "@/pages/Website/About";
 import ContactPage from "@/pages/Website/Contact";
 import TermsPage from "@/pages/Website/Terms";
 import LoginPageAlt from "@/pages/Website/ForgotPassword";
+import ResetPassword from "@/pages/Website/ResetPassword";
 
 //app
 import AppDashboard from "@/pages/App/Dashboard";
@@ -85,7 +86,8 @@ function Router() {
                             {/* <Route path="login" element={<LoginPage />} /> */}
                             <Route path="two-step" element={<TwoStepPage />} />
                             <Route path="create-account" element={<CreateAccountPage />} />
-                            <Route path="forget-password" element={<LoginPageAlt/>}/>
+                            <Route path="forgot-password" element={<LoginPageAlt/>}/>
+                             <Route path="reset-password" element={<ResetPassword />} />
                             <Route path="*" element={<NotFoundPage />} />
                      
                         

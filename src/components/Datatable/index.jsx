@@ -76,12 +76,12 @@ function DataTable({ columns, tableData }) {
                 </div>
                 <div className="overflow-x-auto scrollbar-thin scrollbar-track-slate-200 dark:scrollbar-track-slate-800 scrollbar-thumb-slate-600">
                     <table className="table-auto w-full text-sm border-t border-b border-slate-200 dark:border-slate-800 border-collapse">
-                        <thead className="text-slate-600 dark:text-slate-200">
+                        <thead className="text-gray-200 dark:text-slate-200">
                             {table.getHeaderGroups().map((headerGroup) => (
                                 <tr key={headerGroup.id}>
                                     {headerGroup.headers.map((header) => (
                                         <th
-                                            className="text-start ps-5 pe-5 py-2 last:ps-2 last:sticky last:end-0 last:bg-white last:dark:bg-slate-950"
+                                            className="text-start ps-5 pe-5 py-2 last:ps-2 last:sticky last:end-0  last:dark:bg-slate-950"
                                             key={header.id}
                                         >
                                             {header.isPlaceholder
@@ -101,7 +101,7 @@ function DataTable({ columns, tableData }) {
                                 <tr key={row.id}>
                                     {row.getVisibleCells().map((cell) => (
                                         <td
-                                            className="ps-5 pe-5 py-3 border-t border-slate-200 dark:border-slate-800 last:ps-2 last:sticky last:end-0 last:bg-white last:dark:bg-slate-950"
+                                            className="ps-5 pe-5 py-3 border-t border-slate-200 dark:border-slate-800 last:ps-2 last:sticky last:end-0  last:dark:bg-slate-950"
                                             key={cell.id}
                                         >
                                             {flexRender(

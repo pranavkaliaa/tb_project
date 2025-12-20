@@ -49,7 +49,7 @@ const [ users, setUsers] = useState([]);
                                 </th>
                                 <th className="text-start px-5 py-2">Status</th>
                                 {/* <th className="text-start px-5 py-2">Plan</th> */}
-                                <th className="sticky end-0 bg-white dark:bg-slate-950"></th>
+                                
                             </tr>
                         </thead>
                         <tbody>
@@ -67,22 +67,22 @@ const [ users, setUsers] = useState([]);
                                                         />
                                                     </span>
                                                     <div className="ms-3">
-                                                        <span className="block text-slate-600 dark:text-white font-bold text-xs">
+                                                        <span className="block text-gray-200 dark:text-white font-bold text-xs">
                                                             {item.name}
                                                         </span>
-                                                        <span className="block text-slate-500 dark:text-slate-300 text-[11px] font-medium">
+                                                        <span className="block text-gray-400 dark:text-slate-300 text-[11px] font-medium">
                                                             {item.email}
                                                         </span>
                                                     </div>
                                                 </div>
                                             </td>
                                             <td className="px-5 py-3 border-t border-slate-200 dark:border-slate-800">
-                                                <span className="block text-slate-600 dark:text-white text-xs font-bold whitespace-nowrap">
+                                                <span className="block text-gray-200 dark:text-white text-xs font-bold whitespace-nowrap">
                                                     {moment(item.joined).format(
                                                         "ll"
                                                     )}
                                                 </span>
-                                                <span className="block text-slate-500 dark:text-slate-300 text-[11px] font-medium whitespace-nowrap">
+                                                <span className="block text-gray-300 dark:text-slate-300 text-[11px] font-medium whitespace-nowrap">
                                                     {moment(item.joined).format(
                                                         "LT"
                                                     )}
@@ -113,21 +113,7 @@ const [ users, setUsers] = useState([]);
                                                     {}
                                                 </span>
                                             </td>
-                                            <td className="ps-2 pe-5 py-3 border-t border-slate-200 dark:border-slate-800 sticky end-0 bg-white dark:bg-slate-950">
-                                                <ul className="flex justify-end gap-2">
-                                                    <li>
-                                                        <Button
-                                                            as="Link"   
-                                                            to={`/ab-master-control/users/edit/${item.id}`}
-                                                            circle
-                                                            size="sm"
-                                                            className="bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-white hover:bg-blue-600 hover:dark:bg-blue-600 hover:text-white"
-                                                        >
-                                                            <EyeIcon className="h-3 w-3" />
-                                                        </Button>
-                                                    </li>
-                                                </ul>
-                                            </td>
+                                            
                                         </tr>
                                     );
                                 })

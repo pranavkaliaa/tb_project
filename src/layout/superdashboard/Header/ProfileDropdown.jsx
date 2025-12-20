@@ -42,7 +42,7 @@ function ProfileDropdown() {
   return (
     <Menu>
         <MenuButton className="inline-flex h-8 w-8 rounded-full overflow-hidden outline-2 outline-offset-2 outline-slate-300 dark:outline-slate-700">
-            <img src="/images/avatar/a.jpg" alt="" />
+            <img src={users.profile_picture_url} alt="" />
         </MenuButton>
         <Transition
             enter="transition duration-100 ease-out"
@@ -56,7 +56,7 @@ function ProfileDropdown() {
                 <div className="p-4 flex items-center">
                     <div className="inline-flex shrink-0 h-10 w-10 rounded-full overflow-hidden outline-2 outline-offset-2 outline-slate-300 dark:outline-slate-700">
                         <img
-                            src="/images/avatar/a.jpg"
+                           src={users.profile_picture_url}
                             alt=""
                         />
                     </div>

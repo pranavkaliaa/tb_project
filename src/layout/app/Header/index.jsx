@@ -17,12 +17,12 @@ import {
 } from "@heroicons/react/24/outline";
 import { AuthContext } from "../../../context/AuthContext";
 import { useTheme, useThemeUpdate } from "@/layout/provider";
-import { getProfile } from "../../../services/api";
+import { getProfile ,logoutUser} from "../../../services/api";
 
 function Header({mobile, visibility, setVisibility, className,sidebarVisibility, setSidebarVisibility}) {
     const theme = useTheme();
     const themeUpdate = useThemeUpdate();
- const { clearAuthData } = useContext(AuthContext);
+
     const menuClass = classNames({
         "flex flex-col py-4 xl:py-0 w-64 xl:w-auto fixed xl:transition-none xl:static start-0 top-0 border-e border-slate-200 dark:border-slate-800 xl:border-e-0 bg-white dark:bg-slate-950 z-[1020] h-screen xl:h-auto shrink-0 xl:translate-x-0": true,
         "transition-all": mobile,
@@ -43,6 +43,14 @@ function Header({mobile, visibility, setVisibility, className,sidebarVisibility,
         };
         fetchProfile();
     }, []);
+
+    const handleLogout = async () => {
+    await logoutUser();
+     localStorage.removeItem("authToken"); // optional, if you store token
+  sessionStorage.removeItem("authToken");
+    setIsAuthenticated(false); // Update global state
+    navigate('/login',{ replace: true }); // Replace history
+    };
 
     return (
         <div className="isolate fixed top-0 start-0 w-full py-4 xl:py-4  dark:border-slate-800 bg-[#321236] dark:bg-slate-950 z-[1020] px-4">
@@ -89,7 +97,7 @@ function Header({mobile, visibility, setVisibility, className,sidebarVisibility,
                         <li className="inline-flex relative">
                             <Dropdown>
                                 <DropdownButton className="inline-flex h-9 w-9 rounded-full overflow-hidden outline-2 outline-offset-2 outline-slate-300 dark:outline-slate-700">
-                                    <img src="/images/avatar/a.jpg" alt="" />
+                                    <img src={user.profile_picture_url} alt="" />
                                 </DropdownButton>
                                 <Transition
                                     enter="transition duration-100 ease-out"
@@ -103,7 +111,7 @@ function Header({mobile, visibility, setVisibility, className,sidebarVisibility,
                                         <div className="p-4 flex items-center">
                                             <div className="inline-flex shrink-0 h-10 w-10 rounded-full overflow-hidden outline-2 outline-offset-2 outline-slate-300 dark:outline-slate-700">
                                                 <img
-                                                    src="/images/avatar/a.jpg"
+                                                    src={user.profile_picture_url}
                                                     alt=""
                                                 />
                                             </div>
@@ -146,7 +154,7 @@ function Header({mobile, visibility, setVisibility, className,sidebarVisibility,
                                                 <NavLink
                                                     to="/"
                                                     className="flex text-xs px-4 py-2 font-bold text-white dark:text-slate-400 hover:text-[#F75384] hover:dark:text-blue-600 transition-all"
-                                               onClick={clearAuthData}
+                                               onClick={handleLogout}
                                                >
                                                     <PowerIcon className="w-4 me-2" />
                                                     <span>Logout</span>

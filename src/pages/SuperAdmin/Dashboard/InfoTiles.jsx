@@ -24,7 +24,7 @@ function InfoTiles({ title, data, accent }) {
                     <span className="text-2xl font-bold tracking-tight text-[#F75384]">
                         {data.thisMonth}
                     </span>
-                    <span
+                    {/* <span
                         className={`inline-flex items-center font-medium text-xs ${
                             isUp ? "text-emerald-500" : "text-rose-500"
                         }`}
@@ -35,7 +35,7 @@ function InfoTiles({ title, data, accent }) {
                             <ArrowLongDownIcon className="h-3 me-0.5" />
                         )}
                         {changeValue} %
-                    </span>
+                    </span> */}
                 </p>
                 <h6 className="text-md font-bold text-white dark:text-white mt-1">
                     {title}

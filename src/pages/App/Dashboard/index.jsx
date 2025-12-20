@@ -70,16 +70,16 @@ function Home() {
                             </Button>
                         </div> */}
                     </div>
-                    <div className="flex flex-wrap w-full -m-3">
-                        <div className="w-1/2 h-60 p-3">
+                    <div className="flex flex-wrap w-full justify-center  -m-3">
+                        <div className="w-100 h-60 p-3">
                             <div className="bg-slate-800 rounded-md border border-slate-800 p-5 h-full">
                                 <div className="flex flex-col isolate justify-center items-center relative h-full">
                                     {/* <div className=" absolute end-0 top-0"></div> */}
                                     <div className="mb-auto ">
-                                        <h6 className="font-bold text-xl  w-max bg-gradient-to-r from-blue-300 to-pink-500 text-transparent bg-clip-text">
-                                            Welcome
+                                        <h6 className="font-bold text-3xl  w-max bg-gradient-to-r from-blue-300 to-pink-500 text-transparent bg-clip-text">
+                                            Welcome to Tedrik Bairn
                                         </h6>
-                                        <div className="font-bold text-sm text-white mt-2">
+                                        <div className="font-bold text-3xl text-center  text-white mt-4">
                                             {user.fullName}
                                         </div>
                                     </div>
@@ -104,14 +104,14 @@ function Home() {
                                 </div>
                             </div>
                         </div>
-                        <div className="w-1/2 p-3">
+                        <div className="w-100 p-3">
                             <div className="bg-[#321236] dark:bg-slate-950 rounded-md border border-[#F75384] dark:border-slate-800 p-5 h-full">
-                                <div className="flex flex-col isolate relative">
+                                <div className="flex flex-col items-center isolate relative">
                                     <div className=" absolute end-0 top-0"></div>
-                                    <div className="h-16 opacity-40 -mb-8 relative -z-10">
+                                    <div className="h-16 opacity-40 -mb-8 mr-20 relative -z-10">
                                         <Document />
                                     </div>
-                                    <div className="mt-2 ms-1">
+                                    <div className="mt-2  ms-1">
                                         <p className="flex items-baseline gap-x-2 -ms-0.5">
                                             <span className="text-4xl font-bold tracking-tight text-[#F75384]">
                                                 {translationCount}
@@ -133,11 +133,11 @@ function Home() {
                                 </div>
                             </div>
                         </div>
-                        <div className="w-1/2 h-60 p-3">
+                        <div className="w-100 h-60 p-3">
                             <div className="bg-[#321236] dark:bg-slate-950 rounded-md border border-[#F75384] dark:border-slate-800 p-5 h-full">
-                                <div className="flex flex-col isolate relative">
+                                <div className="flex flex-col items-center isolate relative">
                                     <div className=" absolute end-0 top-0"></div>
-                                    <div className="h-16 opacity-40 -mb-8 relative -z-10">
+                                    <div className="h-16 opacity-40 -mb-8 mr-20 relative -z-10">
                                         <ColorPalette />
                                     </div>
                                     <div className="mt-2 ms-1">
@@ -162,11 +162,11 @@ function Home() {
                                 </div>
                             </div>
                         </div>
-                        <div className="w-1/2 p-3">
+                        <div className="w-100 p-3">
                             <div className="bg-[#321236]  dark:bg-slate-950 rounded-md border border-[#F75384] dark:border-slate-800 p-5 h-full">
-                                <div className="flex flex-col isolate relative">
+                                <div className="flex flex-col items-center isolate relative">
                                    
-                                    <div className="h-16 opacity-40 -mb-8 relative -z-10">
+                                    <div className="h-16 opacity-40 -mb-8 mr-10 relative -z-10">
                                         <Message />
                                     </div>
                                     <div className="mt-2 ms-1">

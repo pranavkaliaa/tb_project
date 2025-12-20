@@ -5,18 +5,18 @@ function Footer() {
         <div className="isolate relative  py-4 px-6\ dark:border-slate-800 bg-[#321236] dark:bg-slate-950 mt-auto">
             <div className="flex items-center justify-between">
                 <div className="flex pt-2 ">
-                <p className="text-sm font-medium text-slate-600 dark:text-white">
-                    &copy; 2025. </p> <span className="hidden md:block text-sm font-medium text-slate-600 dark:text-white">HandCrafted By</span>&nbsp;
+                <p className="text-sm font-medium text-gray-200 dark:text-white">
+                    &copy; 2025. &nbsp;</p>
                     <a
-                        className="text-slate-600 text-sm font-medium dark:text-white hover:text-blue-600 hover:dark:text-blue-600 transition-all"
+                        className="text-gray-200 text-sm font-medium dark:text-white hover:text-blue-600 hover:dark:text-blue-600 transition-all"
                         href="https://corpmarvel.com/"
                         target="_blank"
                     >
-                        Corp Marvel Infotech
+                         Geo Fly Zone Pvt.Ltd.
                     </a>
                
                 </div>
-                <ul className="-mx-3 flex flex-wrap">
+                {/* <ul className="-mx-3 flex flex-wrap">
                     <li>
                         <Link
                             className="px-3 text-sm font-medium text-slate-600 dark:text-slate-100 hover:text-blue-600 hover:dark:text-blue-600 transition-all"
@@ -33,7 +33,7 @@ function Footer() {
                             About
                         </Link>
                     </li>
-                </ul>
+                </ul> */}
             </div>
         </div>
     );

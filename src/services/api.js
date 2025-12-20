@@ -65,8 +65,8 @@ export const registerUser = (userData) => api.post('/api/register', userData);
 export const loginUser = (credentials) => api.post('api/login', credentials);
 export const updateUserProfile = (dataToUpdate) => api.patch('/api/user/profile', dataToUpdate);
 
-// export const forgetPassword = (resetEmail) => api.post('/api/forgot-password', resetEmail);
-// export const Resetpassword = (resetPassword) => api.post('/api/reset-password', resetPassword);
+export const forgetPassword = (resetEmail) => api.post('/api/forgot-password', resetEmail);
+export const Resetpassword = (resetPassword) => api.post('/api/reset-password', resetPassword);
 
 // --- Chat API Calls ---
 
