@@ -127,6 +127,7 @@ client = MongoClient(MONGO_URI)
 db = client[DB_NAME]
 docs_collection = db[MONGO_COLLECTION_NAME]
 generated_images_collection = db["generated_images"]
+translations_collection = db["translation_history"]
 
 #GPU MACHINE connections
 apikey = os.getenv("INTERNAL_API_KEY")
@@ -1143,6 +1144,20 @@ async def run_translation_workflow_streaming(
     Main streaming orchestrator. Supports both Text-Only (with layout loss) 
     and Replica (format preserving) modes.
     """
+    try:
+        translation_record = {
+            "user_id": ObjectId(user_id),
+            "type": "file" if file_gcs_path else "text",
+            "target_languages": target_languages,
+            "output_format": output_format,
+            "created_at": datetime.utcnow()
+        }
+        # We use the sync collection here as langchain_handler uses pymongo directly
+        translations_collection.insert_one(translation_record)
+        print(f"✅ Translation record saved for user {user_id}")
+    except Exception as e:
+        print(f"⚠️ Failed to save translation history: {e}")
+        
     temp_dir = tempfile.mkdtemp()
     
     try:

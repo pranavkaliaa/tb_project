@@ -6,27 +6,27 @@ import Container from "@/layout/global/Container";
 import InfoTiles from "./InfoTiles";
 import NewUsers from "./NewUsers";
 
-// import { getSuperAdminDashboardStats } from "@/services/api";
-// import { useState, useEffect } from "react";
+import { getSuperAdminDashboardStats } from "@/services/api";
+import { useState, useEffect } from "react";
 
 
 function SuperAdminDashboard() {
-//     const [stats, setStats] = useState(null);
-//     const [loading, setLoading] = useState(true);
+    const [stats, setStats] = useState(null);
+    const [loading, setLoading] = useState(true);
 
-//     useEffect(() => {
-//         const fetchStats = async () => {
-//             try {
-//                 const response = await getSuperAdminDashboardStats();
-//                 setStats(response.data.user_stats);
-//             } catch (error) {
-//                 console.error("Failed to fetch dashboard stats:", error);
-//             } finally {
-//                 setLoading(false);
-//             }
-//         };
-//         fetchStats();
-//     }, []);
+    useEffect(() => {
+        const fetchStats = async () => {
+            try {
+                const response = await getSuperAdminDashboardStats();
+                setStats(response.data.user_stats);
+            } catch (error) {
+                console.error("Failed to fetch dashboard stats:", error);
+            } finally {
+                setLoading(false);
+            }
+        };
+        fetchStats();
+    }, []);
     return (
         <Layout title="Admin Dashboard">
             <Section className="px-3 py-6">
@@ -52,13 +52,13 @@ function SuperAdminDashboard() {
                                 title="New Users"
                                 accent
                                 data={{
-                                    thisMonth: "78",
-                                    lastMonth: "124",
-                                    thisYear: "759",
+                                    thisMonth: loading ? "..." : stats?.thisMonth ?? 0,
+                                    lastMonth: loading ? "..." : stats?.lastMonth ?? 0,
+                                    thisYear: loading ? "..." : stats?.thisYear ?? 0,
                                 }}
                             />
                         </div>
-                        <div className="w-full xs:w-1/2 lg:w-1/4 p-3">
+                        {/* <div className="w-full xs:w-1/2 lg:w-1/4 p-3">
                             <InfoTiles
                                 title="New Subscribers"
                                 data={{
@@ -67,7 +67,7 @@ function SuperAdminDashboard() {
                                     thisYear: "759",
                                 }}
                             />
-                        </div>
+                        </div> */}
                          </div>
                         
                         <div className="w-full  pt-3">

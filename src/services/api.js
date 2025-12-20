@@ -192,6 +192,8 @@ export const streamMessage = async (chatId, messageData, onMessagePart) => {
   }
 };
 
+export const countTranslations = () => api.get('/api/user/translations/count');
+
 // export const exportTableToExcel = async (tableData) => {
 //     const token = localStorage.getItem('jwt_token');
 //     const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/export/chat-table`, {
@@ -219,15 +221,15 @@ export const streamMessage = async (chatId, messageData, onMessagePart) => {
 //     window.URL.revokeObjectURL(url);
 // };
 
-// export const logoutUser = async () => {
-//   try {
-//     await api.post('/api/logout'); // Optional: Call backend if you added the endpoint
-//   } catch (error) {
-//     console.warn('Logout API call failed:', error); // Silent fail, as client-side is primary
-//   } finally {
-//     localStorage.removeItem('jwt_token'); // Clear the token
-//   }
-// };
+export const logoutUser = async () => {
+  try {
+    await api.post('/api/logout'); // Optional: Call backend if you added the endpoint
+  } catch (error) {
+    console.warn('Logout API call failed:', error); // Silent fail, as client-side is primary
+  } finally {
+    localStorage.removeItem('jwt_token'); // Clear the token
+  }
+};
 
 export const getProfile = () => api.get('/api/user/profile');
 
@@ -256,7 +258,7 @@ export const getProfile = () => api.get('/api/user/profile');
 // };
 
 // export const getGeneratedImage = ()=> api.get('/api/user/generated-images');
-// export const countGeneratedImages = ()=> api.get('/api/user/generated-images/count')
+export const countGeneratedImages = ()=> api.get('/api/user/generated-images/count')
 // export const sendVerificationEmail = (email) => api.post('/api/send-verification-email', { email });
 // export const verifyEmail = (token) => api.get(`/api/verify-email?token=${(token)}`);
 // export const changePassword = (passwordData)=> api.post('/api/user/change-password',passwordData);
@@ -463,8 +465,8 @@ export const getProfile = () => api.get('/api/user/profile');
 
 // //admin api's
 
-// export const getSuperAdminDashboardStats = () => api.get('/api/superadmin/dashboard-stats');
-// export const getAllUsersForAdmin = () => api.get('/api/superadmin/users');
+export const getSuperAdminDashboardStats = () => api.get('/api/superadmin/dashboard-stats');
+export const getAllUsersForAdmin = () => api.get('/api/superadmin/users');
 
 // export const updateUserFCMToken = async (fcmToken) => {
 //   try {

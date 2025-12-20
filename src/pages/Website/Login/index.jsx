@@ -47,9 +47,15 @@ setIsLoading(true);
             setAuthData(token);// Update global auth state
             setMessage("Login successful!");
             
-            // For regular users, use the existing redirect logic.
-        // const redirectPath = searchParams.get('redirect');
-        navigate('/app/templates/chatbot-s2');
+            if (role === 'superadmin') {
+        // Redirect to the superadmin page. Using window.location.href ensures a full page load.
+        navigate('/ab-master-control/dashboard', { replace: true });
+            }
+            else {
+        // For regular users, use the existing redirect logic.
+        const redirectPath = searchParams.get('redirect');
+        navigate(redirectPath || '/app/templates/chatbot-s2', { replace: true });
+    }
      // Replace history to prevent resubmission on back
         } catch (error) {
             setMessage(error.response?.data?.detail || "Login failed. Please check your credentials.");

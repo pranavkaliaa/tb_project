@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import   Card  from "../../../components/ui/Card";
 import { EyeIcon } from "@heroicons/react/24/outline";
 import { Button } from "../../../components";
-// import {getAllUsersForAdmin} from "@/services/api";
+import {getAllUsersForAdmin} from "@/services/api";
 import { useState, useEffect } from "react";
 // import  users  from "@/store/users";
 // import { set } from "date-fns";
@@ -78,14 +78,14 @@ const [ users, setUsers] = useState([]);
                                             </td>
                                             <td className="px-5 py-3 border-t border-slate-200 dark:border-slate-800">
                                                 <span className="block text-slate-600 dark:text-white text-xs font-bold whitespace-nowrap">
-                                                    {/* {moment(item.joined).format(
+                                                    {moment(item.joined).format(
                                                         "ll"
-                                                    )} */}
+                                                    )}
                                                 </span>
                                                 <span className="block text-slate-500 dark:text-slate-300 text-[11px] font-medium whitespace-nowrap">
-                                                    {/* {moment(item.joined).format(
+                                                    {moment(item.joined).format(
                                                         "LT"
-                                                    )} */}
+                                                    )}
                                                 </span>
                                             </td>
                                             <td className="px-5 py-3 border-t border-slate-200 dark:border-slate-800">

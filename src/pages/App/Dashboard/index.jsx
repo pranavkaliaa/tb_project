@@ -1,4 +1,5 @@
 import React from "react";
+import { useState,useEffect } from "react";
 import { Link } from "react-router";
 import Layout from "@/layout/app";
 import Section from "@/layout/global/Section";
@@ -8,8 +9,41 @@ import { ColorPalette, Document, Message } from "@/components/icons";
 import RecentDocument from "./RecentDocument";
 import UsageOverviewChart from "./UsageOverviewChart";
 import TemplatesList from "./TemplatesList";
+import {getProfile,countGeneratedImages,getChats,countTranslations } from "../../../services/api";
 
 function Home() {
+    const [user,setUser] = useState(' ');
+    const [error,setError] = useState(null);
+    const [loading,setLoading] = useState(false);
+    const [imageCount,setImageCount] = useState(0);
+    const [chatCount,setChatCount]  = useState(0);
+    const [translationCount, setTranslationCount] = useState(0);
+
+    useEffect(() => {
+        const fetchDashboardData = async () => {
+            try {
+                // Fetch all data in parallel for better performance
+                const [userData,imagesData, chatsData ,translationsData
+                ] = await Promise.all([
+                    getProfile(),
+                    countGeneratedImages(),
+                    getChats(),
+                    countTranslations()
+                ]);
+                setUser(userData.data);
+                setImageCount(imagesData.data.image_count);
+                setChatCount(chatsData.data.length);
+                setTranslationCount(translationsData.data.translation_count);
+            } catch (err) {
+                setError(err.message);
+                console.error("Failed to fetch dashboard data:", err);
+            } finally {
+                setLoading(false);
+            }
+        };
+        fetchDashboardData();
+    }, []);
+
     return (
         <Layout title="User Dashboard">
             <Section className="py-10 px-3">
@@ -46,7 +80,7 @@ function Home() {
                                             Welcome
                                         </h6>
                                         <div className="font-bold text-sm text-white mt-2">
-                                            Mr. Kapil Chhabra
+                                            {user.fullName}
                                         </div>
                                     </div>
                                     {/* <div className="flex gap-x-6 mt-4">
@@ -80,10 +114,10 @@ function Home() {
                                     <div className="mt-2 ms-1">
                                         <p className="flex items-baseline gap-x-2 -ms-0.5">
                                             <span className="text-4xl font-bold tracking-tight text-[#F75384]">
-                                                132
+                                                {translationCount}
                                             </span>
                                             <span className="text-sm font-semibold leading-6 tracking-wide text-white dark:text-slate-400">
-                                                This Month
+                                                Total
                                             </span>
                                         </p>
                                         <h6 className="text-md font-bold text-white dark:text-white mb-1">
@@ -109,10 +143,10 @@ function Home() {
                                     <div className="mt-2 ms-1">
                                         <p className="flex items-baseline gap-x-2 -ms-0.5">
                                             <span className="text-4xl font-bold tracking-tight text-[#F75384]">
-                                                28
+                                                {imageCount}
                                             </span>
                                             <span className="text-sm font-semibold leading-6 tracking-wide text-white dark:text-slate-400">
-                                                This Month
+                                                Total
                                             </span>
                                         </p>
                                         <h6 className="text-md font-bold text-white dark:text-white mb-1">
@@ -138,10 +172,10 @@ function Home() {
                                     <div className="mt-2 ms-1">
                                         <p className="flex items-baseline gap-x-2 -ms-0.5">
                                             <span className="text-4xl font-bold tracking-tight text-[#F75384]">
-                                                289
+                                                {chatCount}
                                             </span>
                                             <span className="text-sm font-semibold leading-6 tracking-wide text-white dark:text-slate-400">
-                                                This Month
+                                                Total
                                             </span>
                                         </p>
                                         <h6 className="text-md font-bold text-white dark:text-white mb-1">

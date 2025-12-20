@@ -354,6 +354,8 @@ async def register(user_data: UserCreate):
         'email': user_data.email,
         'role': "user",
         'password': hashed_password,
+        'created_at': datetime.utcnow(),
+        'profile_picture_url': user_data.profile_picture_url,
     }
 
     await db.user_collection.insert_one(user_document)
@@ -411,6 +413,60 @@ async def get_user_profile(current_user: UserInDB = Depends(get_current_user)):
         current_user.profile_picture_url = "https://storage.googleapis.com/allbot-profile-pics/default_pic/0684456b-aa2b-4631-86f7-93ceaf33303c.jpg"
 
     return current_user
+
+@app.get("/api/user/generated-images/count")
+async def get_user_image_count(current_user: UserInDB = Depends(get_current_user)):
+    """
+    Counts the total number of AI-generated images for the logged-in user across all their chats.
+    """
+    if not db.db_connected:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database not connected."
+        )
+
+    if not gcs_storage_img_gen_client:
+        raise HTTPException(status_code=503, detail="Image generation storage client not initialized.")
+
+
+    try:
+        bucket = gcs_storage_img_gen_client.bucket(gcs_img_gen_bucket_name)
+    except Exception as e:
+        print(f"Error getting GCS bucket: {e}")
+        raise HTTPException(status_code=500, detail="Could not connect to image storage service.")
+
+    try:
+        user_chats_cursor = db.user_chats_collection.find({"user_id": ObjectId(current_user.id)})
+        chat_ids = [str(doc["chat_id"]) async for doc in user_chats_cursor]
+
+        if not chat_ids:
+            return {"image_count": 0}
+
+        # N+1 FIX: This is now a single, fast database query.
+        total_images = await db.generated_images_collection.count_documents({
+            "user_id": ObjectId(current_user.id)
+        })
+
+        return {"image_count": total_images}
+    except Exception as e:
+        print(f"❌ Error counting user images: {e}")
+        raise HTTPException(status_code=500, detail="An error occurred while counting your generated images.")
+
+
+@app.get("/api/user/translations/count")
+async def count_user_translations(current_user: UserInDB = Depends(get_current_user)):
+    """
+    Returns the total number of translations performed by the user.
+    """
+    if not db.db_connected:
+        raise HTTPException(status_code=503, detail="Database not connected.")
+    
+    try:
+        count = await db.translations_collection.count_documents({"user_id": ObjectId(current_user.id)})
+        return {"translation_count": count}
+    except Exception as e:
+        print(f"❌ Error counting translations: {e}")
+        raise HTTPException(status_code=500, detail="Could not retrieve translation count.")
 
 @app.post("/api/user/profile/picture")
 async def upload_profile_picture(

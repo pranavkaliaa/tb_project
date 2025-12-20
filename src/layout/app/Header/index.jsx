@@ -1,4 +1,4 @@
-import React, { useContext } from "react";
+import React, { useContext,useState,useEffect } from "react";
 import classNames from "classnames";
 import { Link } from "react-router";
 import Logo from "@/layout/global/Logo";
@@ -7,6 +7,7 @@ import Container from "@/layout/global/Container";
 import { NavLink } from "react-router";
 import {MoonIcon, SunIcon} from "@heroicons/react/24/solid";
 import { Menu as Dropdown,MenuButton as DropdownButton, MenuItems as DropdownItems, Transition } from "@headlessui/react";
+
 import {
     Bars3Icon,
     PowerIcon,
@@ -16,6 +17,7 @@ import {
 } from "@heroicons/react/24/outline";
 import { AuthContext } from "../../../context/AuthContext";
 import { useTheme, useThemeUpdate } from "@/layout/provider";
+import { getProfile } from "../../../services/api";
 
 function Header({mobile, visibility, setVisibility, className,sidebarVisibility, setSidebarVisibility}) {
     const theme = useTheme();
@@ -28,6 +30,20 @@ function Header({mobile, visibility, setVisibility, className,sidebarVisibility,
         "translate-x-full": !visibility && theme.direction === "rtl",
         [`${className}`]: className,
     });
+    const [user,setUser] = useState(' ');
+
+    useEffect(() => {
+        const fetchProfile = async () => {
+            try {
+                const userData = await getProfile();
+                setUser(userData.data);
+            } catch (err) {
+                console.error("Failed to fetch profile:", err);
+            }
+        };
+        fetchProfile();
+    }, []);
+
     return (
         <div className="isolate fixed top-0 start-0 w-full py-4 xl:py-4  dark:border-slate-800 bg-[#321236] dark:bg-slate-950 z-[1020] px-4">
             <>
@@ -93,7 +109,7 @@ function Header({mobile, visibility, setVisibility, className,sidebarVisibility,
                                             </div>
                                             <div className="ms-4">
                                                 <h6 className="text-xs font-bold text-white dark:text-white -mt-0.5">
-                                                    Kapil Chhabra
+                                                    {user.fullName}
                                                 </h6>
                                                 
                                             </div>

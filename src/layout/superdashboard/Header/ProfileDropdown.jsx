@@ -1,6 +1,6 @@
 import React from 'react'
 import { useState,useEffect,useContext} from 'react';
-
+import { getProfile,logoutUser  } from "@/services/api";
 import { Menu, MenuButton, MenuItems, Transition } from "@headlessui/react";
 import { NavLink} from "react-router";
 import { useNavigate } from 'react-router-dom';
@@ -19,6 +19,24 @@ function ProfileDropdown() {
     const navigate = useNavigate();
     const { setIsAuthenticated } = useContext(AuthContext);
 
+    const handleLogout = async () => {
+    await logoutUser();
+    setIsAuthenticated(false); // Update global state
+    navigate('/', { replace: true }); // Replace history
+    };
+    
+    useEffect(()=>{
+         const getUsers = async () => {
+          try {
+            const usersData = await getProfile(); // Call the imported function
+            setUsers(usersData.data);
+            // console.log(users);
+          } catch (err) {
+            setNewError(err.message); 
+        }
+    }
+        getUsers();
+    },[]);
     
     
   return (
@@ -44,7 +62,7 @@ function ProfileDropdown() {
                     </div>
                     <div className="ms-4">
                         <h6 className="text-xs font-bold text-white dark:text-white -mt-0.5">
-                            Kapil Chhabra
+                            {users.fullName}
                         </h6>
                         {/* <span className="text-[10px] font-bold px-2 py-0.5 rounded-full text-blue-500 bg-blue-100 dark:bg-blue-950">
                             Balance $18.89
@@ -73,7 +91,7 @@ function ProfileDropdown() {
                     <li>
                         
                           
-                           <button className="flex text-xs px-4 py-2 font-bold text-white dark:text-slate-200 hover:text-[#F75384] hover:dark:text-blue-600 transition-all">  <PowerIcon className="w-4 me-2" /><span>Logout</span></button> 
+                           <button onClick={handleLogout}  className="flex text-xs px-4 py-2 font-bold text-white dark:text-slate-200 hover:text-[#F75384] hover:dark:text-blue-600 transition-all">  <PowerIcon className="w-4 me-2" /><span>Logout</span></button> 
                         
                     </li>
                 </ul>

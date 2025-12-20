@@ -16,10 +16,11 @@ messages_collection = None
 user_chats_collection = None
 db_connected = False
 generated_images_collection = None
+translations_collection = None
 vector_store_collection = None
 
 async def init_db():
-    global mongo_db, user_collection,chats_collection,messages_collection,user_chats_collection,generated_images_collection,vector_store_collection
+    global mongo_db, user_collection,chats_collection,messages_collection,user_chats_collection,generated_images_collection,vector_store_collection,translations_collection
     global db_connected
     try:
         client = AsyncIOMotorClient(MONGO_URI)
@@ -34,6 +35,7 @@ async def init_db():
         user_chats_collection = mongo_db['user_chats']
         generated_images_collection = mongo_db["generated_images"]
         vector_store_collection = mongo_db["temp_vector_store"]
+        translations_collection = mongo_db["translation_history"]
 
         await user_collection.create_index("email", unique=True, partialFilterExpression={"email": {"$exists": True}})
         await user_collection.create_index("username", unique=True, partialFilterExpression={"username": {"$exists": True}})

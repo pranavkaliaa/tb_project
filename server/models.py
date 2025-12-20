@@ -7,6 +7,7 @@ class UserCreate(BaseModel):
     fullName: str
     password: str
     email: EmailStr
+    profile_picture_url: Optional[str] = None
 
 
 class UserInDB(BaseModel):
