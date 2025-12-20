@@ -1,53 +1,126 @@
-import React, { useState } from "react";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faGoogle, faFacebookF } from "@fortawesome/free-brands-svg-icons";
+import React, { useState ,useEffect} from "react";
+
 import {
     Input,
     Label,
     Select,
-    Checkbox,
-    Switch,
     Button,
 } from "@/components";
-import { country, language } from "@/store";
-const displayname = [
-    { name: "Mr. kapil" },
-    { name: "Mr. Kapil" },
-    { name: "Kapil Chhabra" },
-];
+import Alert from '@mui/material/Alert';
+import Snackbar from "@mui/material/Snackbar";
+import { country } from "@/store";
+import {  updateUserProfile,getProfile,changePassword} from "../../../services/api";
+
+
+
+
+
 function Settings() {
-    const [selectedDisplayname, setSelectedDisplayname] = useState(
-        displayname[0]
-    );
-    const [selectedLanguage, setSelectedLanguage] = useState(language[6]);
-    const [selectedCountry, setSelectedCountry] = useState(country[100]);
+   
+     const [users,setUsers] = useState(' ');
+     const [Newerror,setNewError] = useState(null);
+     const [errorMessage, setErrorMessage] = useState(null);
+ const [updatedAlert,setUpdatedAlert] = useState(false);
+    const [currentPassword,setCurrentPassword] = useState(null);
+            const [newPassword,setNewPassword] = useState(null);
+            const [confirmPassword,setConfirmPassword] = useState(null);
+            const [checkPassword,setCheckPassword] = useState(false);
+            const [newOldPasswordCheck,setNewOldPasswordCheck] = useState(false);
+            const [updatedPasswordAlert,setUpdatedPasswordAlert] = useState(false);
+
+
+            const [fullName,setFullName] = useState(users?.fullName);
+  const [email,setEmail] = useState(users?.email);
+   const [phoneNo,setPhoneNo] = useState();
+
+ const [selectedCountry, setSelectedCountry] = useState();
+
+  useEffect(()=>{
+                 const getUsers = async () => {
+                  try {
+                    const usersData = await getProfile(); // Call the imported function
+                    setUsers(usersData.data);
+                    const countryMatched = country.find(
+    (c)=> c.name === usersData.data.country);
+    setSelectedCountry(countryMatched ?? country[0])
+                  } catch (err) {
+                    setNewError(err.message); 
+                }
+            }
+                getUsers();
+           },[]);
+            
+const handleSubmit = async(e) => {
+    e.preventDefault();
+   
+     const dataToUpdate = {
+      fullName: fullName,
+      email: email,
+      phoneNo: phoneNo,
+      country: selectedCountry.name,
+    };
+
+       
+    try {
+      const updatedUser = await updateUserProfile(dataToUpdate);
+      // Optionally, update your global user state with `updatedUser`
+      setUpdatedAlert(true);
+    
+    } catch (error) {
+      setErrorMessage(error.message);
+    }
+
+    
+  }
+
+
+const handlePassword = async(e)=>{
+        e.preventDefault();
+    if(newPassword !== confirmPassword){
+        setCheckPassword(true);
+        return;
+    }
+
+    if(currentPassword === newPassword){
+        setNewOldPasswordCheck(true);
+        return;
+    }
+
+
+        const passwordData = {
+            old_password : currentPassword,
+            new_password : confirmPassword,
+        }
+            try {
+      const updatedPassword = await changePassword(passwordData);
+      setUpdatedPasswordAlert(true);
+        // setCurrentPassword('');
+      setNewPassword('');
+        setConfirmPassword('');
+    } catch (error) {
+      setErrorMessage(error.response?.data?.detail);
+    } 
+        
+    }
+
     return (
         <>
             <div className="px-6 pt-4 pb-5">
+                <form onSubmit={handleSubmit}>
                 <div className="flex flex-wrap items-center -mx-3">
                     <div className="w-full sm:w-1/2 px-3">
                         <div className="py-2">
                             <Label htmlFor="fullName" className="mb-2">
                                 <span className="text-white">Full Name</span>
                             </Label>
-                            <Input defaultValue="Kapil Chhabra" id="fullName" />
+                            <Input 
+                            placeholder={users.fullName}
+                             id="fullName" 
+                             onChange={(e)=>setFullName(e.target.value)}/>
                         </div>
                     </div>
-                    <div className="w-full sm:w-1/2 px-3">
-                        <div className="py-2">
-                            <Label htmlFor="displayName" className="mb-2">
-                                <span className="text-white">Display Name</span>
-                            </Label>
-                            <Select
-                                selected={selectedDisplayname}
-                                onChange={(value) => {
-                                    setSelectedDisplayname(value);
-                                }}
-                                options={displayname}
-                                id="displayName"
-                            />
-                        </div>
-                    </div>
+                    
+
                     <div className="w-full sm:w-1/2 px-3">
                         <div className="py-2">
                             <Label
@@ -55,17 +128,14 @@ function Settings() {
                                 className="mb-2 w-full items-center justify-between"
                             >
                                <span className="text-white">Email</span>
-                                <a
-                                    className="text-xs text-[#F75384]"
-                                    href="#"
-                                >
-                                    Edit Email
-                                </a>
+                                
+                               
                             </Label>
                             <Input
-                                defaultValue="info@corpmarvel.com"
                                 id="useremail"
-                                disabled
+                               value={email}
+                               placeholder={users.email}
+                                onChange={(e) => setEmail(e.target.value)}
                             />
                         </div>
                     </div>
@@ -75,7 +145,9 @@ function Settings() {
                                 <span className="text-white">Phone No</span>
                             </Label>
                             <Input
-                                defaultValue="09090452039"
+                                 placeholder={users?.phoneNo || "N.A."}
+                                 value={phoneNo}
+                                onChange={(e) => setPhoneNo(e.target.value)}
                                 id="userphone"
                             />
                         </div>
@@ -86,7 +158,7 @@ function Settings() {
                                  <span className="text-white">Country</span>
                             </Label>
                             <Select
-                                selected={selectedCountry}
+                                 selected={selectedCountry}
                                 options={country}
                                 onChange={(value) => {
                                     setSelectedCountry(value);
@@ -95,29 +167,20 @@ function Settings() {
                             />
                         </div>
                     </div>
-                    <div className="w-full sm:w-1/2 px-3">
-                        <div className="py-2">
-                            <Label htmlFor="userlanguage" className="mb-2">
-                                <span className="text-white">Language</span>
-                            </Label>
-                            <Select
-                                selected={selectedLanguage}
-                                options={language}
-                                onChange={(value) => {
-                                    setSelectedLanguage(value);
-                                }}
-                                id="userlanguage"
-                            />
-                        </div>
-                    </div>
-                   
+                    
+                        {updatedAlert && <Alert severity="success" className="w-full !important" onClose={() => setUpdatedAlert(false)}>
+  Profile Updated Successfully !.
+</Alert>}
+                    
                     <div className="w-full px-3 py-2">
                         <Button className=" bg-gradient-to-r from-[#F75384]  to-[#fa9a92] text-white">
                             Update Profile
                         </Button>
                     </div>
                 </div>
+                </form>
             </div>
+              <form onSubmit={handlePassword}>
             <div className="px-6 pt-4 pb-5 border-t border-slate-200 dark:border-slate-800">
                 <div className="mt-2 mb-2">
                     <h2 className="text-xl font-bold text-white dark:text-white mb-2">
@@ -138,6 +201,9 @@ function Settings() {
                                 defaultValue=""
                                 id="currentPassword"
                                 type="password"
+                                 value={currentPassword}
+                                onChange={(e)=>setCurrentPassword(e.target.value)}
+                                required
                             />
                         </div>
                     </div>
@@ -150,6 +216,10 @@ function Settings() {
                                 defaultValue=""
                                 id="newPassword"
                                 type="password"
+                                  value={newPassword}
+                               onChange={(e)=>setNewPassword(e.target.value)}
+                               minLength={8}
+                                required
                             />
                         </div>
                     </div>
@@ -162,6 +232,9 @@ function Settings() {
                                 defaultValue=""
                                 id="confirmPassword"
                                 type="password"
+                                   value={confirmPassword}
+                              onChange={(e)=>setConfirmPassword(e.target.value)}
+                              required
                             />
                         </div>
                     </div>
@@ -172,60 +245,71 @@ function Settings() {
                     </div>
                 </div>
             </div>
-            <div className="px-6 pt-4 pb-5 border-t border-slate-200 dark:border-slate-800">
-                <div className="mt-2 mb-2 sm:w-2/3">
-                    <h2 className="text-xl font-bold text-white dark:text-white mb-2">
-                        Connected Accounts
-                    </h2>
-                    <p className="text-sm text-white">
-                        A feature allowing linking and synchronization of
-                        multiple accounts or profiles for seamless integration
-                        and access across platforms.
-                    </p>
-                </div>
-                <div className="pt-3 flex flex-col gap-4">
-                    <div className="border border-slate-200 dark:border-slate-800 rounded-md p-3 relative">
-                        <div className="flex items-center">
-                            <FontAwesomeIcon
-                                icon={faGoogle}
-                                className="h-5 w-5 text-white p-2 rounded-md bg-rose-600"
-                            />
-                            <div className="ps-3">
-                                <h6 className="text-sm font-bold text-white dark:text-slate-200">
-                                    Google Account
-                                </h6>
-                                <p className="text-xs text-white">
-                                    Your google account is connected.
-                                </p>
-                            </div>
-                            <Switch
-                                className="ms-auto items-center"
-                                name="google-connect"
-                            />
-                        </div>
-                    </div>
-                    <div className="border border-slate-200 dark:border-slate-800 rounded-md p-3 relative">
-                        <div className="flex items-center">
-                            <FontAwesomeIcon
-                                icon={faFacebookF}
-                                className="h-5 w-5 text-white p-2 rounded-md bg-blue-600"
-                            />
-                            <div className="ps-3">
-                                <h6 className="text-sm font-bold text-white dark:text-slate-200">
-                                    Google Account
-                                </h6>
-                                <p className="text-xs text-white">
-                                    Your google account is connected.
-                                </p>
-                            </div>
-                            <Switch
-                                className="ms-auto items-center"
-                                name="facebook-connect"
-                            />
-                        </div>
-                    </div>
-                </div>
-            </div>
+            </form>
+             {checkPassword && (<Snackbar
+    open={true}
+    autoHideDuration={3000} // auto-close after 3 seconds
+    onClose={() => setCheckPassword(false)}
+    anchorOrigin={{ vertical: "middle", horizontal: "center" }}
+  >
+    <Alert
+      onClose={() => setCheckPassword(false)}
+      severity="error"
+      sx={{ width: "100%" }}
+    >
+      Password is not same!
+    </Alert>
+  </Snackbar>)}
+{updatedPasswordAlert && (
+  <Snackbar
+    open={true}
+    autoHideDuration={3000}
+    onClose={() => setUpdatedPasswordAlert(false)}
+    anchorOrigin={{ vertical: "middle", horizontal: "center" }}
+  >
+    <Alert
+      onClose={() => setUpdatedPasswordAlert(false)}
+      severity="success"
+      sx={{ width: "100%" }}
+    >
+      Password Updated Successfully!
+    </Alert>
+  </Snackbar>
+)}
+
+{newOldPasswordCheck && (
+  <Snackbar
+    open={true}
+    autoHideDuration={3000}
+    onClose={() => setNewOldPasswordCheck(false)}
+    anchorOrigin={{ vertical: "middle", horizontal: "center" }}
+  >
+    <Alert
+      onClose={() => setNewOldPasswordCheck(false)}
+      severity="warning"
+      sx={{ width: "100%" }}
+    >
+      Please Enter New Password.
+    </Alert>
+  </Snackbar>
+)}
+{errorMessage && (
+  <Snackbar
+    open={true}
+    autoHideDuration={3000}
+    onClose={() => setErrorMessage("")}
+    anchorOrigin={{ vertical: "middle", horizontal: "center" }}
+  >
+    <Alert
+      onClose={() => setErrorMessage("")}
+      severity="error"
+      sx={{ width: "100%" }}
+    >
+      {errorMessage}
+    </Alert>
+  </Snackbar>
+)}
+            
         </>
     );
 }

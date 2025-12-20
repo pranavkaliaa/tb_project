@@ -1,4 +1,5 @@
 const data = [
+     { name: "Select your Country", code: "", dial_code: "" },
     { name: "Afghanistan", code: "AF" },
     { name: "Åland Islands", code: "AX" },
     { name: "Albania", code: "AL" },

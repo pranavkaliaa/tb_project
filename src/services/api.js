@@ -63,7 +63,7 @@ export const exchangeCodeForToken = (provider, code) => api.post(`/api/auth/${pr
 // Define API calls
 export const registerUser = (userData) => api.post('/api/register', userData);
 export const loginUser = (credentials) => api.post('api/login', credentials);
-// export const updateUserProfile = (dataToUpdate) => api.patch('/api/user/profile', dataToUpdate);
+export const updateUserProfile = (dataToUpdate) => api.patch('/api/user/profile', dataToUpdate);
 
 // export const forgetPassword = (resetEmail) => api.post('/api/forgot-password', resetEmail);
 // export const Resetpassword = (resetPassword) => api.post('/api/reset-password', resetPassword);
@@ -233,18 +233,18 @@ export const logoutUser = async () => {
 
 export const getProfile = () => api.get('/api/user/profile');
 
-// export const uploadProfilePicture = (file) => {
-//   const formData = new FormData();
-//   formData.append('file', file);
+export const uploadProfilePicture = (file) => {
+  const formData = new FormData();
+  formData.append('file', file);
 
-//   // Use the 'api' instance to automatically include the auth token
-//   // and override the Content-Type header for file uploads.
-//   return api.post('/api/user/profile/picture', formData, {
-//     headers: {
-//       'Content-Type': 'multipart/form-data',
-//     },
-//   });
-// };
+  // Use the 'api' instance to automatically include the auth token
+  // and override the Content-Type header for file uploads.
+  return api.post('/api/user/profile/picture', formData, {
+    headers: {
+      'Content-Type': 'multipart/form-data',
+    },
+  });
+};
 
 // export const uploadChatFile = (chatId,file)=>{
 //   const formData = new FormData();
@@ -261,7 +261,7 @@ export const getProfile = () => api.get('/api/user/profile');
 export const countGeneratedImages = ()=> api.get('/api/user/generated-images/count')
 // export const sendVerificationEmail = (email) => api.post('/api/send-verification-email', { email });
 // export const verifyEmail = (token) => api.get(`/api/verify-email?token=${(token)}`);
-// export const changePassword = (passwordData)=> api.post('/api/user/change-password',passwordData);
+export const changePassword = (passwordData)=> api.post('/api/user/change-password',passwordData);
 
 
 // // export const UploadFiles = (files) => {
