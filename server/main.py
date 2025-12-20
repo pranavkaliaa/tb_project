@@ -23,7 +23,7 @@ from dotenv import load_dotenv
 #google imports
 from google.cloud import storage
 from google.api_core import exceptions as gcp_exceptions
-from models import UserInDB, UserCreate, TokenData,ChatCreate,MessageRequest,TableData,FileUploadResponse,IngestTextRequest,UserSelectionResponse,UserListResponse
+from models import UserInDB, UserCreate, TokenData,ChatCreate,MessageRequest,TableData,FileUploadResponse,IngestTextRequest,UserSelectionResponse,UserListResponse,PasswordChangeRequest
 
 from services.vector_store_handler import ingest_content_to_mongo
 from langchain_handler import  generate_title, stream_llm_response,run_translation_workflow_streaming,run_realtime_text_translation
@@ -471,6 +471,52 @@ async def count_user_translations(current_user: UserInDB = Depends(get_current_u
     except Exception as e:
         print(f"❌ Error counting translations: {e}")
         raise HTTPException(status_code=500, detail="Could not retrieve translation count.")
+
+@app.post("/api/user/change-password")
+async def change_password(
+    password_data: PasswordChangeRequest,
+    current_user: UserInDB = Depends(get_current_user)
+):
+    """
+    Allows an authenticated user to change their password.
+    """
+    if not db.db_connected:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database not connected. Cannot change password."
+        )
+
+    user_doc = await db.user_collection.find_one({'_id': ObjectId(current_user.id)})
+    if not user_doc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found."
+        )
+
+    stored_password_hash = user_doc['password'].encode('utf-8')
+    provided_old_password = password_data.old_password.encode('utf-8')
+
+    # Use asyncio.to_thread for CPU-bound bcrypt operation
+    is_password_correct = await asyncio.to_thread(bcrypt.checkpw, provided_old_password, stored_password_hash)
+
+    if not is_password_correct:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Incorrect old password."
+        )
+
+    # Use asyncio.to_thread for CPU-bound bcrypt operation
+    hashed_new_password_bytes = await asyncio.to_thread(
+        bcrypt.hashpw, password_data.new_password.encode('utf-8'), bcrypt.gensalt()
+    )
+    hashed_new_password = hashed_new_password_bytes.decode('utf-8')
+
+    await db.user_collection.update_one(
+        {'_id': ObjectId(current_user.id)},
+        {'$set': {'password': hashed_new_password}}
+    )
+
+    return {'message': 'Password updated successfully'}
 
 @app.post("/api/user/profile/picture")
 async def upload_profile_picture(
