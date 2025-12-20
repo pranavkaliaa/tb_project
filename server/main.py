@@ -358,6 +358,8 @@ async def register(user_data: UserCreate):
         'password': hashed_password,
         'created_at': datetime.utcnow(),
         'profile_picture_url': user_data.profile_picture_url,
+        'phoneNo': user_data.phoneNo,
+        'country': user_data.country
     }
 
     await db.user_collection.insert_one(user_document)

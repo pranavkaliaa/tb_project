@@ -8,6 +8,8 @@ class UserCreate(BaseModel):
     password: str
     email: EmailStr
     profile_picture_url: Optional[str] = None
+    phoneNo: Optional[str] = None
+    country: Optional[str] = None
 
 
 class UserInDB(BaseModel):
@@ -16,6 +18,9 @@ class UserInDB(BaseModel):
     role: str
     email: Optional[str] = None
     profile_picture_url: Optional[str] = None
+    phoneNo: Optional[str] = None
+    country: Optional[str] = None
+
 
 class TokenData(BaseModel):
     user_id: Optional[str] = None
@@ -43,6 +48,12 @@ class Table(BaseModel):
     headers: List[str] = Field(description="A list of column headers for the table.")
     rows: List[List[str]] = Field(description="A list of rows, where each row is a list of cell values.")
 
+
+class PasswordChangeRequest(BaseModel):
+    old_password: str
+    new_password: str
+
+    
 #superadmin
 class UserSelectionResponse(BaseModel):
     id: str
