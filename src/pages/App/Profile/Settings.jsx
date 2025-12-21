@@ -1,4 +1,4 @@
-import React, { useState ,useEffect} from "react";
+import React, { useState ,useEffect, useContext} from "react";
 
 import {
     Input,
@@ -9,15 +9,15 @@ import {
 import Alert from '@mui/material/Alert';
 import Snackbar from "@mui/material/Snackbar";
 import { country } from "@/store";
-import {  updateUserProfile,getProfile,changePassword} from "../../../services/api";
-
+import {  updateUserProfile,changePassword} from "../../../services/api";
+import { AuthContext } from "../../../context/AuthContext";
 
 
 
 
 function Settings() {
    
-     const [users,setUsers] = useState(' ');
+    const {user,setUser} = useContext(AuthContext);
      const [Newerror,setNewError] = useState(null);
      const [errorMessage, setErrorMessage] = useState(null);
  const [updatedAlert,setUpdatedAlert] = useState(false);
@@ -29,26 +29,18 @@ function Settings() {
             const [updatedPasswordAlert,setUpdatedPasswordAlert] = useState(false);
 
 
-            const [fullName,setFullName] = useState(users?.fullName);
-  const [email,setEmail] = useState(users?.email);
+            const [fullName,setFullName] = useState(user?.fullName);
+  const [email,setEmail] = useState(user?.email);
    const [phoneNo,setPhoneNo] = useState();
 
  const [selectedCountry, setSelectedCountry] = useState();
 
   useEffect(()=>{
-                 const getUsers = async () => {
-                  try {
-                    const usersData = await getProfile(); // Call the imported function
-                    setUsers(usersData.data);
+                 
                     const countryMatched = country.find(
-    (c)=> c.name === usersData.data.country);
+    (c)=> c.name === user?.country);
     setSelectedCountry(countryMatched ?? country[0])
-                  } catch (err) {
-                    setNewError(err.message); 
-                }
-            }
-                getUsers();
-           },[]);
+                  } ,[])
             
 const handleSubmit = async(e) => {
     e.preventDefault();
@@ -58,12 +50,23 @@ const handleSubmit = async(e) => {
       email: email,
       phoneNo: phoneNo,
       country: selectedCountry.name,
+    
     };
 
        
     try {
-      const updatedUser = await updateUserProfile(dataToUpdate);
+      const res = await updateUserProfile(dataToUpdate);
       // Optionally, update your global user state with `updatedUser`
+
+    // 🔥 MERGE old + new (THIS IS THE FIX)
+    const updatedUser = {
+      ...user,
+      ...res.data, // only overrides changed fields
+    };
+
+    setUser(updatedUser);
+    localStorage.setItem("auth_user", JSON.stringify(updatedUser));
+
       setUpdatedAlert(true);
     
     } catch (error) {
@@ -114,7 +117,7 @@ const handlePassword = async(e)=>{
                                 <span className="text-white">Full Name</span>
                             </Label>
                             <Input 
-                            placeholder={users.fullName}
+                            placeholder={user?.fullName}
                              id="fullName" 
                              onChange={(e)=>setFullName(e.target.value)}/>
                         </div>
@@ -134,7 +137,7 @@ const handlePassword = async(e)=>{
                             <Input
                                 id="useremail"
                                value={email}
-                               placeholder={users.email}
+                               placeholder={user?.email}
                                 onChange={(e) => setEmail(e.target.value)}
                             />
                         </div>
@@ -145,7 +148,7 @@ const handlePassword = async(e)=>{
                                 <span className="text-white">Phone No</span>
                             </Label>
                             <Input
-                                 placeholder={users?.phoneNo || "N.A."}
+                                 placeholder={user?.phoneNo || "N.A."}
                                  value={phoneNo}
                                 onChange={(e) => setPhoneNo(e.target.value)}
                                 id="userphone"

@@ -17,7 +17,7 @@ import {
 } from "@heroicons/react/24/outline";
 import { AuthContext } from "../../../context/AuthContext";
 import { useTheme, useThemeUpdate } from "@/layout/provider";
-import { getProfile ,logoutUser} from "../../../services/api";
+import {logoutUser} from "../../../services/api";
 
 function Header({mobile, visibility, setVisibility, className,sidebarVisibility, setSidebarVisibility}) {
     const theme = useTheme();
@@ -30,19 +30,10 @@ function Header({mobile, visibility, setVisibility, className,sidebarVisibility,
         "translate-x-full": !visibility && theme.direction === "rtl",
         [`${className}`]: className,
     });
-    const [user,setUser] = useState(' ');
+    
+    const {user} = useContext(AuthContext);
 
-    useEffect(() => {
-        const fetchProfile = async () => {
-            try {
-                const userData = await getProfile();
-                setUser(userData.data);
-            } catch (err) {
-                console.error("Failed to fetch profile:", err);
-            }
-        };
-        fetchProfile();
-    }, []);
+   
 
     const handleLogout = async () => {
     await logoutUser();
@@ -97,7 +88,7 @@ function Header({mobile, visibility, setVisibility, className,sidebarVisibility,
                         <li className="inline-flex relative">
                             <Dropdown>
                                 <DropdownButton className="inline-flex h-9 w-9 rounded-full overflow-hidden outline-2 outline-offset-2 outline-slate-300 dark:outline-slate-700">
-                                    <img src={user.profile_picture_url} alt="" />
+                                    <img src={user?.profile_picture_url} alt="" />
                                 </DropdownButton>
                                 <Transition
                                     enter="transition duration-100 ease-out"
@@ -111,13 +102,13 @@ function Header({mobile, visibility, setVisibility, className,sidebarVisibility,
                                         <div className="p-4 flex items-center">
                                             <div className="inline-flex shrink-0 h-10 w-10 rounded-full overflow-hidden outline-2 outline-offset-2 outline-slate-300 dark:outline-slate-700">
                                                 <img
-                                                    src={user.profile_picture_url}
+                                                    src={user?.profile_picture_url}
                                                     alt=""
                                                 />
                                             </div>
                                             <div className="ms-4">
                                                 <h6 className="text-xs font-bold text-white dark:text-white -mt-0.5">
-                                                    {user.fullName}
+                                                    {user?.fullName}
                                                 </h6>
                                                 
                                             </div>

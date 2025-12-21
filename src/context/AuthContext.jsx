@@ -1,63 +1,93 @@
 // src/context/AuthContext.jsx
-import React, { createContext, useState, useEffect } from 'react';
+import React, { createContext, useEffect, useState } from "react";
+import { getProfile } from "../services/api";
 
 export const AuthContext = createContext();
 
 export const AuthProvider = ({ children }) => {
-  const [isAuthenticated, setIsAuthenticated] = useState(!!localStorage.getItem('jwt_token'));
-const [userRole, setUserRole] = useState(localStorage.getItem('user_role') || null);
-  const [loading, setLoading] = useState(false); // Added loading state for clarity
+  const [isAuthenticated, setIsAuthenticated] = useState(
+    !!localStorage.getItem("jwt_token")
+  );
+  const [userRole, setUserRole] = useState(
+    localStorage.getItem("user_role")
+  );
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  /* =========================
+     LOGIN
+  ========================== */
   const setAuthData = (token, role) => {
-    localStorage.setItem('jwt_token', token);
-    localStorage.setItem('user_role', role);
+    // 🔥 IMPORTANT: clear previous user (prevents cross-account leak)
+    localStorage.removeItem("auth_user");
+
+    localStorage.setItem("jwt_token", token);
+    localStorage.setItem("user_role", role);
+
     setIsAuthenticated(true);
     setUserRole(role);
+
+    // profile will be fetched fresh
+    fetchProfile();
   };
 
-  // Function to clear all auth states on logout
+  /* =========================
+     LOGOUT
+  ========================== */
   const clearAuthData = () => {
-    localStorage.removeItem('jwt_token');
-    localStorage.removeItem('user_role');
+    localStorage.removeItem("jwt_token");
+    localStorage.removeItem("user_role");
+    localStorage.removeItem("auth_user");
+
     setIsAuthenticated(false);
     setUserRole(null);
+    setUser(null);
   };
 
-  // Helper function to check if the user has any of the allowed roles
-  const hasRole = (allowedRoles) => {
-    if (!allowedRoles || allowedRoles.length === 0) {
-      return true; // No roles specified means access is granted to any authenticated user
+  /* =========================
+     FETCH PROFILE (ONCE)
+  ========================== */
+  const fetchProfile = async () => {
+    try {
+      setLoading(true);
+      const res = await getProfile();
+
+      setUser(res.data);
+
+      // cache for fast reload UI (not source of truth)
+      localStorage.setItem("auth_user", JSON.stringify(res.data));
+    } catch (err) {
+      console.error("Profile fetch failed", err);
+      clearAuthData();
+    } finally {
+      setLoading(false);
     }
-    return allowedRoles.includes(userRole);
   };
 
+  /* =========================
+     APP START
+  ========================== */
   useEffect(() => {
-    // Sync state if token exists on initial load
-    if (localStorage.getItem('jwt_token') && !isAuthenticated) {
-        setIsAuthenticated(true);
-    }
-    if (localStorage.getItem('user_role') && !userRole) {
-        setUserRole(localStorage.getItem('user_role'));
-    }
+    const token = localStorage.getItem("jwt_token");
 
-    // Optional: Listen for storage changes
-    const handleStorageChange = () => {
-      setIsAuthenticated(!!localStorage.getItem('jwt_token'));
-      setUserRole(localStorage.getItem('user_role'));
-    };
-    window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
-  }, [isAuthenticated, userRole]);
+    if (token) {
+      fetchProfile(); // 🔥 always fetch per token
+    } else {
+      setLoading(false);
+    }
+  }, []);
 
   return (
-    <AuthContext.Provider 
-      value={{ 
-        isAuthenticated, 
-        setIsAuthenticated, 
-        userRole, 
-        setAuthData, 
-        clearAuthData, 
-        hasRole,
-        loading 
+    <AuthContext.Provider
+      value={{
+        isAuthenticated,
+        userRole,
+        user,
+        loading,
+        setAuthData,
+        clearAuthData,
+        fetchProfile,
+        setUser, // 🔥 required for settings update
       }}
     >
       {children}

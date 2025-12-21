@@ -44,7 +44,7 @@ setIsLoading(true);
         try {
             const response = await loginUser({ email, password});
             const { token,role} = response.data;
-            setAuthData(token);// Update global auth state
+            setAuthData(token,role);// Update global auth state
             setMessage("Login successful!");
             
             if (role === 'superadmin') {

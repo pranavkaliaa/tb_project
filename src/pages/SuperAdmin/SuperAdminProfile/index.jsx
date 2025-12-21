@@ -1,4 +1,4 @@
-import React, { useState ,useRef,useEffect} from "react";
+import React, { useState ,useRef,useEffect,useContext} from "react";
 import Layout from "@/layout/superdashboard";
 import Section from "@/layout/global/Section";
 import Container from "@/layout/global/Container";
@@ -18,15 +18,15 @@ import Snackbar from "@mui/material/Snackbar";
 import Cropper from "react-easy-crop";
 import getCroppedImg from "../../../utilities/cropImage";
 import { Button } from "../../../components";
-
-import { getProfile, uploadProfilePicture } from "@/services/api";
+import { AuthContext } from "../../../context/AuthContext";
+import { uploadProfilePicture } from "@/services/api";
 
 function ProfilePage() {
     const [selectedIndex, setSelectedIndex] = useState(0);
-
+const {user} = useContext(AuthContext);
     const [users, setUsers] = useState({}); // Initialize with an empty object
     const [profilePicFile, setProfilePicFile] = useState(null);
-    const [profilePicPreview, setProfilePicPreview] = useState(null);
+    const [profilePicPreview, setProfilePicPreview] = useState(user?.profile_picture_url);
     const fileInputRef = useRef(null);
     const [errorMessage, setErrorMessage] = useState("");
     const [newError, setNewError] = useState("");
@@ -42,28 +42,28 @@ const [crop, setCrop] = useState({ x: 0, y: 0 });
 const [zoom, setZoom] = useState(1);
 const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
 
-  useEffect(() => {
-     const timer = setTimeout(() => {
-      setLoading(false);
-    }, 3000);
+  // useEffect(() => {
+  //    const timer = setTimeout(() => {
+  //     setLoading(false);
+  //   }, 3000);
 
-    return () => clearTimeout(timer);
-  }, []);
+  //   return () => clearTimeout(timer);
+  // }, []);
 
-  useEffect(() => {
-        const getUsers = async () => {
-            try {
-                const usersData = await getProfile();
-                setUsers(usersData.data);
-                // Set the initial profile picture from the server
-                setProfilePicPreview(usersData.data.profile_picture_url);
+  // useEffect(() => {
+  //       const getUsers = async () => {
+  //           try {
+  //               const usersData = await getProfile();
+  //               setUsers(usersData.data);
+  //               // Set the initial profile picture from the server
+  //               setProfilePicPreview(usersData.data.profile_picture_url);
 
-            } catch (err) {
-                setNewError(err.message);
-            }
-        };
-        getUsers();
-    }, []);
+  //           } catch (err) {
+  //               setNewError(err.message);
+  //           }
+  //       };
+  //       getUsers();
+  //   }, []);
 
  const handlePencilClick = () => {
     fileInputRef.current.click();
@@ -117,7 +117,7 @@ const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
         />
       )}
 
-      {!loading && profilePicPreview && (
+      {profilePicPreview && (
         <img
           src={profilePicPreview}
           alt="Profile"

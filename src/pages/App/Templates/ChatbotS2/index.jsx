@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, Fragment } from "react";
+import React, { useState, useEffect, useRef, Fragment, useContext } from "react";
 import SimpleBar from "simplebar-react";
 import classNames from "classnames";
 import Layout from "@/layout/app";
@@ -20,9 +20,9 @@ import { Loader } from "../../../../components";
 import Dialog from "@mui/material/Dialog";
 import DialogTitle from "@mui/material/DialogTitle";
 import DialogContent from "@mui/material/DialogContent";
-
+import { AuthContext } from "../../../../context/AuthContext";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
-import { getProfile,getChats, createChat, getChat, deleteChat, getMessages,streamMessage } from "@/services/api";
+import { getChats, createChat, getChat, deleteChat, getMessages,streamMessage } from "@/services/api";
 
 const ChatItem = ({ data, setListVisibility,onDelete }) => {
     let [searchParams] = useSearchParams();
@@ -71,7 +71,7 @@ const ChatItem = ({ data, setListVisibility,onDelete }) => {
 function ChatBotS2() {
     
     
-    const [users,setUsers] = useState(' ');
+    const {user} = useContext(AuthContext);
     const [Newerror,setNewError] = useState(null);
     
     const [selectedChat, setSelectedChat] = useState('');
@@ -83,17 +83,7 @@ function ChatBotS2() {
    
 
     
-    useEffect(()=>{
-     const getUsers = async () => {
-      try {
-        const usersData = await getProfile(); // Call the imported function
-        setUsers(usersData.data);
-      } catch (err) {
-        setNewError(err.message); 
-    }
-}
-    getUsers();
-},[]);
+   
     const chatWindowRef = useRef(null);
     const messageInputRef = useRef(null);
     let [searchParams] = useSearchParams();
@@ -624,7 +614,7 @@ const handleDeleteChat = async (chatIdToDelete) => {
                                 ) : (
                                     <div className="h-full relative">
                                         <div className="pt-2 lg:pt-0.5 pb-2">
-                                            <h2 className="font-bold text-3xl w-max pb-2 bg-gradient-to-r from-blue-600 to-pink-500 text-transparent bg-clip-text">Hi, {users.fullName} </h2>
+                                            <h2 className="font-bold text-3xl w-max pb-2 bg-gradient-to-r from-blue-600 to-pink-500 text-transparent bg-clip-text">Hi, {user?.fullName} </h2>
                                             <h4 className="font-bold text-2xl text-gray-100 dark:text-slate-100">What can i do for you ?</h4>
                                         </div>
                                         <div className="flex flex-col gap-6">

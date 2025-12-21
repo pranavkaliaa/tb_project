@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useContext } from "react";
 import { useState,useEffect } from "react";
 import { Link } from "react-router";
 import Layout from "@/layout/app";
@@ -9,10 +9,11 @@ import { ColorPalette, Document, Message } from "@/components/icons";
 import RecentDocument from "./RecentDocument";
 import UsageOverviewChart from "./UsageOverviewChart";
 import TemplatesList from "./TemplatesList";
-import {getProfile,countGeneratedImages,getChats,countTranslations } from "../../../services/api";
+import {countGeneratedImages,getChats,countTranslations } from "../../../services/api";
+import { AuthContext } from "../../../context/AuthContext";
 
 function Home() {
-    const [user,setUser] = useState(' ');
+    const {user} = useContext(AuthContext);
     const [error,setError] = useState(null);
     const [loading,setLoading] = useState(false);
     const [imageCount,setImageCount] = useState(0);
@@ -23,14 +24,13 @@ function Home() {
         const fetchDashboardData = async () => {
             try {
                 // Fetch all data in parallel for better performance
-                const [userData,imagesData, chatsData ,translationsData
+                const [imagesData, chatsData ,translationsData
                 ] = await Promise.all([
-                    getProfile(),
                     countGeneratedImages(),
                     getChats(),
                     countTranslations()
                 ]);
-                setUser(userData.data);
+
                 setImageCount(imagesData.data.image_count);
                 setChatCount(chatsData.data.length);
                 setTranslationCount(translationsData.data.translation_count);
@@ -80,7 +80,7 @@ function Home() {
                                             Welcome to Tedrik Bairn
                                         </h6>
                                         <div className="font-bold text-3xl text-center  text-white mt-4">
-                                            {user.fullName}
+                                            {user?.fullName}
                                         </div>
                                     </div>
                                     {/* <div className="flex gap-x-6 mt-4">

@@ -14,10 +14,10 @@ import {
 
 
 function ProfileDropdown() {
-     const [users,setUsers] = useState(' ');
+     
     const [Newerror,setNewError] = useState(null);
     const navigate = useNavigate();
-    const { setIsAuthenticated } = useContext(AuthContext);
+    const { setIsAuthenticated,user } = useContext(AuthContext);
 
     const handleLogout = async () => {
     await logoutUser();
@@ -25,24 +25,13 @@ function ProfileDropdown() {
     navigate('/', { replace: true }); // Replace history
     };
     
-    useEffect(()=>{
-         const getUsers = async () => {
-          try {
-            const usersData = await getProfile(); // Call the imported function
-            setUsers(usersData.data);
-            // console.log(users);
-          } catch (err) {
-            setNewError(err.message); 
-        }
-    }
-        getUsers();
-    },[]);
+   
     
     
   return (
     <Menu>
         <MenuButton className="inline-flex h-8 w-8 rounded-full overflow-hidden outline-2 outline-offset-2 outline-slate-300 dark:outline-slate-700">
-            <img src={users.profile_picture_url} alt="" />
+            <img src={user?.profile_picture_url} alt="" />
         </MenuButton>
         <Transition
             enter="transition duration-100 ease-out"
@@ -56,13 +45,13 @@ function ProfileDropdown() {
                 <div className="p-4 flex items-center">
                     <div className="inline-flex shrink-0 h-10 w-10 rounded-full overflow-hidden outline-2 outline-offset-2 outline-slate-300 dark:outline-slate-700">
                         <img
-                           src={users.profile_picture_url}
+                           src={user?.profile_picture_url}
                             alt=""
                         />
                     </div>
                     <div className="ms-4">
                         <h6 className="text-xs font-bold text-white dark:text-white -mt-0.5">
-                            {users.fullName}
+                            {user?.fullName}
                         </h6>
                         {/* <span className="text-[10px] font-bold px-2 py-0.5 rounded-full text-blue-500 bg-blue-100 dark:bg-blue-950">
                             Balance $18.89

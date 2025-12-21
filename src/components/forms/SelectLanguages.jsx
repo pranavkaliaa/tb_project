@@ -42,7 +42,7 @@ function SelectLanguages({language,onLanguageChange}){
     gap: "8px",
     padding: "10px",
      gridTemplateRows: "repeat(10, 1fr)",
-maxHeight: "500px",
+maxHeight: "400px",
  backgroundColor:"#6A4262",
       border: "1px solid #F75384",
   }),
@@ -74,9 +74,9 @@ input: (base) => ({
   }),
 };
     return(
-  <div className="relative  py-5 xs:py-7 w-full h-full lg:basis-3/4 border-b lg:border-b-0  border-slate-200 dark:border-slate-800">
+  <div className="relative  py-5 xs:py-7 w-full h-full lg:basis-3/4 border-b lg:border-b-0  border-slate-200 dark:border-slate-800 overflow:auto">
                              <div className="absolute w-full h-full bg-[#6A4262] "></div>
-                                    <div className="flex flex-col gap-2 ">
+                                    <div className=" flex flex-col gap-2 ">
                                         
                                         <Select
                                         

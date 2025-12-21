@@ -119,6 +119,7 @@ function BookTranslator(){
 const SELECT_ALL_OPTION = {
   value: "__all__",
   label: "Select All Languages",
+   isFirst: true
 };
 
 const allOptions = [SELECT_ALL_OPTION, ...options];
@@ -350,7 +351,13 @@ const customStyles = {
     border: "2px solid #F75384",
     borderRadius: "6px",
     cursor: "pointer",
-    backgroundColor: state.isSelected ? "#4b2544" : state.isFocused ? "#6A4262" : "#321236",
+    background: state.data?.isFirst
+    ? "linear-gradient(120deg, #F75384, #fa9a92)"
+    : state.isSelected
+    ? "#4b2544"
+    : state.isFocused
+    ? "#6A4262"
+    : "#321236",
     color: "white",
     justifyContent: "flex-start", // so checkbox + label align left
   }),
