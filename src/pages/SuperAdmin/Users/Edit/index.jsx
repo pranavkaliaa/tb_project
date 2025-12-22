@@ -17,14 +17,14 @@ import { Card, Label ,Input,Select,Button} from "../../../../components";
 
 import language from "@/store/language";
 import country from "@/store/country";
-import {getAllUsersForAdmin,updateUserByAdmin} from "@/services/api.js"
+import {getAllUsersForAdmin,updateUserByAdmin,resetUserPasswordByAdmin} from "@/services/api.js"
 
 
 import { ArrowLeftIcon } from "@heroicons/react/24/outline";
 
 const userStatus = [
-    { name: "Active" },
-    { name: "Banned" },
+    { name: "active" },
+    { name: "banned" },
 ];
 
 
@@ -45,11 +45,14 @@ const [loading,setLoading] = useState(true);
 
 
  const [selectedStatus, setSelectedStatus] = useState(
-        singleUser[0]?.status === "active" ? userStatus[0] : userStatus[1]
+        singleUser[0]?.status === "banned" ? userStatus[1] : userStatus[0]
     );
 const [fullName,setFullName] = useState(singleUser[0]?.name);
 const [email,setEmail] = useState(singleUser[0]?.email);
 const [phoneNo,setPhoneNo] = useState(singleUser[0]?.phoneNo);
+
+const [password,setPassword] = useState("");
+const [confirmPassword,setConfirmPassword] = useState("");  
 
 useEffect(() => {
         const fetchAllUsers = async () => {
@@ -77,6 +80,20 @@ console.log("User updated successfully:", res.data);
         console.error("Error updating user:", err);
     }
  
+}
+
+const handlePasswordChange = async (e) => {
+    e.preventDefault();
+    if (password !== confirmPassword) {
+        alert("Passwords do not match!");
+        return;
+    }
+    try {
+        const res = await resetUserPasswordByAdmin(userId,password);
+        console.log("Password reset successfully:",  res.data);
+    }   catch (err) {
+        console.error("Error resetting password:", err);
+    }
 }
 
     // const statusIndex = userStatus.findIndex((object) => {
@@ -310,6 +327,7 @@ console.log("User updated successfully:", res.data);
                             </div>
                         </div>
                         <div className="px-6 pt-4 pb-5">
+                            <form onSubmit={handlePasswordChange}>
                             <div className="w-full xl:w-2/3 mb-2">
                                 <h2 className="text-xl font-bold text-gray-200 dark:text-white mb-2">
                                     Reset Password
@@ -323,6 +341,8 @@ console.log("User updated successfully:", res.data);
                                     the user's password!
                                 </p>
                             </div>
+                            <Button type="submit" onClick={handlePasswordChange} className="bg-gradient-to-r from-[#F75384] text-white  to-[#fa9a92]">
+                                        Update Profile</Button>
                             <div className="flex flex-wrap items-center -mx-3">
                                 <div className="w-full lg:w-1/2 xl:w-2/5 px-3">
                                     <div className="py-2">
@@ -335,7 +355,8 @@ console.log("User updated successfully:", res.data);
                                         <Input
                                             defaultValue=""
                                             id="newPassword"
-                                            type="password"
+                                            
+                                            onChange={(e) => setPassword(e.target.value)}
                                         />
                                     </div>
                                 </div>
@@ -350,7 +371,8 @@ console.log("User updated successfully:", res.data);
                                         <Input
                                             defaultValue=""
                                             id="confirmPassword"
-                                            type="password"
+                                            
+                                            onChange={(e) => setConfirmPassword(e.target.value)}
                                         />
                                     </div>
                                 </div>
@@ -360,6 +382,7 @@ console.log("User updated successfully:", res.data);
                                     </Button>
                                 </div>
                             </div>
+                            </form>
                         </div>
                         </form>
                     </Card>

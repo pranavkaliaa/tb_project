@@ -93,6 +93,9 @@ class UserAdminUpdate(BaseModel):
     phoneNo: Optional[str] = None
     status: Optional[str] = None
 
+class AdminResetPasswordRequest(BaseModel):
+    new_password: str
+
 #translation 
 class TranslateTextRequest(BaseModel):
     """Request model for translating raw text."""

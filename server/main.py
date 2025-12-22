@@ -25,7 +25,7 @@ import smtplib
 #google imports
 from google.cloud import storage
 from google.api_core import exceptions as gcp_exceptions
-from models import UserInDB, UserCreate, TokenData,ChatCreate,MessageRequest,TableData,FileUploadResponse,IngestTextRequest,UserSelectionResponse,UserListResponse,PasswordChangeRequest,ForgotPasswordRequest,ResetPasswordRequest,UserUpdate,UserAdminUpdate
+from models import UserInDB, UserCreate, TokenData,ChatCreate,MessageRequest,TableData,FileUploadResponse,IngestTextRequest,UserSelectionResponse,UserListResponse,PasswordChangeRequest,ForgotPasswordRequest,ResetPasswordRequest,UserUpdate,UserAdminUpdate,AdminResetPasswordRequest
 
 from services.vector_store_handler import ingest_content_to_mongo
 from langchain_handler import  generate_title, stream_llm_response,run_translation_workflow_streaming,run_realtime_text_translation
@@ -961,6 +961,48 @@ async def update_user_details_by_admin(
         if isinstance(e, HTTPException):
             raise e
         raise HTTPException(status_code=500, detail="Failed to update user details")
+
+@app.patch("/api/superadmin/users/{user_id}/reset-password")
+async def admin_reset_password(
+    user_id: str,
+    password_data: AdminResetPasswordRequest,
+    current_admin: UserInDB = Depends(get_current_superadmin_user)
+):
+    """
+    Superadmin endpoint to force reset a user's password.
+    """
+    if not db.db_connected:
+        raise HTTPException(status_code=503, detail="Database not connected.")
+
+    try:
+        user_oid = ObjectId(user_id)
+        
+        # 1. Check if user exists
+        user = await db.user_collection.find_one({"_id": user_oid})
+        if not user:
+            raise HTTPException(status_code=404, detail="User not found")
+
+        # 2. Hash the new password
+        hashed_password_bytes = await asyncio.to_thread(
+            bcrypt.hashpw, 
+            password_data.new_password.encode('utf-8'), 
+            bcrypt.gensalt()
+        )
+        hashed_password = hashed_password_bytes.decode('utf-8')
+
+        # 3. Update the password in DB
+        await db.user_collection.update_one(
+            {"_id": user_oid},
+            {"$set": {"password": hashed_password}}
+        )
+
+        return {"message": "User password has been reset successfully."}
+
+    except InvalidId:
+        raise HTTPException(status_code=400, detail="Invalid User ID format")
+    except Exception as e:
+        print(f"❌ Error resetting password: {e}")
+        raise HTTPException(status_code=500, detail="Failed to reset password")
 
 @app.post('/api/register')
 async def register(user_data: UserCreate):

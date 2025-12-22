@@ -472,6 +472,13 @@ export const getAllUsersForAdmin = () => api.get('/api/superadmin/users');
 export const updateUserByAdmin = (userId, dataToUpdate) => {
   return api.patch(`/api/superadmin/users/${userId}`, dataToUpdate);
 };
+
+export const resetUserPasswordByAdmin = (userId, newPassword) => {
+  return api.patch(`/api/superadmin/users/${userId}/reset-password`, { 
+    new_password: newPassword 
+  });
+};
+
 // export const updateUserFCMToken = async (fcmToken) => {
 //   try {
 //     const response = await api.post('/api/user/update-fcm-token', {
