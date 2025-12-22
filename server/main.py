@@ -25,7 +25,7 @@ import smtplib
 #google imports
 from google.cloud import storage
 from google.api_core import exceptions as gcp_exceptions
-from models import UserInDB, UserCreate, TokenData,ChatCreate,MessageRequest,TableData,FileUploadResponse,IngestTextRequest,UserSelectionResponse,UserListResponse,PasswordChangeRequest,ForgotPasswordRequest,ResetPasswordRequest,UserUpdate
+from models import UserInDB, UserCreate, TokenData,ChatCreate,MessageRequest,TableData,FileUploadResponse,IngestTextRequest,UserSelectionResponse,UserListResponse,PasswordChangeRequest,ForgotPasswordRequest,ResetPasswordRequest,UserUpdate,UserAdminUpdate
 
 from services.vector_store_handler import ingest_content_to_mongo
 from langchain_handler import  generate_title, stream_llm_response,run_translation_workflow_streaming,run_realtime_text_translation
@@ -228,6 +228,7 @@ async def get_current_user(request: Request) -> UserInDB:
         profile_picture_url=user_data.get("profile_picture_url"),
         phoneNo=user_data.get("phoneNo"),
         country=user_data.get("country"),
+        status=user_data.get("status")
         )
 
 def send_password_reset_email(email: str, token: str):
@@ -795,7 +796,7 @@ def serialize_user_for_admin_list(user_doc):
         "role": user_doc["role"],
         "joined": user_doc.get("created_at"),
         "avatar": user_doc.get("profile_picture_url") or "https://storage.googleapis.com/tb-profile-pics/default_pic/default_pic.jpg",
-        "status": "active" # Assuming all registered users are active
+        "status": user_doc.get("status", "active") # Assuming all registered users are active
     }
 
 #superadmin api endpoints
@@ -885,7 +886,7 @@ async def get_all_users_selection(
     try:
         users_cursor = db.user_collection.find(
             {"role": {"$ne": "superadmin"}},
-            {"_id": 1, "fullName": 1, "email": 1, "role": 1,"organization_name":1} # Projection
+            {"_id": 1, "fullName": 1, "email": 1, "role": 1,"organization_name":1,"status":1} # Projection
         )
         users_list = [
             {
@@ -893,7 +894,8 @@ async def get_all_users_selection(
                 "fullName": user.get("fullName"),
                 "email": user.get("email"),
                 "role": user.get("role"),
-                "organization_name": user.get("organization_name")
+                "organization_name": user.get("organization_name"),
+                "status": user.get("status")
             }
             async for user in users_cursor
         ]
@@ -901,6 +903,64 @@ async def get_all_users_selection(
     except Exception as e:
         print(f"❌ Error fetching all users for selection: {e}")
         raise HTTPException(status_code=500, detail="Could not retrieve user list for notifications.")
+
+@app.patch("/api/superadmin/users/{user_id}")
+async def update_user_details_by_admin(
+    user_id: str,
+    user_data: UserAdminUpdate,
+    current_admin: UserInDB = Depends(get_current_superadmin_user)
+):
+    """
+    Superadmin endpoint to update any user details including status.
+    """
+    if not db.db_connected:
+        raise HTTPException(status_code=503, detail="Database not connected.")
+
+    try:
+        user_oid = ObjectId(user_id)
+        
+        # 1. Check if user exists
+        existing_user = await db.user_collection.find_one({"_id": user_oid})
+        if not existing_user:
+            raise HTTPException(status_code=404, detail="User not found")
+
+        # 2. Filter out None values from the request
+        update_fields = {k: v for k, v in user_data.model_dump().items() if v is not None}
+
+        if not update_fields:
+            raise HTTPException(status_code=400, detail="No fields provided for update")
+
+        # 3. Special Check: If email is being changed, ensure it's not taken by another user
+        if "email" in update_fields:
+            email_check = await db.user_collection.find_one({
+                "email": update_fields["email"],
+                "_id": {"$ne": user_oid} # Exclude the current user from check
+            })
+            if email_check:
+                raise HTTPException(status_code=409, detail="Email is already in use by another user.")
+
+        # 4. Special Check: Validate status if present
+        if "status" in update_fields:
+            if update_fields["status"].lower() not in ["active", "banned"]:
+                raise HTTPException(status_code=400, detail="Status must be 'active' or 'banned'")
+            update_fields["status"] = update_fields["status"].lower()
+
+        # 5. Perform the update
+        await db.user_collection.update_one(
+            {"_id": user_oid},
+            {"$set": update_fields}
+        )
+
+        return {"message": "User details updated successfully"}
+
+    except InvalidId:
+        raise HTTPException(status_code=400, detail="Invalid User ID format")
+    except Exception as e:
+        print(f"❌ Error updating user: {e}")
+        # Re-raise HTTP exceptions so they return the correct code
+        if isinstance(e, HTTPException):
+            raise e
+        raise HTTPException(status_code=500, detail="Failed to update user details")
 
 @app.post('/api/register')
 async def register(user_data: UserCreate):
@@ -920,7 +980,8 @@ async def register(user_data: UserCreate):
         'created_at': datetime.utcnow(),
         'profile_picture_url': user_data.profile_picture_url,
         'phoneNo': user_data.phoneNo,
-        'country': user_data.country
+        'country': user_data.country,
+        'status':'active'
     }
 
     await db.user_collection.insert_one(user_document)
@@ -941,6 +1002,16 @@ async def login(request: Request):
 
     user = await db.user_collection.find_one({'email': email})
     if user:
+        # --- NEW CODE START: Check if user is banned ---
+        # Default to 'active' if status field doesn't exist yet
+        user_status = user.get("status", "active") 
+        if user_status == "banned":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN, 
+                detail="Your account has been banned. Please contact the administrator."
+            )
+        # --- NEW CODE END ---
+
         # Use asyncio.to_thread for CPU-bound bcrypt operation
         is_password_correct = await asyncio.to_thread(
             bcrypt.checkpw, password.encode('utf-8'), user['password'].encode('utf-8')

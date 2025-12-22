@@ -39,7 +39,7 @@ api.interceptors.response.use(
       // 3. Redirect the user to the login page.
       // We use window.location.href to force a full page reload, which clears
       // any other user state you might have (in Context, Redux, etc.)
-      window.location.href = '/';
+      window.location.href = '/login';
     }
 
     // For all other errors, just pass them along
@@ -468,6 +468,10 @@ export const changePassword = (passwordData)=> api.post('/api/user/change-passwo
 export const getSuperAdminDashboardStats = () => api.get('/api/superadmin/dashboard-stats');
 export const getAllUsersForAdmin = () => api.get('/api/superadmin/users');
 
+// Updates any user details (Name, Email, Phone, Status)
+export const updateUserByAdmin = (userId, dataToUpdate) => {
+  return api.patch(`/api/superadmin/users/${userId}`, dataToUpdate);
+};
 // export const updateUserFCMToken = async (fcmToken) => {
 //   try {
 //     const response = await api.post('/api/user/update-fcm-token', {

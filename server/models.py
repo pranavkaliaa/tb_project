@@ -10,6 +10,7 @@ class UserCreate(BaseModel):
     profile_picture_url: Optional[str] = None
     phoneNo: Optional[str] = None
     country: Optional[str] = None
+    status: Optional[str] = None
 
 
 class UserInDB(BaseModel):
@@ -20,6 +21,7 @@ class UserInDB(BaseModel):
     profile_picture_url: Optional[str] = None
     phoneNo: Optional[str] = None
     country: Optional[str] = None
+    status: Optional[str] = None
 
 class UserUpdate(BaseModel):
     fullName: Optional[str] = None
@@ -79,9 +81,17 @@ class UserListResponse(BaseModel):
     name: str  # Corresponds to fullName
     email: EmailStr
     role: str
+    phoneNo: Optional[str] = None
     avatar: Optional[str] = None # Corresponds to profile_picture_url
     joined: datetime # Corresponds to created_at
     status: Optional[str] = None # e.g., 'active'
+
+class UserAdminUpdate(BaseModel):
+    name: Optional[str] = None
+    email: Optional[EmailStr] = None
+    country: Optional[str] = None
+    phoneNo: Optional[str] = None
+    status: Optional[str] = None
 
 #translation 
 class TranslateTextRequest(BaseModel):

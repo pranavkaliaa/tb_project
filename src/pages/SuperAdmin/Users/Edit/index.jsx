@@ -17,7 +17,7 @@ import { Card, Label ,Input,Select,Button} from "../../../../components";
 
 import language from "@/store/language";
 import country from "@/store/country";
-import {getAllUsersForAdmin} from "@/services/api.js"
+import {getAllUsersForAdmin,updateUserByAdmin} from "@/services/api.js"
 
 
 import { ArrowLeftIcon } from "@heroicons/react/24/outline";
@@ -27,15 +27,30 @@ const userStatus = [
     { name: "Banned" },
 ];
 
-const userPlan = [{ name: "Free" }, { name: "Strater" }, { name: "Premium" }];
 
-const role = [{name:"User"},{name:"Admin"}];
+
+
+
+
 
 
 
 function UserEdit() {
+  const { userId } = useParams();
 const [users,setUsers] =  useState([]);
 const [loading,setLoading] = useState(true);
+    const singleUser = users.filter((user) => user.id === userId);
+    console.log(singleUser);
+
+
+
+ const [selectedStatus, setSelectedStatus] = useState(
+        singleUser[0]?.status === "active" ? userStatus[0] : userStatus[1]
+    );
+const [fullName,setFullName] = useState(singleUser[0]?.name);
+const [email,setEmail] = useState(singleUser[0]?.email);
+const [phoneNo,setPhoneNo] = useState(singleUser[0]?.phoneNo);
+
 useEffect(() => {
         const fetchAllUsers = async () => {
             try {
@@ -53,10 +68,16 @@ useEffect(() => {
         fetchAllUsers();
     }, []);
 
-    const { userId } = useParams();
-
-    const singleUser = users.filter((user) => user.id === userId);
-    console.log(singleUser);
+  const handleProfileChange = async (e) => {
+    e.preventDefault(); 
+    try{
+const res = await updateUserByAdmin(userId, { name: fullName, email: email, phoneNo: phoneNo , status: selectedStatus.name });
+console.log("User updated successfully:", res.data);
+    }catch(err){
+        console.error("Error updating user:", err);
+    }
+ 
+}
 
     // const statusIndex = userStatus.findIndex((object) => {
     //     return object.name.toLowerCase() === user.status.toLowerCase();
@@ -77,18 +98,15 @@ useEffect(() => {
     //     return object.name.toLowerCase() === user.plan.toLowerCase();
     // });
 
-    const [selectedStatus, setSelectedStatus] = useState(
-        userStatus[0]
-    );
-    // const [selectedLanguage, setSelectedLanguage] = useState(
+   
     //     language[languageIndex]
     // );
     // const [selectedCountry, setSelectedCountry] = useState(
     //     country[countryIndex]
     // );
-    const [selectedPlan, setSelectedPlan] = useState(userPlan[0]);
+    // const [selectedPlan, setSelectedPlan] = useState(userPlan[0]);
 
-    const [selectedRole,setSelectedRole] = useState(role[0]);
+    // const [selectedRole,setSelectedRole] = useState(role[0]);
 
     return (
         <Layout title={`Update - ${loading ? "": `${singleUser[0].name}`}`}>
@@ -125,6 +143,7 @@ useEffect(() => {
                        
                        {loading ? <p>Loading ....</p> :
                     <Card>
+                        <form onSubmit={handleProfileChange}>
                         <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800">
                             <h2 className="text-xl font-bold text-gray-100 dark:text-white">
                                 <span className="text-base text-gray-200 font-normal">
@@ -146,6 +165,7 @@ useEffect(() => {
                                         <Input
                                             disabled
                                             defaultValue={singleUser[0].id}
+                                            
                                             id="userid"
                                         />
                                     </div>
@@ -160,6 +180,7 @@ useEffect(() => {
                                         </Label>
                                         <Input
                                             defaultValue={singleUser[0].name}
+                                            onChange={(e) => setFullName(e.target.value)}
                                             id="username"
                                         />
                                     </div>
@@ -175,6 +196,7 @@ useEffect(() => {
                                         <Input
                                             defaultValue={singleUser[0].email}
                                             id="useremail"
+                                            onChange={(e) => setEmail(e.target.value)}
                                         />
                                     </div>
                                 </div>
@@ -189,6 +211,7 @@ useEffect(() => {
                                         <Input
                                             defaultValue={ singleUser[0]?.phoneNo || "N.A." }
                                             id="userphone"
+                                            onChange={(e) => setPhoneNo(e.target.value)}
                                         />
                                     </div>
                                 </div>
@@ -332,12 +355,13 @@ useEffect(() => {
                                     </div>
                                 </div>
                                 <div className="w-full px-3 pb-2 pt-4">
-                                    <Button className="bg-gradient-to-r from-[#F75384] text-white  to-[#fa9a92]">
+                                    <Button type="submit" onClick={handleProfileChange} className="bg-gradient-to-r from-[#F75384] text-white  to-[#fa9a92]">
                                         Update Profile
                                     </Button>
                                 </div>
                             </div>
                         </div>
+                        </form>
                     </Card>
 }
                 </Container>
