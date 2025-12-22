@@ -39,7 +39,7 @@ api.interceptors.response.use(
       // 3. Redirect the user to the login page.
       // We use window.location.href to force a full page reload, which clears
       // any other user state you might have (in Context, Redux, etc.)
-      window.location.href = '/login';
+      window.location.href = '/';
     }
 
     // For all other errors, just pass them along

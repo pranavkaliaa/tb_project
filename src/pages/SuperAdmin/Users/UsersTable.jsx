@@ -4,8 +4,10 @@ import { DataTable } from "@/components"; // Assuming this component works corre
 // import { getAllUsersForAdmin } from "@/services/api";
 // import countryList from "../../../store/country";
 import { createColumnHelper } from "@tanstack/react-table";
-import { PencilIcon, TrashIcon } from "@heroicons/react/24/outline";
+import { EyeIcon} from "@heroicons/react/24/outline";
 import { getAllUsersForAdmin } from "@/services/api";
+import { ButtonIcon } from "../../../components";
+
 
 // import { ButtonIcon } from "@/components";
 
@@ -94,24 +96,21 @@ const columns = [
             </span>
         )
     }),
-    // columnHelper.display({
-    //     id: "tableAction",
-    //     header: "",
-    //     cell: (info) => (
-    //         <ul className="flex justify-end gap-2">
-    //             <li>
-    //                 <button as="Link" to={`/ab-master-control/users/edit/${info.row.original.id}`} circle size="sm" className="bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-200 hover:bg-blue-600 hover:text-white hover:dark:bg-blue-600 hover:dark:text-white">
-    //                     <PencilIcon className="h-3 w-3" />
-    //                 </button>
-    //             </li>
-    //             <li>
-    //                 <button circle size="sm" className="bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-200 hover:bg-rose-600 hover:text-white hover:dark:bg-rose-600 hover:dark:text-white">
-    //                     <TrashIcon className="h-3 w-3" />
-    //                 </button>
-    //             </li>
-    //         </ul>
-    //     )
-    // }),
+    columnHelper.display({
+        id: "tableAction",
+        header: "",
+        cell: (info) => (
+            <ButtonIcon
+                                                            as="Link"   
+                                                            to={`/ab-master-control/users/edit/${info.row.original.id}`}
+                                                            circle
+                                                            size="sm"
+                                                            className="bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-white hover:bg-blue-600 hover:dark:bg-blue-600 hover:text-white"
+                                                        >
+                                                            <EyeIcon className="h-3 w-3" />
+                                                        </ButtonIcon>
+        )
+    }),
 ];
 
 
