@@ -33,6 +33,7 @@ import QuizGenerator from "../pages/App/Templates/Quiz";
 import SuperAdminDashboard from "@/pages/SuperAdmin/Dashboard";
 import UserList from "@/pages/SuperAdmin/Users";
 import SuperAdminProfilePage from "@/pages/SuperAdmin/SuperAdminProfile";
+import UserEdit from "@/pages/SuperAdmin/Users/Edit";
 
 
 
@@ -119,13 +120,14 @@ function Router() {
                         </Route>
                         
                           <Route path="ab-master-control">
-                            <Route path="dashboard" element={<SuperAdminDashboard/>} />
+                            <Route path="dashboard" element={<ProtectedRoute><SuperAdminDashboard/></ProtectedRoute>} />
                             <Route path="users">
-                                <Route index element={<UserList />} />
+                                <Route index element={<ProtectedRoute><UserList/></ProtectedRoute>} />
+                                  <Route path="edit/:userId" element={<ProtectedRoute><UserEdit /></ProtectedRoute>} />
                             </Route>
                             
                        
-                          <Route path="profile" element={<SuperAdminProfilePage />} />
+                          <Route path="profile" element={<ProtectedRoute><SuperAdminProfilePage/></ProtectedRoute>} />
                      
                         
                     </Route>

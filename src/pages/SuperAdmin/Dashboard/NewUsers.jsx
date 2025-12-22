@@ -1,11 +1,12 @@
 import React from "react";
 import { Link } from "react-router";
 import moment from "moment";
-import   Card  from "../../../components/ui/Card";
+import  Card  from "../../../components/ui/Card";
 import { EyeIcon } from "@heroicons/react/24/outline";
-import { Button } from "../../../components";
+import { Button,ButtonIcon } from "../../../components";
 import {getAllUsersForAdmin} from "@/services/api";
 import { useState, useEffect } from "react";
+import { Eye } from 'lucide-react';
 // import  users  from "@/store/users";
 // import { set } from "date-fns";
 function NewUsers() {
@@ -48,7 +49,7 @@ const [ users, setUsers] = useState([]);
                                     Joined At
                                 </th>
                                 <th className="text-start px-5 py-2">Status</th>
-                                {/* <th className="text-start px-5 py-2">Plan</th> */}
+                                <th className="text-start px-5 py-2"></th>
                                 
                             </tr>
                         </thead>
@@ -113,7 +114,18 @@ const [ users, setUsers] = useState([]);
                                                     {}
                                                 </span>
                                             </td>
-                                            
+                                            <td className="px-5 py-3 border-t border-slate-200 dark:border-slate-800">
+                                                <ButtonIcon
+                                                            as="Link"   
+                                                            to={`/ab-master-control/users/edit/${item.id}`}
+                                                            circle
+                                                            size="sm"
+                                                            className="bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-white hover:bg-blue-600 hover:dark:bg-blue-600 hover:text-white"
+                                                        >
+                                                            <EyeIcon className="h-3 w-3" />
+                                                        </ButtonIcon>
+
+                                            </td>
                                         </tr>
                                     );
                                 })

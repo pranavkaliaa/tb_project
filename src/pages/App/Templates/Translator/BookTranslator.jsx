@@ -70,6 +70,53 @@ function BookTranslator(){
   const [downloadFilename, setDownloadFilename] = useState(null); // ⬅️ ADD THIS
   const ws = useRef(null); 
   
+ const EXCEL_MIME =
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+  
+const pdfRadio = (
+  <div className="flex items-center">
+    <input
+      type="radio"
+      name="outputFormat"
+      value="pdf"
+      checked={outputFormat === "pdf"}
+      onChange={(e) => setOutputFormat(e.target.value)}
+      className="w-4 h-4 appearance-none border-2 rounded-full checked:bg-[#F75384]"
+    />
+    <span className="ml-2 text-gray-300">PDF</span>
+  </div>
+);
+
+const docxRadio = (
+  <div className="flex items-center">
+    <input
+      type="radio"
+      name="outputFormat"
+      value="docx"
+      checked={outputFormat === "docx"}
+      onChange={(e) => setOutputFormat(e.target.value)}
+      className="w-4 h-4 appearance-none border-2 rounded-full checked:bg-[#F75384]"
+    />
+    <span className="ml-2 text-gray-300">DOCX (Word)</span>
+  </div>
+);
+
+const xlsxRadio = (
+  <div className="flex items-center">
+    <input
+      type="radio"
+      name="outputFormat"
+      value="xlsx"
+      checked={outputFormat === "xlsx"}
+      onChange={(e) => setOutputFormat(e.target.value)}
+      className="w-4 h-4 appearance-none border-2 rounded-full checked:bg-[#F75384]"
+    />
+    <span className="ml-2 text-gray-300">XLSX (Excel)</span>
+  </div>
+);
+
+
   // Get the token (needed for the initial file upload)
 
 
@@ -164,6 +211,7 @@ const handleFileChange = (event) => {
         toast.error(`File is too large. Maximum size is ${MAX_FILE_SIZE_MB}MB.`);
         return;
       }
+      console.log(file);
       setUploadedFile(file);
       setInsertText(""); // Clear text input
       setActive(false); // De-focus text area
@@ -501,59 +549,16 @@ const customStyles = {
                                     <Label className="mb-2">
                                         <span className="text-lg text-white">Select Output Format</span>
                                      
+                                     
                                     </Label>
                                     <div className="flex flex-col sm:flex-row gap-4 mt-3">
-                                        <div className="flex items-center">
-                                            <input type="radio"
-                                                id="format-pdf"
-                                                name="outputFormat"
-                                                value="pdf"
-                                                checked={outputFormat === 'pdf'}
-                                                onChange={(e) => setOutputFormat(e.target.value)}
-                                             className="
-      w-4 h-4 rounded-full border-2 border-gray-400 
-      appearance-none cursor-pointer
-
-      checked:border-[#F75384] 
-      checked:bg-[#F75384]
-    "
-                                            />
-                                            <Label htmlFor="format-pdf" className="ml-2 cursor-pointer"><span className="text-gray-300">PDF</span></Label>
-                                        </div>
-                                        <div className="flex items-center">
-                                            <input type="radio"
-                                                id="format-docx"
-                                                name="outputFormat"
-                                                value="docx"
-                                                checked={outputFormat === 'docx'}
-                                                onChange={(e) => setOutputFormat(e.target.value)}
-                                                    className="
-      w-4 h-4 rounded-full border-2 border-gray-400 
-      appearance-none cursor-pointer
-
-      checked:border-[#F75384] 
-      checked:bg-[#F75384]
-    "
-                                            />
-                                            <Label htmlFor="format-docx" className="ml-2"><span className="text-gray-300">DOCX (Word)</span></Label>
-                                        </div>
-                                        <div className="flex items-center">
-                                            <input type="radio"
-                                                id="format-xlsx"
-                                                name="outputFormat"
-                                                value="xlsx"
-                                                checked={outputFormat === 'xlsx'}
-                                                onChange={(e) => setOutputFormat(e.target.value)}
-                                                  className="
-      w-4 h-4 rounded-full border-2 border-gray-400 
-      appearance-none cursor-pointer
-
-      checked:border-[#F75384] 
-      checked:bg-[#F75384]
-    "
-                                            />
-                                            <Label htmlFor="format-xlsx" className="ml-2"><span className="text-gray-300">XLSX (Excel)</span></Label>
-                                        </div>
+                                      {
+  !uploadedFile
+    ? <> {pdfRadio}{docxRadio}{xlsxRadio} </>
+    : uploadedFile.type === EXCEL_MIME
+    ? xlsxRadio
+    : <> {pdfRadio}{docxRadio} </>
+}
                                     </div>
                                 </div>
                                  
@@ -627,6 +632,7 @@ const customStyles = {
         </>
     )
 }
+
 
 export default BookTranslator;
 

@@ -3,7 +3,7 @@ import classNames from "classnames";
 
 function Label({ children, htmlFor, className }) {
     const compClass = classNames({
-        "inline-flex font-bold text-sm text-slate-600 dark:text-slate-200 cursor-pointer": true,
+        "inline-flex font-bold text-sm text-gray-300 dark:text-slate-200 cursor-pointer": true,
         [`${className}`]: className,
     });
     return (
