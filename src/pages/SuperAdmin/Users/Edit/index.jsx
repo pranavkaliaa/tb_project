@@ -342,7 +342,7 @@ const handlePasswordChange = async (e) => {
                                 </p>
                             </div>
                             <Button type="submit" onClick={handlePasswordChange} className="bg-gradient-to-r from-[#F75384] text-white  to-[#fa9a92]">
-                                        Update Profile</Button>
+                                        Update Password</Button>
                             <div className="flex flex-wrap items-center -mx-3">
                                 <div className="w-full lg:w-1/2 xl:w-2/5 px-3">
                                     <div className="py-2">

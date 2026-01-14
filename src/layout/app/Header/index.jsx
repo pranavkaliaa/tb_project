@@ -40,7 +40,7 @@ function Header({mobile, visibility, setVisibility, className,sidebarVisibility,
      localStorage.removeItem("authToken"); // optional, if you store token
   sessionStorage.removeItem("authToken");
     setIsAuthenticated(false); // Update global state
-    navigate('/login',{ replace: true }); // Replace history
+    navigate('/',{ replace: true }); // Replace history
     };
 
     return (

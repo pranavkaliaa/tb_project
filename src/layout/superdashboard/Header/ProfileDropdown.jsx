@@ -21,8 +21,10 @@ function ProfileDropdown() {
 
     const handleLogout = async () => {
     await logoutUser();
-    setIsAuthenticated(false); // Update global state
-    navigate('/', { replace: true }); // Replace history
+    setIsAuthenticated(false);
+     localStorage.removeItem("authToken"); // optional, if you store token
+  sessionStorage.removeItem("authToken"); // Update global state
+    window.location.href = '/'; // Replace history
     };
     
    
