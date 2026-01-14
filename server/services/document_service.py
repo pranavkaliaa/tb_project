@@ -31,8 +31,27 @@ class DocumentReplicaTranslator:
         self.translate_texts = translation_callback
     
     def is_rtl_language(self, lang_code: str) -> bool:
-        """Checks if the language code requires Right-to-Left formatting."""
-        return lang_code.endswith("_Arab") or lang_code.endswith("_Hebr")
+        """
+        Checks if the language code requires Right-to-Left formatting.
+        Supports both new ISO codes (ar, he) and legacy NLLB codes (_Arab).
+        """
+        # ISO codes for RTL languages supported by MADLAD
+        rtl_iso_codes = {
+            'ar',  # Arabic
+            'he',  # Hebrew
+            'ur',  # Urdu
+            'fa',  # Persian
+            'prs', # Dari
+            'ps',  # Pashto
+            'sd',  # Sindhi
+            'ug',  # Uyghur
+            'yi',  # Yiddish
+            'dv',  # Dhivehi
+            'ckb', # Central Kurdish (Sorani)
+            'ks'   # Kashmiri
+        }
+        
+        return (lang_code in rtl_iso_codes) or lang_code.endswith("_Arab") or lang_code.endswith("_Hebr")
 
     # =========================================================================
     # DOCX PROCESSING

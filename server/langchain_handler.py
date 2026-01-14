@@ -1,5 +1,7 @@
 import os
 import re
+import html
+import json
 from langchain_core.output_parsers import JsonOutputParser,StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
@@ -44,8 +46,124 @@ import nltk
 #language detection
 import fasttext
 
+from google.cloud import translate_v3 as translate
+from google.api_core.client_options import ClientOptions
+import functools
+
 PRETRAINED_MODEL_PATH = "lid.218e.bin"  # Ensure this file is in your root directory
 fasttext_model = None
+
+google_translate_client = None
+google_project_id = None
+google_creds_path = os.getenv("GOOGLE_APPLICATION_CREDENTIALS")
+
+try:
+    if google_creds_path and os.path.exists(google_creds_path):
+        google_translate_client = translate.TranslationServiceAsyncClient.from_service_account_json(google_creds_path)
+    
+        with open(google_creds_path, "r") as f:
+                creds = json.load(f)
+                google_project_id = creds.get("project_id")
+                print(f"Google Project ID: {google_project_id}")
+
+        print(f"✅ Google Translate Client Initialized")
+    else:
+        print("⚠️ Google Credentials not found. Google API disabled.")
+except Exception as e:
+    print(f"⚠️ Google Translate Client Failed: {e}")
+    google_translate_client = None
+
+
+GOOGLE_PRIORITY_LANGUAGES = {
+    # --- A ---
+    "afar": "aa",
+    "abkhaz": "ab",
+    "avar": "av",
+    "acholi": "ach",
+    "alur": "alz",
+    
+    # --- B ---
+    "baluchi": "bal",
+    "baoule'": "bci",
+    "batak toba": "bbc",
+    "buryat": "bua",
+    
+    # --- C ---
+    "chechen": "ce",
+    "chuukese": "chk",
+    "chuvash": "cv",
+    "crimean tatar (cyrillic)": "crh-Cyrl",  # Script-specific
+    
+    # --- D ---
+    "dhivehi": "dv",
+    "dombe": "dov",
+    "dyula": "dyu",
+    
+    # --- F ---
+    "fon": "fon",
+    
+    # --- G ---
+    "ga": "gaa",
+    
+    # --- H ---
+    "hakha chin": "cnh",
+    "hunsrik": "hrx",
+    
+    # --- J ---
+    "jamaican patois": "jam",
+    
+    # --- K ---
+    "kalaallisut": "kl",  # Greenlandic
+    "kapampangan": "pam",
+    "kiga": "cgg",
+    "kituba": "ktu",
+    "kokborok": "trp",
+    "komi": "kv",
+    "krio": "kri",
+    
+    # --- L ---
+    "luganda": "lg",
+    
+    # --- M ---
+    "mam": "mam",
+    "manx": "gv",
+    "marshallese": "mh",
+    "marwadi": "mwr",
+    "meadow mari": "chm",
+    
+    # --- N ---
+    "nahuati (eastern huasteca)": "nhe",
+    "ndau": "ndc",
+    "ndebele (south)": "nr",
+    "nepalbhasa (newari)": "new",
+    
+    # --- O ---
+    "ossetian": "os",
+    
+    # --- R ---
+    "romani": "rom",
+    
+    # --- S ---
+    "santali (latin)": "sat-Latn",    # Explicit script code
+    "santali (ol chiki)": "sat-Olck", # Explicit script code
+    "susu": "sus",
+    
+    # --- T ---
+    "tahitian": "ty",
+    "tiv": "tiv",
+    "tok pisin": "tpi",
+    "tongan": "to",
+    "tshiluba": "lua",
+    "tulu": "tcy",
+    "tuvan": "tyv",
+    
+    # --- U ---
+    "udmurt": "udm",
+    
+    # --- Z ---
+    "zapotec": "zap"
+}
+
 
 try:
     # We suppress warning logs from fasttext for cleaner output
@@ -58,54 +176,73 @@ try:
 except Exception as e:
     print(f"❌ Error loading FastText model: {e}")
 
-def detect_language_fasttext(text: str) -> str:
-    """
-    Detects language using FastText with a 'Script Mismatch Guard'.
-    If text is Latin-based but model predicts non-Latin (e.g., Chinese), it forces English.
-    """
-    if not fasttext_model:
+async def _detect_with_google_fallback(text: str) -> str:
+    if not google_translate_client or not google_project_id:
         return "eng_Latn"
-    
-    # 1. Clean the text: Remove newlines and excess whitespace
-    clean_text = text.replace("\n", " ").strip()
-    
-    # Safety: If text is too short, FastText guesses randomly. Default to English.
-    if not clean_text or len(clean_text) < 20:
-        return "eng_Latn"
-
+        
     try:
-        # 2. PRE-CHECK: Calculate "Latin Density"
-        # Count how many characters are A-Z (standard Latin alphabet)
-        latin_chars = sum(1 for c in clean_text if 'a' <= c.lower() <= 'z')
-        total_chars = len(clean_text)
+        parent = f"projects/{google_project_id}/locations/global"
+        response = await google_translate_client.detect_language(
+            parent=parent,
+            content=text[:1000], 
+            mime_type="text/plain"
+        )
         
-        # If > 50% of the text is Latin characters, we treat it as a Latin-script language
-        is_mostly_latin = (latin_chars / total_chars) > 0.5
-
-        # 3. Predict
-        prediction = fasttext_model.predict(clean_text, k=1)
-        label = prediction[0][0] # e.g., '__label__yue_Hant'
-        score = prediction[1][0] # e.g., 0.85
-        
-        lang_code = label.replace("__label__", "")
-        
-        # 4. SCRIPT MISMATCH GUARD (The Fix)
-        # If text is Latin-heavy, but prediction DOES NOT contain 'Latn' (e.g. yue_Hant, hin_Deva),
-        # then the model is hallucinating. Force English.
-        if is_mostly_latin and "Latn" not in lang_code:
-            print(f"⚠️ Correction: Text is Latin-based but detected '{lang_code}'. Defaulting to 'eng_Latn'.")
-            return "eng_Latn"
-
-        # 5. Confidence Threshold
-        # If the model is unsure (< 40% confidence), fallback to English
-        if score < 0.4:
-            return "eng_Latn"
+        if response.languages:
+            best_guess = response.languages[0].language_code
+            print(f"✅ Google Detected: {best_guess}")
+            return best_guess 
             
-        return lang_code
-
     except Exception as e:
-        print(f"⚠️ Language detection error: {e}")
+        print(f"❌ Google Detection API Failed: {e}")
+    
+    return "eng_Latn"
+
+async def detect_source_language(text: str) -> str:
+    """
+    Hybrid Detection:
+    1. Tries FastText (local, fast, supports 218 NLLB languages).
+    2. If FastText confidence is low (< 0.5) or results are inconclusive, falls back to Google API.
+    3. Returns either an NLLB code (e.g., 'hin_Deva') or an ISO code (e.g., 'hi', 'en').
+    """
+    clean_text = text.replace("\n", " ").strip()
+    if not clean_text or len(clean_text) < 5:
         return "eng_Latn"
+
+    if len(clean_text) < 50 and google_translate_client:
+        print(f"🔍 Text too short ({len(clean_text)} chars). Skipping FastText, using Google...")
+        return await _detect_with_google_fallback(clean_text)
+    
+    fasttext_code = "eng_Latn"
+    confidence = 0.0
+
+    # 1. Attempt FastText Detection
+    if fasttext_model:
+        try:
+            # Predict
+            prediction = fasttext_model.predict(clean_text, k=1)
+            label = prediction[0][0] 
+            score = prediction[1][0] 
+            fasttext_code = label.replace("__label__", "") # e.g. 'hin_Deva'
+            confidence = score
+            
+            # Heuristic: If text is mostly Latin but code is not Latin-script, force fallback
+            latin_chars = sum(1 for c in clean_text if 'a' <= c.lower() <= 'z')
+            is_mostly_latin = (latin_chars / len(clean_text)) > 0.5
+            if is_mostly_latin and "Latn" not in fasttext_code:
+                confidence = 0.0 
+                
+        except Exception as e:
+            print(f"⚠️ FastText error: {e}")
+            confidence = 0.0
+
+    # 2. Threshold Check: If High Confidence, use FastText
+    if confidence > 0.85:
+        return fasttext_code
+
+    # 3. Fallback to Google API (Catches languages outside lid.218e.bin)
+    print(f"🔍 Low confidence ({confidence:.2f}) for '{fasttext_code}'. Using Google Detect...")
+    return await _detect_with_google_fallback(clean_text)
 
 try:
     nltk.data.find('tokenizers/punkt')
@@ -489,324 +626,367 @@ api_client = httpx.AsyncClient(base_url=NLLB_SERVER_URL, headers= your_headers ,
 # You MUST expand this list for every language you support.
 # Find codes here: https://github.com/facebookresearch/flores/blob/main/flores200/README.md#languages-in-flores-200
 TARGET_LANGUAGE_CODE_MAP = {
-    "acehnese (arabic script)": "ace_Arab",
-    "acehnese (latin script)": "ace_Latn",
-    "mesopotamian arabic": "acm_Arab",
-    "ta’izzi-adeni arabic": "acq_Arab",
-    "tunisian arabic": "aeb_Arab",
-    "afrikaans": "afr_Latn",
-    "south levantine arabic": "ajp_Arab",
-    "akan": "aka_Latn",
-    "albanian": "als_Latn",
-    "amharic": "amh_Ethi",
-    "north levantine arabic": "apc_Arab",
-    "modern standard arabic": "arb_Arab",
-    "modern standard arabic (romanized)": "arb_Latn",
-    "najdi arabic": "ars_Arab",
-    "moroccan arabic": "ary_Arab",
-    "egyptian arabic": "arz_Arab",
-    "assamese": "asm_Beng",
-    "asturian": "ast_Latn",
-    "awadhi": "awa_Deva",
-    "central aymara": "ayr_Latn",
-    "south azerbaijani": "azb_Arab",
-    "north azerbaijani": "azj_Latn",
-    "bashkir": "bak_Cyrl",
-    "bambara": "bam_Latn",
-    "balinese": "ban_Latn",
-    "belarusian": "bel_Cyrl",
-    "bemba": "bem_Latn",
-    "bengali": "ben_Beng",
-    "bhojpuri": "bho_Deva",
-    "banjar (arabic script)": "bjn_Arab",
-    "banjar (latin script)": "bjn_Latn",
-    "standard tibetan": "bod_Tibt",
-    "bosnian": "bos_Latn",
-    "buginese": "bug_Latn",
-    "bulgarian": "bul_Cyrl",
-    "northern bai": "bzi_Latn",
-    "catalan": "cat_Latn",
-    "cebuano": "ceb_Latn",
-    "czech": "ces_Latn",
-    "chokwe": "cjk_Latn",
-    "central kurdish": "ckb_Arab",
-    "crimean tatar": "crh_Latn",
-    "welsh": "cym_Latn",
-    "danish": "dan_Latn",
-    "german": "deu_Latn",
-    "dinka": "din_Latn",
-    "dyula": "dyu_Latn",
-    "dzongkha": "dzo_Tibt",
-    "greek": "ell_Grek",
-    "english": "eng_Latn",
-    "esperanto": "epo_Latn",
-    "estonian": "est_Latn",
-    "basque": "eus_Latn",
-    "ewe": "ewe_Latn",
-    "faroese": "fao_Latn",
-    "fijian": "fij_Latn",
-    "finnish": "fin_Latn",
-    "fon": "fon_Latn",
-    "french": "fra_Latn",
-    "friulian": "fur_Latn",
-    "nigerian fulfulde": "fuv_Latn",
-    "west central oromo": "gaz_Latn",
-    "scottish gaelic": "gla_Latn",
-    "irish": "gle_Latn",
-    "galician": "glg_Latn",
-    "guarani": "grn_Latn",
-    "gujarati": "guj_Gujr",
-    "haitian creole": "hat_Latn",
-    "hausa": "hau_Latn",
-    "hebrew": "heb_Hebr",
-    "hindi": "hin_Deva",
-    "chhattisgarhi": "hne_Deva",
-    "croatian": "hrv_Latn",
-    "hungarian": "hun_Latn",
-    "armenian": "hye_Armn",
-    "igbo": "ibo_Latn",
-    "ilocano": "ilo_Latn",
-    "indonesian": "ind_Latn",
-    "icelandic": "isl_Latn",
-    "italian": "ita_Latn",
-    "javanese": "jav_Latn",
-    "japanese": "jpn_Jpan",
-    "kabyle": "kab_Latn",
-    "jingpho": "kac_Latn",
-    "kamba": "kam_Latn",
-    "kannada": "kan_Knda",
-    "kashmiri (arabic script)": "kas_Arab",
-    "kashmiri (devanagari script)": "kas_Deva",
-    "georgian": "kat_Geor",
-    "kazakh": "kaz_Cyrl",
-    "kabiye": "kbp_Latn",
-    "kabuverdianu": "kea_Latn",
-    "mongolian (cyrillic)": "khk_Cyrl",
-    "central khmer": "khm_Khmr",
-    "kikuyu": "kik_Latn",
-    "kinyarwanda": "kin_Latn",
-    "kyrgyz": "kir_Cyrl",
-    "kimbundu": "kmb_Latn",
-    "kurdish (northern)": "kmr_Latn",
-    "central kanuri (arabic script)": "knc_Arab",
-    "central kanuri (latin script)": "knc_Latn",
-    "kikongo": "kon_Latn",
-    "korean": "kor_Hang",
-    "lao": "lao_Laoo",
-    "latvian": "lav_Latn",
-    "ligurian": "lij_Latn",
-    "limburgish": "lim_Latn",
-    "lingala": "lin_Latn",
-    "lithuanian": "lit_Latn",
-    "lombard": "lmo_Latn",
-    "luba-kasai": "lua_Latn",
-    "ganda": "lug_Latn",
-    "luo": "luo_Latn",
-    "mizo": "lus_Latn",
-    "luxembourgish": "ltz_Latn",
-    "magahi": "mag_Deva",
-    "maithili": "mai_Deva",
-    "malayalam": "mal_Mlym",
-    "marathi": "mar_Deva",
-    "minangkabau (arabic script)": "min_Arab",
-    "minangkabau (latin script)": "min_Latn",
-    "macedonian": "mkd_Cyrl",
-    "maltese": "mlt_Latn",
-    "meiteilon (bengali script)": "mni_Beng",
-    "mossi": "mos_Latn",
-    "maori": "mri_Latn",
-    "burmese": "mya_Mymr",
-    "dutch": "nld_Latn",
-    "norwegian nynorsk": "nno_Latn",
-    "norwegian bokmål": "nob_Latn",
-    "nepali": "npi_Deva",
-    "northern sotho": "nso_Latn",
-    "nuer": "nus_Latn",
-    "nyanja": "nya_Latn",
-    "occitan": "oci_Latn",
-    "odia": "ory_Orya",
-    "pangasinan": "pag_Latn",
-    "pampanga": "pam_Latn",
-    "punjabi": "pan_Guru",
-    "papiamento": "pap_Latn",
-    "pashto": "pbt_Arab",
-    "persian": "pes_Arab",
-    "malagasy": "plt_Latn",
-    "polish": "pol_Latn",
-    "portuguese": "por_Latn",
-    "dari": "prs_Arab",
-    "ayacucho quechua": "quy_Latn",
-    "romanian": "ron_Latn",
-    "rundi": "run_Latn",
-    "russian": "rus_Cyrl",
-    "sango": "sag_Latn",
-    "sanskrit": "san_Deva",
-    "santali": "sat_Olck",
-    "sicilian": "scn_Latn",
-    "shan": "shn_Mymr",
-    "sinhala": "sin_Sinh",
-    "slovak": "slk_Latn",
-    "slovenian": "slv_Latn",
-    "samoan": "smo_Latn",
-    "shona": "sna_Latn",
-    "sindhi": "snd_Arab",
-    "somali": "som_Latn",
-    "southern sotho": "sot_Latn",
-    "spanish": "spa_Latn",
-    "sardinian": "srd_Latn",
-    "serbian": "srp_Cyrl",
-    "swati": "ssw_Latn",
-    "sundanese": "sun_Latn",
-    "swedish": "swe_Latn",
-    "swahili": "swh_Latn",
-    "silesian": "szl_Latn",
-    "tamil": "tam_Taml",
-    "tamasheq (latin script)": "taq_Latn",
-    "tamasheq (tifinagh script)": "taq_Tfng",
-    "tatar": "tat_Cyrl",
-    "telugu": "tel_Telu",
-    "tajik": "tgk_Cyrl",
-    "tagalog": "tgl_Latn",
-    "thai": "tha_Thai",
-    "tigrinya": "tir_Ethi",
-    "tok pisin": "tpi_Latn",
-    "tswana": "tsn_Latn",
-    "tsonga": "tso_Latn",
-    "turkmen": "tuk_Latn",
-    "tumbuka": "tum_Latn",
-    "turkish": "tur_Latn",
-    "twi": "twi_Latn",
-    "tamazight": "tzm_Tfng",
-    "uyghur": "uig_Arab",
-    "ukrainian": "ukr_Cyrl",
-    "umbundu": "umb_Latn",
-    "urdu": "urd_Arab",
-    "northern uzbek": "uzn_Latn",
-    "venetian": "vec_Latn",
-    "vietnamese": "vie_Latn",
-    "waray": "war_Latn",
-    "wolof": "wol_Latn",
-    "xhosa": "xho_Latn",
-    "eastern yiddish": "ydd_Hebr",
-    "yoruba": "yor_Latn",
-    "cantonese": "yue_Hant",
-    "chinese": "zho_Hans",
-    "malay": "zsm_Latn",
-    "zulu": "zul_Latn"
+"afar": "aa",
+"abkhaz": "ab",
+"acehnese": "ace",
+"acholi": "ach",
+"afrikaans": "af",
+"twi": "tw",
+"albanian": "sq",
+"alur": "alz",
+"amharic": "am",
+"arabic": "ar",
+"armenian": "hy",
+"assamese": "as",
+"avar": "av",
+"awadhi": "awa",
+"aymara": "ay",
+"azerbaijani": "az",
+"balinese": "ban",
+"baluchi": "bal",
+"bambara": "bm",
+"baoule'": "bci",
+"bashkir": "ba",
+"basque": "eu",
+"batak toba": "bbc",
+"belarusian": "be",
+"bemba": "bem",
+"bengali": "bn",
+"betawi": "bew",
+"bhojpuri": "bho",
+"bikol": "bik",
+"bosnian": "bs",
+"Batak Simalungun": "bts",
+"breton": "br",
+"Batak Karo": "btx",
+"bulgarian": "bg",
+"myanmar (burmese)": "my",
+"buryat": "bua",
+"cantonese": "yue",
+"catalan": "ca",
+"cebuano": "ceb",
+"chamorro": "ch",
+"chechen": "ce",
+"chichewa": "ny",
+"chinese simplified": "zh",
+"chinese traditional": "zh_Hant",
+"chuukese": "chk",
+"chuvash": "cv",
+"corsican": "co",
+"crimean tatar (cyrillic)": "crh",
+"crimean tatar (latin)": "crh_Latn",
+"croatian": "hr",
+"czech": "cs",
+"danish": "da",
+"dari": "prs",
+"dhivehi": "dv",
+"dinka": "din",
+"dogri": "doi",
+"dombe": "dov",
+"dutch": "nl",
+"dyula": "dyu",
+"dzongkha": "dz",
+"english": "en",
+"esperanto": "eo",
+"estonian": "et",
+"ewe": "ee",
+"faroese": "fo",
+"fijian": "fj",
+"filipino": "fil",
+"finnish": "fi",
+"fon": "fon",
+"french": "fr",
+"french (canada)": "fr_CA",
+"frisian": "fy",
+"friulian": "fur",
+"fulani": "ff",
+"ga": "gaa",
+"galician": "gl",
+"georgian": "ka",
+"german": "de",
+"greek": "el",
+"guarani": "gn",
+"gujarati": "gu",
+"haitian creole": "ht",
+"hakha chin": "cnh",
+"hausa": "ha",
+"hawaiian": "haw",
+"hebrew": "he",
+"hiligaynon": "hil",
+"hindi": "hi",
+"hmong": "hmn",
+"hungarian": "hu",
+"hunsrik": "hrx",
+"iban": "iba",
+"icelandic": "is",
+"igbo": "ig",
+"ilocano": "ilo",
+"indonesian": "id",
+"inuktut (latin)": "iu",
+"inuktut (syllabics)": "iu",
+"irish": "ga",
+"italian": "it",
+"jamaican patois": "jam",
+"japanese": "ja",
+"javanese": "jw",
+"jingpo": "kac",
+"kalaallisut": "kl",
+"kannada": "kn",
+"kanuri": "kr",
+"kapampangan": "pam",
+"kazakh": "kk",
+"khasi": "kha",
+"khmer": "km",
+"kiga": "cgg",
+"kikongo": "kg",
+"kinyarwanda": "rw",
+"kituba": "ktu",
+"kokborok": "trp",
+"komi": "kv",
+"konkani": "gom",
+"korean": "ko",
+"krio": "kri",
+"kurdish (kurmanji)": "ku",
+"kurdish (sorani)": "ckb",
+"kyrgyz": "ky",
+"lao": "lo",
+"latgalian": "ltg",
+"latin": "la",
+"latvian": "lv",
+"ligurian": "lij",
+"limburgish": "li",
+"lingala": "ln",
+"lithuanian": "lt",
+"lombard": "lmo",
+"luganda": "lg",
+"luo": "luo",
+"luxembourgish": "lb",
+"macedonian": "mk",
+"madurese": "mad",
+"maithili": "mai",
+"makassar": "mak",
+"malagasy": "mg",
+"malay": "ms",
+"malay (jawi)": "ms",
+"malayalam": "ml",
+"maltese": "mt",
+"mam": "mam",
+"manx": "gv",
+"maori": "mi",
+"marathi": "mr",
+"marshallese": "mh",
+"marwadi": "mwr",
+"mauritian creole": "mfe",
+"meadow mari": "chm",
+"meiteilon (manipuri)": "mni",
+"minang": "min",
+"mizo": "lus",
+"mongolian": "mn",
+"nahuati (eastern huasteca)": "nhe",
+"ndau": "ndc_ZW",
+"ndebele (south)": "nr",
+"nepalbhasa (newari)": "new",
+"nepali": "ne",
+"nko": "nqo",
+"norwegian": "nn",
+"nuer": "nus",
+"occitan": "oc",
+"odia (oriya)": "or",
+"oromo": "om",
+"ossetian": "os",
+"pangasinan": "pag",
+"papiamento": "pap",
+"pashto": "ps",
+"persian": "fa",
+"polish": "pl",
+"portuguese (brazil)": "pt",
+"portuguese (portugal)": "pt",
+"punjabi (gurmukhi)": "pa",
+"punjabi (shahmukhi)": "pa",
+"q'eqchi'": "kek",
+"quechua": "qu",
+"romani": "rom",
+"romanian": "ro",
+"rundi": "rn",
+"russian": "ru",
+"sami (north)": "se",
+"samoan": "sm",
+"sango": "sg",
+"sanskrit": "sa",
+"santali (latin)": "sat_latn",
+"santali (ol chiki)": "sat",
+"scots gaelic": "gd",
+"sepedi": "nso",
+"serbian": "sr",
+"sesotho": "st",
+"seychellois creole": "crs",
+"shan": "shn",
+"shona": "sn",
+"sicilian": "scn",
+"silesian": "szl",
+"sindhi": "sd",
+"sinhala": "si",
+"slovak": "sk",
+"slovenian": "sl",
+"somali": "so",
+"spanish": "es",
+"sundanese": "su",
+"susu": "sus",
+"swahili": "sw",
+"swati": "ss",
+"swedish": "sv",
+"tahitian": "ty",
+"tagalog": "fil",
+"tajik": "tg",
+"tamazight": "tzm",
+"tamazight (tifinagh)": "ber",
+"tamil": "ta",
+"tatar": "tt",
+"telugu": "te",
+"tetum": "tet",
+"thai": "th",
+"tibetan": "bo",
+"tigrinya": "ti",
+"tiv": "tiv",
+"tok pisin": "tpi",
+"tongan": "to",
+"tshiluba": "lua",
+"tsonga": "ts",
+"tswana": "tn",
+"tulu": "tcy",
+"tumbuka": "tum",
+"turkish": "tr",
+"turkmen": "tk",
+"tuvan": "tyv",
+"udmurt": "udm",
+"uyghur": "ug",
+"ukrainian": "uk",
+"urdu": "ur",
+"uzbek": "uz",
+"venda": "ve",
+"venetian": "vec",
+"vietnamese": "vi",
+"waray": "war",
+"welsh": "cy",
+"wolof": "wo",
+"xhosa": "xh",
+"yakut": "sah",
+"yiddish": "yi",
+"yoruba": "yo",
+"yucatec maya": "yua",
+"zapotec": "zap",
+"zulu": "zu",
+"Acehnese (Arabic)": "ace_Arab",
+"Saint Lucian Creole French": "acf",
+"Batak Angkola": "akb",
+"Aragonese": "an",
+"Old English": "ang",
+"Bulgarian (Latin)": "bg_Latn",
+"Banjar": "bjn",
+"Banjar (Arabic)": "bjn_Arab",
+"Buginese": "bug",
+"Belize Kriol English": "bzj",
+"Chuj": "cac",
+"Kaqchikel": "cak",
+"Chavacano": "cbk",
+"Greek (Latin)": "el_Latn",
+"Maasina Fulfulde": "ffm",
+"Arpitan": "frp",
+"Nigerian Fulfulde": "fuv",
+"Gagauz": "gag",
+"Ancient Greek": "grc",
+"Swiss German": "gsw",
+"Eastern Bolivian Guaraní": "gui",
+"Ngäbere": "gym",
+"Chhattisgarhi": "hne",
+"Ido": "io",
+"Kannada (Latin)": "kn_Latn",
+"Komi-Permyak": "koi",
+"Kanuri (Arabic)": "kr_Arab",
+"Kashmiri": "ks",
+"Kashmiri (Devanagari)": "ks_Deva",
+"Magahi": "mag",
+"Moksha": "mdf",
+"Kedah Malay": "meo",
+"Malay (Arabic)": "ms_Arab",
+"Sabah Malay": "msi",
+"Mirandese": "mwl",
+"Low German": "nds",
+"Low German (Netherlands)": "nds_NL",
+"Querétaro Otomi": "otq",
+"Huallaga Huánuco Quechua": "qub",
+"Kʼicheʼ": "quc",
+"South Bolivian Quechua": "quh",
+"Ayacucho Quechua": "quy",
+"Cañar Highland Quichua": "qxr",
+"Réunion Creole French": "rcf",
+"Romansh": "rm",
+"Russian (Latin)": "ru_Latn",
+"Sardinian": "sc",
+"Serbian (Latin)": "sh",
+"Sranan Tongo": "srn",
+"Tamil (Latin)": "ta_Latn",
+"Tamasheq": "taq",
+"Tamasheq (Tifinagh)": "taq_Tfng",
+"Tandroy-Mahafaly Malagasy": "tdx",
+"Wu Chinese": "wuu",
 }
 
 # 4. --- NEW: Map langdetect codes to NLLB codes ---
 # Maps langdetect's output (e.g., 'hi') to NLLB codes (e.g., 'hin_Deva')
-LANGDETECT_TO_NLLB_MAP = {
-    'af': 'afr_Latn',
-    'ak': 'aka_Latn',
-    'am': 'amh_Ethi',
-    'ar': 'arb_Arab',
-    'as': 'asm_Beng',
-    'az': 'azj_Latn',
-    'be': 'bel_Cyrl',
-    'bg': 'bul_Cyrl',
-    'bn': 'ben_Beng',
-    'bs': 'bos_Latn',
-    'ca': 'cat_Latn',
-    'cs': 'ces_Latn',
-    'cy': 'cym_Latn',
-    'da': 'dan_Latn',
-    'de': 'deu_Latn',
-    'el': 'ell_Grek',
-    'en': 'eng_Latn',
-    'eo': 'epo_Latn',
-    'es': 'spa_Latn',
-    'et': 'est_Latn',
-    'eu': 'eus_Latn',
-    'fa': 'pes_Arab',
-    'fi': 'fin_Latn',
-    'fo': 'fao_Latn',
-    'fr': 'fra_Latn',
-    'ga': 'gle_Latn',
-    'gl': 'glg_Latn',
-    'gu': 'guj_Gujr',
-    'ha': 'hau_Latn',
-    'he': 'heb_Hebr',
-    'hi': 'hin_Deva',
-    'hr': 'hrv_Latn',
-    'ht': 'hat_Latn',
-    'hu': 'hun_Latn',
-    'hy': 'hye_Armn',
-    'tk': 'tuk_Latn',
-    'id': 'ind_Latn',
-    'ig': 'ibo_Latn',
-    'is': 'isl_Latn',
-    'it': 'ita_Latn',
-    'ja': 'jpn_Jpan',
-    'jv': 'jav_Latn',
-    'ka': 'kat_Geor',
-    'kk': 'kaz_Cyrl',
-    'km': 'khm_Khmr',
-    'kn': 'kan_Knda',
-    'ko': 'kor_Hang',
-    'ku': 'kmr_Latn', # Kurdish (Northern)
-    'ky': 'kir_Cyrl',
-    'lb': 'ltz_Latn',
-    'lg': 'lug_Latn',
-    'lo': 'lao_Laoo',
-    'lt': 'lit_Latn',
-    'lv': 'lav_Latn',
-    'mg': 'plt_Latn',
-    'mk': 'mkd_Cyrl',
-    'ml': 'mal_Mlym',
-    'mn': 'khk_Cyrl',
-    'mr': 'mar_Deva',
-    'ms': 'zsm_Latn',
-    'mt': 'mlt_Latn',
-    'my': 'mya_Mymr',
-    'ne': 'npi_Deva',
-    'nl': 'nld_Latn',
-    'nn': 'nno_Latn',
-    'no': 'nob_Latn',
-    'ny': 'nya_Latn',
-    'or': 'ory_Orya',
-    'pa': 'pan_Guru',
-    'pl': 'pol_Latn',
-    'ps': 'pbt_Arab',
-    'pt': 'por_Latn',
-    'ro': 'ron_Latn',
-    'ru': 'rus_Cyrl',
-    'rw': 'kin_Latn',
-    'sd': 'snd_Arab',
-    'si': 'sin_Sinh',
-    'sk': 'slk_Latn',
-    'sl': 'slv_Latn',
-    'sm': 'smo_Latn',
-    'sn': 'sna_Latn',
-    'so': 'som_Latn',
-    'sq': 'als_Latn', # UPDATED: 'sq' maps to 'als_Latn' (Tosk Albanian) in FLORES-200
-    'sr': 'srp_Cyrl',
-    'ss': 'ssw_Latn',
-    'st': 'sot_Latn',
-    'su': 'sun_Latn',
-    'sv': 'swe_Latn',
-    'sw': 'swh_Latn',
-    'ta': 'tam_Taml',
-    'te': 'tel_Telu',
-    'tg': 'tgk_Cyrl',
-    'th': 'tha_Thai',
-    'ti': 'tir_Ethi',
-    'tl': 'tgl_Latn', # Tagalog
-    'tn': 'tsn_Latn',
-    'tr': 'tur_Latn',
-    'ts': 'tso_Latn',
-    'tt': 'tat_Cyrl',
-    'ug': 'uig_Arab',
-    'uk': 'ukr_Cyrl',
-    'ur': 'urd_Arab',
-    'uz': 'uzn_Latn',
-    'vi': 'vie_Latn',
-    'xh': 'xho_Latn',
-    'yi': 'ydd_Hebr',
-    'yo': 'yor_Latn',
-    'zh-cn': 'zho_Hans', # Chinese (Simplified) 
-    'zu': 'zul_Latn',
+NLLB_TO_MADLAD_MAP = {
+    "aar_Latn": "aa", "abk_Cyrl": "ab", "ace_Arab": "ace", "ace_Latn": "ace",
+    "als_Latn": "sq",
+    "amh_Ethi": "am", "arb_Arab": "ar", "hye_Armn": "hy", "asm_Beng": "as",
+    "ava_Cyrl": "ava", "awa_Deva": "awa", "ayr_Latn": "aym", "azb_Arab": "az",
+    "azj_Latn": "az", "bak_Cyrl": "ba", "bam_Latn": "bam", "ban_Latn": "ban",
+    "bel_Cyrl": "be", "bem_Latn": "bem", "ben_Beng": "bn", "bho_Deva": "bho",
+    "bjn_Arab": "bjn", "bjn_Latn": "bjn", "bod_Tibt": "bo", "bos_Latn": "bs",
+    "bug_Latn": "bug", "bul_Cyrl": "bg", "cat_Latn": "ca", "ceb_Latn": "ceb",
+    "ces_Latn": "cs","che_Cyrl": "che", "chv_Cyrl": "chv", "cjk_Latn": "cjk", "ckb_Arab": "ckb", "crh_Latn": "crh",
+    "cym_Latn": "cy", "dan_Latn": "da", "deu_Latn": "de", "dik_Latn": "din",
+    "dyu_Latn": "dyu", "dzo_Tibt": "dz", "ell_Grek": "el", "eng_Latn": "en",
+    "epo_Latn": "eo", "est_Latn": "et", "eus_Latn": "eu", "ewe_Latn": "ee",
+    "fao_Latn": "fo", "pes_Arab": "fa", "fij_Latn": "fj", "fin_Latn": "fi",
+    "fon_Latn": "fon", "fra_Latn": "fr", "fur_Latn": "fur", "fuv_Latn": "ff",
+    "gla_Latn": "gd", "gle_Latn": "ga", "glg_Latn": "gl", "grn_Latn": "gn",
+    "guj_Gujr": "gu", "hat_Latn": "ht", "hau_Latn": "ha", "heb_Hebr": "he",
+    "hin_Deva": "hi", "hne_Deva": "hne", "hrv_Latn": "hr", "hun_Latn": "hu",
+    "ibo_Latn": "ig", "ilo_Latn": "ilo", "ind_Latn": "id", "isl_Latn": "is",
+    "ita_Latn": "it", "jav_Latn": "jv", "jpn_Jpan": "ja", "kab_Latn": "kab",
+    "kac_Latn": "kac", "kam_Latn": "kam", "kan_Knda": "kn", "kas_Arab": "ks",
+    "kas_Deva": "ks", "kat_Geor": "ka", "kaz_Cyrl": "kk", "kbp_Latn": "kbp",
+    "kea_Latn": "kea", "khk_Cyrl": "mn", "khm_Khmr": "km", "kik_Latn": "ki",
+    "kin_Latn": "rw", "kir_Cyrl": "ky", "kmb_Latn": "kmb", "kmr_Latn": "ku",
+    "knc_Arab": "knc", "knc_Latn": "knc", "kon_Latn": "kg", "kor_Hang": "ko",
+    "lao_Laoo": "lo", "lij_Latn": "lij", "lim_Latn": "li", "lin_Latn": "ln",
+    "lit_Latn": "lt", "lmo_Latn": "lmo", "ltz_Latn": "lb", "lua_Latn": "lua",
+    "lug_Latn": "lg", "luo_Latn": "luo", "lus_Latn": "lus", "lvs_Latn": "lv",
+    "mag_Deva": "mag", "mai_Deva": "mai", "mal_Mlym": "ml", "mar_Deva": "mr",
+    "min_Arab": "min", "min_Latn": "min", "mkd_Cyrl": "mk", "mlt_Latn": "mt",
+    "mni_Beng": "mni", "mos_Latn": "mos", "mri_Latn": "mi", "mya_Mymr": "my",
+    "nld_Latn": "nl", "nno_Latn": "no", "nob_Latn": "no", "npi_Deva": "ne",
+    "nso_Latn": "nso", "nus_Latn": "nus", "nya_Latn": "ny", "oci_Latn": "oc",
+    "ory_Orya": "or", "pag_Latn": "pag", "pan_Guru": "pa", "pap_Latn": "pap",
+    "pbt_Arab": "ps", "plt_Latn": "mg", "pol_Latn": "pl", "por_Latn": "pt",
+    "prs_Arab": "prs", "quy_Latn": "qu", "ron_Latn": "ro", "run_Latn": "rn",
+    "rus_Cyrl": "ru", "sag_Latn": "sg", "san_Deva": "sa", "sat_Olck": "sat",
+    "scn_Latn": "scn", "shn_Mymr": "shn", "sin_Sinh": "si", "slk_Latn": "sk",
+    "slv_Latn": "sl", "smo_Latn": "sm", "sna_Latn": "sn", "snd_Arab": "sd",
+    "som_Latn": "so", "sot_Latn": "st", "spa_Latn": "es", "srd_Latn": "sc",
+    "srp_Cyrl": "sr", "ssw_Latn": "ss", "sun_Latn": "su", "swe_Latn": "sv",
+    "swh_Latn": "sw", "szl_Latn": "szl", "tam_Taml": "ta", "taq_Latn": "taq",
+    "taq_Tfng": "taq", "tat_Cyrl": "tt", "tel_Telu": "te", "tgk_Cyrl": "tg",
+    "tgl_Latn": "tl", "tha_Thai": "th", "tir_Ethi": "ti", "tpi_Latn": "tpi",
+    "tsn_Latn": "tn", "tso_Latn": "ts", "tuk_Latn": "tk", "tum_Latn": "tum",
+    "tur_Latn": "tr", "tzm_Tfng": "tzm", "uig_Arab": "ug", "ukr_Cyrl": "uk",
+    "umb_Latn": "umb", "urd_Arab": "ur", "uzn_Latn": "uz", "vec_Latn": "vec",
+    "vie_Latn": "vi", "war_Latn": "war", "wol_Latn": "wo", "xho_Latn": "xh",
+    "ydd_Hebr": "yi", "yor_Latn": "yo", "yue_Hant": "yue", "zho_Hans": "zh",
+    "zho_Hant": "zh", "zsm_Latn": "ms", "zul_Latn": "zu", 
+    # Arabic Dialects fallback
+    "acm_Arab": "ar", "acq_Arab": "ar", "aeb_Arab": "ar", "ajp_Arab": "ar",
+    "apc_Arab": "ar", "ars_Arab": "ar", "ary_Arab": "ar", "arz_Arab": "ar"
 }
 
 
@@ -832,6 +1012,44 @@ def _load_and_extract_text(file_path: str, content_type: str) -> str:
         print(f"❌ Error loading document {file_path}: {e}")
         raise
 
+
+async def _translate_with_google_api(text: str, target_lang_code: str,source_lang_code: str = None) -> str:
+    """
+    Executes Google Translation on a separate thread to avoid blocking.
+    """
+    if not google_translate_client or not google_project_id:
+        return f"[Error: Google Client not active] {text}"
+
+    try:
+        # 1. Define the Parent Path (Required for V3)
+        parent = f"projects/{google_project_id}/locations/global"
+
+        # 2. Build the Request
+        # Note: V3 uses 'mime_type' instead of format, and 'contents' list
+        request = translate.TranslateTextRequest(
+            parent=parent,
+            contents=[text],
+            mime_type="text/plain",  # Use "text/html" if you want to preserve tags
+            target_language_code=target_lang_code,
+            source_language_code=source_lang_code
+        )
+
+        # 3. Call API (Native Async - No Executor needed!)
+        response = await google_translate_client.translate_text(request=request)
+
+        # 4. Extract Result
+        # V3 returns a list of translations matching the input list
+        if response.translations:
+            return response.translations[0].translated_text
+        
+        return text
+
+    except Exception as e:
+        print(f"❌ Google V3 API Error for {target_lang_code}: {e}")
+        # Return error string so user knows it failed, or return original text
+        return f"[Google V3 Failed] {text}"
+
+GOOGLE_CODES_SET = set(GOOGLE_PRIORITY_LANGUAGES.values())
 
 async def _translate_text_task(
     lang: str, 
@@ -865,24 +1083,60 @@ async def _translate_text_task(
         # Return original text without calling the API (Saving time and cost)
         return (lang, chunk_index, chunk_content)
     # --- UPDATE END ---
-
+    normalized_lang_name = lang.lower().strip()
+    should_use_google = False
+    google_target_code = None
+    
+    # CHECK 1: Is this a Google-Priority Language?
+    if normalized_lang_name in GOOGLE_PRIORITY_LANGUAGES:
+        should_use_google = True
+        google_target_code = GOOGLE_PRIORITY_LANGUAGES[normalized_lang_name]
+        print(f"🔄 Routing '{lang}' to Google API (Code: {google_target_code})")
+    elif explicit_target_code and explicit_target_code in GOOGLE_CODES_SET:
+        should_use_google = True
+        google_target_code = explicit_target_code  
+        # Use semaphore for Google too if you want to limit concurrency, 
+        # though Google handles high concurrency better than your GPU.
+     
+    if should_use_google and google_target_code:
+        if "_" in source_nllb_code:
+            source_iso = NLLB_TO_MADLAD_MAP.get(source_nllb_code, "en")
+        else:
+            source_iso = source_nllb_code
+        async with semaphore:
+            translated_text = await _translate_with_google_api(
+                text=chunk_content, 
+                target_lang_code=google_target_code,
+                source_lang_code=source_iso
+            )    
+            return (lang, chunk_index, translated_text)
+        
     # 1. Get the NLLB code for the TARGET language
     if explicit_target_code:
         target_lang_code = explicit_target_code
     else:
         target_lang_code = TARGET_LANGUAGE_CODE_MAP.get(lang.lower())
-    
+        
+    print(target_lang_code)
     if not target_lang_code:
         print(f"❌ No language code found for '{lang}'. Skipping.")
         failed_text = f"[--- TRANSLATION FAILED: UNSUPPORTED LANGUAGE '{lang}' ---]"
         return (lang, chunk_index, failed_text)
+    
+    if "_" in source_nllb_code: 
+        # Convert NLLB (hin_Deva) -> ISO (hi) using your map
+        source_iso_code = NLLB_TO_MADLAD_MAP.get(source_nllb_code, "en")
+    else:
+        # It is already an ISO code (from Google fallback or Manual 'auto')
+        source_iso_code = source_nllb_code
 
     # 2. Prepare the request payload
     payload = {
         "text": chunk_content,
         "target_language_code": target_lang_code,
-        "source_language_code": source_nllb_code 
+        "source_language_code": source_iso_code 
     }
+    print(f"🚀 DEBUG GPU REQUEST: Language='{lang}' | TargetCode='{target_lang_code}' | SourceCode='{source_iso_code}'")
 
     # 3. Use the semaphore to limit concurrent requests
     async with semaphore:
@@ -903,77 +1157,6 @@ async def _translate_text_task(
             failed_text = f"[--- CHUNK {chunk_index+1} FAILED ---]\n{chunk_content}"
             return (lang, chunk_index, failed_text)
 
-async def _translate_text_streaming(
-    chunks: List[Document], 
-    target_languages: List[str], 
-    source_nllb_code: str  # <-- NEW: Receive detected source language
-) -> AsyncGenerator[Dict[str, Any], None]:
-    """
-    Translates all document chunks for all target languages in parallel.
-    This function calls the `_translate_text_task` helper to perform the work.
-    
-    It yields progress updates for the WebSocket connection.
-    """
-    if not NLLB_SERVER_URL:
-        print("❌ FATAL: NLLB_SERVER_URL is not set in your .env file.")
-        yield {"type": "error", "message": "Translation server is not configured."}
-        return
-
-    total_chunks = len(chunks)
-    total_tasks = total_chunks * len(target_languages)
-    
-    # This dictionary will store the translated chunks in the correct order
-    # e.g., translations['Hindi'][0] = "translated chunk 0"
-    translations = {lang: [None] * total_chunks for lang in target_languages}
-    
-    # Set how many requests to send to your GPU server at once.
-    # Start with a low number (like 5) and increase it if your server can handle more.
-    CONCURRENCY_LIMIT = 2
-    semaphore = asyncio.Semaphore(CONCURRENCY_LIMIT)
-
-    # 1. Create a list of all tasks to run
-    tasks = []
-    for lang in target_languages:
-        for chunk_index, chunk in enumerate(chunks):
-            tasks.append(
-                _translate_text_task(
-                    lang, 
-                    chunk.page_content, 
-                    chunk_index, 
-                    semaphore,
-                    source_nllb_code  # <-- NEW: Pass code to task
-                )
-            )
-
-    # 2. Execute tasks in parallel and yield progress as they complete
-    completed_tasks = 0
-    yield {
-        "type": "status", 
-        "message": f"Starting {total_tasks} translation tasks..."
-    }
-    
-    for task_future in asyncio.as_completed(tasks):
-        # Wait for the *next* task to finish, whichever one it is
-        lang, chunk_index, translated_text = await task_future
-        
-        # Store the result in the correct slot
-        translations[lang][chunk_index] = translated_text
-        
-        # Report progress back to the frontend
-        completed_tasks += 1
-        progress_percentage = completed_tasks / total_tasks
-        yield {
-            "type": "progress", 
-            "status": "Translating...", 
-            "value": progress_percentage, 
-            "message": f"Completed {completed_tasks}/{total_tasks} tasks"
-        }
-        
-    # 3. All tasks are done. Send the final results.
-    yield {"type": "status", "message": "All tasks complete. Assembling translations..."}
-    
-    # Send the final dictionary of chunk lists
-    yield {"type": "complete", "translations": translations}
 
 async def _translate_batch_texts(
     texts: List[str],
@@ -983,7 +1166,7 @@ async def _translate_batch_texts(
     """
     Bridge function called by the ReplicaTranslator to translate a list of paragraphs/cells.
     """
-    semaphore = asyncio.Semaphore(10) # Higher concurrency for small cells
+    semaphore = asyncio.Semaphore(2) # Higher concurrency for small cells
     tasks = []
     
     # We use a dummy lang name since we pass explicit code
@@ -1242,7 +1425,7 @@ async def run_translation_workflow_streaming(
             try:
                 text_for_detection_cleaned = re.sub(r'[0-9\W_]+', ' ', source_text_for_detection)
                 
-                detected_code = detect_language_fasttext(text_for_detection_cleaned)
+                detected_code = await detect_source_language(text_for_detection_cleaned)
                 source_nllb_code = detected_code
                 yield {"type": "status", "message": f"{detected_code}"}
             except:
@@ -1265,8 +1448,18 @@ async def run_translation_workflow_streaming(
             )
 
             for target_lang in target_languages:
-                target_code = TARGET_LANGUAGE_CODE_MAP.get(target_lang.lower())
+                lang_key = target_lang.lower().strip()
+            
+                # 1. PRIORITY: Check if it's a Google-specific language
+                if lang_key in GOOGLE_PRIORITY_LANGUAGES:
+                    target_code = GOOGLE_PRIORITY_LANGUAGES[lang_key]
+                else:
+                    # 2. FALLBACK: Check NLLB map
+                    target_code = TARGET_LANGUAGE_CODE_MAP.get(lang_key)
+
                 if not target_code:
+                    # Optional: Send an error status to frontend
+                    yield {"type": "error", "message": f"Unsupported language: {target_lang}"}
                     continue
                 
                 yield {"type": "status", "message": f"Processing {target_lang}..."}
@@ -1643,9 +1836,20 @@ async def run_realtime_text_translation(
         if source_language == "auto":
             try:
                 # Detect from first 500 chars
-                detected_code = detect_language_fasttext(text_content[:500]) 
+                detected_code = await detect_source_language(text_content[:500]) 
                 source_nllb_code = detected_code
-                yield {"type": "status", "message": f"Detected language: {detected_code}"}
+
+                iso_code = NLLB_TO_MADLAD_MAP.get(detected_code, detected_code)
+
+                readable_name = detected_code
+
+                found_name = next((name for name, code in TARGET_LANGUAGE_CODE_MAP.items() if code == iso_code), None)
+
+                if found_name:
+                    # Capitalize the name (e.g., "hindi" -> "Hindi")
+                    readable_name = found_name.title()
+
+                yield {"type": "status", "message": f"Detected language: {readable_name}"}
             except Exception as e:
                 print(f"Detection failed: {e}")
                 source_nllb_code = "eng_Latn"

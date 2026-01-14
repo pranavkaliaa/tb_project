@@ -52,9 +52,9 @@ setSelectedIndex2(targetLang === "Danish" ? 0 : 1);
 }, [sourceLang,targetLang]);
 
 const getLanguageNameFromCode = (code) => {
-      const found = data.find((l) => l.code === code);
-      return found ? found.name : code;
-  };
+  const found = data.find((l) => l.code.includes(code));
+  return found ? found.name : code;
+};
 
  
     useEffect(() => {
@@ -109,7 +109,7 @@ const getLanguageNameFromCode = (code) => {
                 if (data.message && data.message.includes("Detected language:")) {
                     const rawCode = data.message.split(":")[1].trim(); // Extract 'hin_Deva'
                     const readableName = getLanguageNameFromCode(rawCode); // Convert to 'Hindi'
-                    setDetectLanguage(`${readableName}-detected`);
+                    setDetectLanguage(readableName ? `${readableName} - detected` : "Detected");
                     
                 } else if (data.message) {
                     // Fallback for other status messages
