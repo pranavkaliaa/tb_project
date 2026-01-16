@@ -410,7 +410,7 @@ const handleDeleteChat = async (chatIdToDelete) => {
                                                         <div key={item.id || index} className="flex flex-col py-2.5">
                                                             <div className="flex items-center gap-x-2">
                                                                 <div className="inline-flex shrink-0 h-8 w-8 rounded-full overflow-hidden border-2 border-[#F75384] dark:border-slate-700">
-                                                                    {item.role === 'user' && <img src={users.profile_picture_url} alt="User Avatar" />}
+                                                                    {item.role === 'user' && <img src={user.profile_picture_url} alt="User Avatar" />}
                                                                     {item.role === 'assistant' && <img src="/logo (1).webp" alt="Bot Avatar" />}
                                                                 </div>
                                                                 <h6 className="font-bold text-sm capitalize text-white dark:text-slate-100"> {item.role === 'user' ? 'You' : 'TB-Chatbot'}</h6>

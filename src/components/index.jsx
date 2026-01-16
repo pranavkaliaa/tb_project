@@ -17,6 +17,7 @@ import ButtonIcon from "./ui/ButtonIcon";
 import Card from "./ui/Card";
 import Tooltip from "./ui/Tooltip";
 import Loader from "./ui/Loader";
+import Loader2 from "./ui/Loader2";
 //Componenets
 import Accordion from "./Accordion";
 import Pagination from "./Pagination";
@@ -44,5 +45,6 @@ export {
     DataCard,
     Tooltip,
     UploadZone2,
-    Loader
+    Loader,
+    Loader2
 };

@@ -160,7 +160,7 @@ const handlePasswordChange = async (e) => {
                        
                        {loading ? <p>Loading ....</p> :
                     <Card>
-                        <form onSubmit={handleProfileChange}>
+                        <>
                         <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800">
                             <h2 className="text-xl font-bold text-gray-100 dark:text-white">
                                 <span className="text-base text-gray-200 font-normal">
@@ -170,6 +170,7 @@ const handlePasswordChange = async (e) => {
                             </h2>
                         </div>
                         <div className="px-6 pt-5 pb-6 border-b border-slate-200 dark:border-slate-800">
+                            <form onSubmit={handleProfileChange}>
                             <div className="flex flex-wrap items-center -mx-3 -my-2">
                                 <div className="w-full lg:w-1/2 xl:w-2/5 px-3">
                                     <div className="py-2">
@@ -287,6 +288,11 @@ const handlePasswordChange = async (e) => {
                                         />
                                     </div>
                                 </div>
+                                <div className="w-full px-3 pb-2 pt-4">
+                                    <Button type="submit" onClick={handleProfileChange} className="bg-gradient-to-r from-[#F75384] text-white  to-[#fa9a92]">
+                                        Update Profile
+                                    </Button>
+                                </div>
                                 {/* <div className="w-full lg:w-1/2 xl:w-2/5 px-3">
                                     <div className="py-2">
                                         <Label
@@ -324,7 +330,9 @@ const handlePasswordChange = async (e) => {
                                         />
                                     </div>
                                 </div> */}
+                               
                             </div>
+                             </form>
                         </div>
                         <div className="px-6 pt-4 pb-5">
                             <form onSubmit={handlePasswordChange}>
@@ -341,8 +349,7 @@ const handlePasswordChange = async (e) => {
                                     the user's password!
                                 </p>
                             </div>
-                            <Button type="submit" onClick={handlePasswordChange} className="bg-gradient-to-r from-[#F75384] text-white  to-[#fa9a92]">
-                                        Update Password</Button>
+                           
                             <div className="flex flex-wrap items-center -mx-3">
                                 <div className="w-full lg:w-1/2 xl:w-2/5 px-3">
                                     <div className="py-2">
@@ -376,15 +383,14 @@ const handlePasswordChange = async (e) => {
                                         />
                                     </div>
                                 </div>
-                                <div className="w-full px-3 pb-2 pt-4">
-                                    <Button type="submit" onClick={handleProfileChange} className="bg-gradient-to-r from-[#F75384] text-white  to-[#fa9a92]">
-                                        Update Profile
-                                    </Button>
-                                </div>
+                                 <div className="w-full px-3 pb-2 pt-4">
+                            <Button type="submit" onClick={handlePasswordChange} className="bg-gradient-to-r from-[#F75384] text-white  to-[#fa9a92]">
+                                        Update Password</Button> 
+                                        </div>    
                             </div>
                             </form>
                         </div>
-                        </form>
+                        </>
                     </Card>
 }
                 </Container>

@@ -87,7 +87,8 @@ export const AuthProvider = ({ children }) => {
         setAuthData,
         clearAuthData,
         fetchProfile,
-        setUser, // 🔥 required for settings update
+        setUser,
+        setIsAuthenticated // 🔥 required for settings update
       }}
     >
       {children}

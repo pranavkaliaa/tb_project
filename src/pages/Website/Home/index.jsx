@@ -8,7 +8,7 @@ import {useNavigate,useSearchParams,Link} from "react-router-dom";
 import { Label, Input, Button } from "@/components";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faFacebookF, faGoogle } from "@fortawesome/free-brands-svg-icons";
-
+import { Loader2 } from "../../../components";
 import { loginUser } from "@/services/api";
 
 function IntroPage() {
@@ -79,17 +79,22 @@ function IntroPage() {
         }
 
     return (
-       <div className="h-screen w-screen flex flex-row">
-        <div className="w-1/3 h-full bg-gradient-to-r from-[#F75384] flex flex-col p-6  gap-24 items-center   to-[#fa9a92]">
+       <div className="relative h-screen w-screen flex flex-row">
+ 
+ {isLoading && <div className="flex justify-center z-80 items-center absolute inset-0 backdrop-blur-md bg-black/20">
+  <div><Loader2 /></div></div>}
+
+        <div className="w-1/3 h-full bg-gradient-to-r from-[#F75384] flex flex-col p-6  justify-between items-center   to-[#fa9a92]">
         <img src="logoFull.webp" width="260px" height="60px"/>
 
-        <div className="w-full relative text-center">
+       <div className="w-full self-center"> <div className="w-full relative text-center">
             <img src="book1.webp" className="w-60 h-80 z-50 relative inline-block "/>
              <img src="book2.webp" className="w-40 absolute h-60 z-30  inline-block right-15 top-11"/>
               <img src="book3.webp" width="260px" height="40px"className="w-30 absolute z-10  inline-block right-3 top-21"/>
         </div>
-        <div className="w-full p-4">
-            <span className="font-bold text-4xl text-white ">Your Personal Library, Anywhere & Anytime</span>
+        </div>
+        <div className="w-full text-center self-center">
+            <span className="font-bold text-4xl text-white text-center">Your Personal Library, Anywhere & Anytime</span>
         </div>
         </div>
         <div className="flex-1 bg-[#321236] flex justify-center items-center px-8">

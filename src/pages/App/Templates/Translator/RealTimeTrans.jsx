@@ -198,8 +198,8 @@ setSourceLang(targetLang);
     return(
     <div className='relative w-full h-full' >
 
-        <div className='w-full h-full flex flex-row p-4  justify-center itmems-center' >
-            <div className='w-1/2 h-full flex-1'>
+        <div className='w-full h-full flex flex-col md:flex-row  p-4  justify-center' >
+            <div className='w-full md:w-1/2 h-full  flex-1'>
             <div className='flex flex-col gap-2 h-full'>
                 <div className="h-10 w-full flex flex-row gap-4" ref={toggleRef}>
     
@@ -223,13 +223,13 @@ setSourceLang(targetLang);
     
           <Tab
             className={`
-    relative px-2 py-2
+    relative  px-0 py-0 md:px-2 md:py-2
     ui-selected:text-[#F75384]
     ui-not-selected:text-white
     ${count <= 30 ? "opacity-50 cursor-not-allowed" : ""}
   `}
           >
-            <span className="relative px-2 py-2">
+            <span className="relative px-0 py-0  md:px-2 md:py-2">
               {detectLanguage}
               <span
                 className="
@@ -278,7 +278,7 @@ setSourceLang(targetLang);
     </div>
     <div className='flex-1 h-full'>
         <textarea rows="5" cols="33" value={sourceText}
-                                onChange={handleTextArea} maxlength="1000" required placeholder='Enter text to Translate' className='placeholder:text-gray-200 w-full text-lg p-4 bg-[#6A4262] border border-[#F75384] rounded-lg h-90 text-gray-200'/>
+                                onChange={handleTextArea} maxlength="1000" required placeholder='Enter text to Translate' className='placeholder:text-gray-200 w-full text-lg p-4 bg-[#6A4262] border border-[#F75384] rounded-lg h-[150px]  md:h-90 text-gray-200'/>
     </div>
     <div className="w-full text-right px-3 "><p className='text-white'>Total Characters : {count}</p></div>
     </div>
@@ -293,9 +293,9 @@ setSourceLang(targetLang);
                                 {isTranslating ? <Loader2 className="animate-spin h-5 w-5"/> : <ArrowRightLeft className="h-5 w-5"/>}
                                 {isTranslating ? "Translating..." : "Translate"}
                             </div> */}
-    <button onClick={handleSwapLangauge} className='px-3 rounded-full hover:bg-[#6A4262] h-12 w-12 flex-none text-white' ><ArrowRightLeft /></button>
+    <button onClick={handleSwapLangauge} className='px-3 rounded-full hover:bg-[#6A4262] h-12 w-12 self-center md:self-start md:flex-none text-white' ><ArrowRightLeft /></button>
  
-  <div className='w-1/2 h-full flex-1'>
+  <div className='w-full md:w-1/2 h-full flex-1'>
             <div className='flex flex-col gap-2 h-full'>
                 <div className="h-10 w-full flex flex-row gap-4">
   <Tab.Group
@@ -355,9 +355,9 @@ setSourceLang(targetLang);
     </div>
     <div className='relative flex w-full flex-1 h-full'>
         <textarea rows="5" cols="33" value={targetText}  onChange={(event)=>setCount(event.target.value.length)}
-                                readOnly placeholder={isTranslating ? "Translating..." : "Translate"} className='placeholder:text-gray-200 w-full text-lg p-4 bg-[#6A4262] border border-[#F75384] rounded-lg h-90 text-gray-200'/>
+                                readOnly placeholder={isTranslating ? "Translating..." : "Translate"} className='placeholder:text-gray-200 w-full text-lg p-4 bg-[#6A4262] border border-[#F75384] rounded-lg h-[150px]  md:h-90 text-gray-200'/>
    {isTranslating && (
-  <div className="absolute  inset-0 flex items-center justify-center bg-black/30 backdrop-blur-sm z-50">
+  <div className="absolute w-full  inset-0 flex items-center justify-center bg-black/30 backdrop-blur-sm z-50">
     <div className="flex flex-col items-center gap-3 p-6  g">
       <Loader2 className="animate-spin h-8 w-8 text-gray-200" />
       <p className="text-gray-800 font-semibold text-lg text-white">Translating...</p>

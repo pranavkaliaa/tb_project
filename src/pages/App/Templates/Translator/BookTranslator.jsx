@@ -75,7 +75,7 @@ function BookTranslator(){
 
   
 const pdfRadio = (
-  <div className="flex items-center">
+  <div className="flex   items-center">
     <input
       type="radio"
       name="outputFormat"
@@ -89,7 +89,7 @@ const pdfRadio = (
 );
 
 const docxRadio = (
-  <div className="flex items-center">
+  <div className="flex   items-center">
     <input
       type="radio"
       name="outputFormat"
@@ -98,12 +98,12 @@ const docxRadio = (
       onChange={(e) => setOutputFormat(e.target.value)}
       className="w-4 h-4 appearance-none border-2 rounded-full checked:bg-[#F75384]"
     />
-    <span className="ml-2 text-gray-300">DOCX (Word)</span>
+    <span className="ml-2 text-gray-300">DOCX</span>
   </div>
 );
 
 const xlsxRadio = (
-  <div className="flex items-center">
+  <div className="flex  items-center">
     <input
       type="radio"
       name="outputFormat"
@@ -112,7 +112,7 @@ const xlsxRadio = (
       onChange={(e) => setOutputFormat(e.target.value)}
       className="w-4 h-4 appearance-none border-2 rounded-full checked:bg-[#F75384]"
     />
-    <span className="ml-2 text-gray-300">XLSX (Excel)</span>
+    <span className="ml-2 text-gray-300">Excel</span>
   </div>
 );
 
@@ -353,12 +353,12 @@ const customStyles = {
   control: (base, state) => ({
     ...base,
     backgroundColor: "#4A246880",
-    color: "white",
+    color: "#ffffff",
     borderColor: state.isFocused ? "#F75384" : base.borderColor,
     boxShadow: state.isFocused ? "0 0 0 1px #F75384" : base.boxShadow,
   }),
 
-  placeholder: (base) => ({ ...base, color: "white", opacity: 0.8 }),
+  placeholder: (base) => ({ ...base, color: "#ffffff", opacity: 0.8 }),
 
   // menuPortal must be positioned fixed when portalling to body
   menuPortal: (base) => ({
@@ -390,6 +390,12 @@ const customStyles = {
     maxHeight: 400,
     overflowY: "auto",
   }),
+  
+    input: (base) => ({
+    ...base,
+    color: "white",      // text while typing
+    opacity: 0.7, 
+  }),
 
   option: (base, state) => ({
     ...base,
@@ -406,7 +412,7 @@ const customStyles = {
     : state.isFocused
     ? "#6A4262"
     : "#321236",
-    color: "white",
+    color:"#ffffff",
     justifyContent: "flex-start", // so checkbox + label align left
   }),
 };
@@ -426,7 +432,7 @@ const customStyles = {
                    
                     
                          <div className="w-full my-2   bg-[#321236] dark:bg-slate-950 rounded-lg border border-[#F75384] dark:border-slate-800"> 
-                            <div className=" px-5 xs:px-7 mt-2  min-w-full h-full lg:basis-3/4  border-b lg:border-b-0  border-slate-200 dark:border-slate-800  overflow-y-auto  dark:scrollbar-none scrollbar-thin">
+                            <div className=" px-5 xs:px-7 mt-2  min-w-full h-full lg:basis-3/4   lg:border-b-0  border-slate-200 dark:border-slate-800  overflow-y-auto  dark:scrollbar-none scrollbar-thin">
                                 <h3 className="font-bold text-2xl text-[#fa9a92] dark:text-white "><span className="text-[#F75384]">Omni</span>Translate</h3>     
                                 <h2 className="text-xl mt-2 font-semibold text-white dark:text-white">Translate Text or Documents Into Multiple Languages</h2>
                                 
@@ -452,7 +458,7 @@ const customStyles = {
                                                 title={insertText ? "Clear text to upload a file" : "Upload a .pdf, .docx, or .xlsx file"}
                                             >
                                                 <div className="p-2 border-2 rounded-lg border-[#F75384]"><Paperclip color="#fa9a92" /></div>
-                                                <span className="text-gray-200">(.pdf, .docx, .xlsx)</span> 
+                                                <span className="hidden xs:inline text-gray-200">(.pdf, .docx, .xlsx)</span> 
                                             </div> 
                                             {/* 🚀 UPDATED: Clear Text Button */}
                                             <div 
@@ -491,7 +497,7 @@ const customStyles = {
                                     <button 
                                         onClick={handleTranslate} 
                                         disabled={isTranslating}
-                                        className="px-6 py-3 mt-4 md:mt-0 flex gap-2 justify-center items-center  rounded-full bg-gradient-to-r from-[#F75384] py-3 to-[#fa9a92] text-white disabled:bg-gray-400 disabled:cursor-wait"
+                                        className="px-6 py-1 mt-4 md:mt-1 flex gap-2 justify-center items-center  rounded-full bg-gradient-to-r from-[#F75384] py-3 to-[#fa9a92] text-white disabled:bg-gray-400 disabled:cursor-wait"
                                     >
                                         {isTranslating ? (
                                             <>
@@ -543,15 +549,15 @@ const customStyles = {
                                     }
 
                                 {/* 🚀 ADDED: Output Format Selection [cite: 33] */}
-                                <div className="py-1 xs:py-1 w-full h-full flex  lg:basis-3/4 border-b lg:border-b-0  border-slate-200 dark:border-slate-800">
+                                <div className="py-1 xs:py-1 w-full h-full flex flex-col gap-2 md:flex-row lg:basis-3/4   border-slate-200 dark:border-slate-800">
                                      
-                                     <div className="w-1/2">
-                                    <Label className="mb-2">
+                                     <div className="w-full md:w-1/2">
+                                    <Label className="mb-0 md:mb-2">
                                         <span className="text-lg text-white">Select Output Format</span>
                                      
                                      
                                     </Label>
-                                    <div className="flex flex-col sm:flex-row gap-4 mt-3">
+                                    <div className="flex flex-row   gap-4 mt-3">
                                       {
   !uploadedFile
     ? <> {pdfRadio}{docxRadio}{xlsxRadio} </>
@@ -563,7 +569,7 @@ const customStyles = {
                                 </div>
                                  
                                 {/* <div className="py-5 grid grid-cols-2 gap-3  xs:py-7 w-full h-full lg:basis-3/4 border-b lg:border-b-0 lg:border-e border-slate-200 dark:border-slate-800"> */}
-                                    <div className="flex flex-col gap-1 w-1/2">
+                                    <div className="flex flex-col gap-1 w-full md:w-1/2">
                                         <Label htmlFor="sourceLanguage" className="mb-1">
                                             <span className="text-lg text-white ">Source Language</span>
                                         </Label>

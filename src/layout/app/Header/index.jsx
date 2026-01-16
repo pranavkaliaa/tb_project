@@ -1,6 +1,6 @@
 import React, { useContext,useState,useEffect } from "react";
 import classNames from "classnames";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import Logo from "@/layout/global/Logo";
 import Menu from "./Menu";
 import Container from "@/layout/global/Container";
@@ -20,9 +20,10 @@ import { useTheme, useThemeUpdate } from "@/layout/provider";
 import {logoutUser} from "../../../services/api";
 
 function Header({mobile, visibility, setVisibility, className,sidebarVisibility, setSidebarVisibility}) {
+    
     const theme = useTheme();
     const themeUpdate = useThemeUpdate();
-
+   const navigate = useNavigate();
     const menuClass = classNames({
         "flex flex-col py-4 xl:py-0 w-64 xl:w-auto fixed xl:transition-none xl:static start-0 top-0 border-e border-slate-200 dark:border-slate-800 xl:border-e-0 bg-white dark:bg-slate-950 z-[1020] h-screen xl:h-auto shrink-0 xl:translate-x-0": true,
         "transition-all": mobile,
@@ -31,8 +32,8 @@ function Header({mobile, visibility, setVisibility, className,sidebarVisibility,
         [`${className}`]: className,
     });
     
-    const {user} = useContext(AuthContext);
-
+    const {user,setIsAuthenticated} = useContext(AuthContext);
+  
    
 
     const handleLogout = async () => {

@@ -98,14 +98,14 @@ const columns = [
     }),
     columnHelper.display({
         id: "tableAction",
-        header: "",
+        header: " ",
         cell: (info) => (
             <ButtonIcon
                                                             as="Link"   
                                                             to={`/ab-master-control/users/edit/${info.row.original.id}`}
                                                             circle
                                                             size="sm"
-                                                            className="bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-white hover:bg-blue-600 hover:dark:bg-blue-600 hover:text-white"
+                                                            className=" bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-white hover:bg-blue-600 hover:dark:bg-blue-600 hover:text-white"
                                                         >
                                                             <EyeIcon className="h-3 w-3" />
                                                         </ButtonIcon>

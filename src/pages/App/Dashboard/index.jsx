@@ -75,8 +75,8 @@ function Home() {
                             <div className="bg-slate-800 rounded-md border border-slate-800 p-5 h-full">
                                 <div className="flex flex-col isolate justify-center items-center relative h-full">
                                     {/* <div className=" absolute end-0 top-0"></div> */}
-                                    <div className="mb-auto ">
-                                        <h6 className="font-bold text-3xl  w-max bg-gradient-to-r from-blue-300 to-pink-500 text-transparent bg-clip-text">
+                                    <div className="mb-auto mx-auto">
+                                        <h6 className="font-bold text-3xl xs:w-max bg-gradient-to-r from-blue-300 to-pink-500 text-transparent bg-clip-text">
                                             Welcome to Tedrik Bairn
                                         </h6>
                                         <div className="font-bold text-3xl text-center  text-white mt-4">

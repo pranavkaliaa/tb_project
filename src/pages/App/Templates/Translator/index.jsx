@@ -25,7 +25,7 @@ function Translator(){
           <TabList className="flex space-x-1 rounded-xl bg-[#6A4262] p-1">
         <Tab   className={({ selected }) =>
                 classNames(
-                  'w-full rounded-lg py-2.5 text-lg font-medium leading-5',
+                  'w-full rounded-lg py-2.5 md:text-lg md:font-medium leading-5',
                 
                   selected
                     ? 'bg-gradient-to-r from-[#F75384] text-white py-3 to-[#fa9a92] text-blue-700 shadow'
@@ -34,7 +34,7 @@ function Translator(){
               }>Real Time Translation</Tab>
         <Tab className={({ selected }) =>
                 classNames(
-                  'w-full rounded-lg py-2.5 text-lg font-medium leading-5',
+                  'w-full rounded-lg py-2.5 md:text-lg md:font-medium leading-5',
                   
                   selected
                     ? 'bg-gradient-to-r from-[#F75384] text-white py-3 to-[#fa9a92] text-blue-700 shadow'
