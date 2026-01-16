@@ -6,15 +6,24 @@ import { useState, useEffect } from "react";
 const animatedComponents = makeAnimated();
 
 
+
+
 function SelectLanguages({language,onLanguageChange}){
-  
+  const [isMobile, setIsMobile] = useState(window.innerWidth <= 450);
 
      const options  = languages.map((lang) => ({
         value: lang.name,
         label: lang.name,
       }));
 
+useEffect(() => {
+  const handleResize = () => {
+    setIsMobile(window.innerWidth <= 450);
+  };
 
+  window.addEventListener("resize", handleResize);
+  return () => window.removeEventListener("resize", handleResize);
+}, []);
  
 
     const customStyles = {
@@ -38,7 +47,8 @@ function SelectLanguages({language,onLanguageChange}){
   menuList: (base) => ({
     ...base,
     display: "grid",
-    gridTemplateColumns: "repeat(4, 1fr)", // 4 columns
+   gridTemplateColumns: isMobile ? "1fr" : "repeat(4, 1fr)",
+  textAlign: isMobile ? "left" : "center", // 4 columns
     gap: "8px",
     padding: "10px",
      gridTemplateRows: "repeat(10, 1fr)",
@@ -46,6 +56,7 @@ maxHeight: "400px",
  backgroundColor:"#6A4262",
       border: "1px solid #F75384",
   }),
+
   option: (base,state) => ({
     ...base,
     padding: "10px",

@@ -70,10 +70,10 @@ const columns = [
             const time = moment(info.getValue()).format("LT");
             return (
                 <>
-                    <span className="block text-slate-600 dark:text-slate-200 text-xs font-bold whitespace-nowrap mb-1">
+                    <span className="block text-gray-200 dark:text-slate-200 text-xs font-bold whitespace-nowrap mb-1">
                         {date}
                     </span>
-                    <span className="block text-slate-500 dark:text-slate-400 text-xs font-medium">
+                    <span className="block text-gray-400 dark:text-slate-400 text-xs font-medium">
                         {time}
                     </span>
                 </>
@@ -105,7 +105,7 @@ const columns = [
                                                             to={`/ab-master-control/users/edit/${info.row.original.id}`}
                                                             circle
                                                             size="sm"
-                                                            className=" bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-white hover:bg-blue-600 hover:dark:bg-blue-600 hover:text-white"
+                                                            className=" bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-white hover:bg-[#F75384] hover:dark:bg-blue-600 hover:text-white"
                                                         >
                                                             <EyeIcon className="h-3 w-3" />
                                                         </ButtonIcon>

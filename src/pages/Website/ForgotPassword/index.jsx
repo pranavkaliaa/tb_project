@@ -36,17 +36,17 @@ console.log(err);
 
 
   return (
-     <div className="h-screen w-screen flex flex-row">
-            <div className="w-1/3 h-full bg-gradient-to-r from-[#F75384] flex flex-col p-6  gap-24 items-center   to-[#fa9a92]">
+     <div className=" h-screen w-screen flex flex-col bg-[#321236] xs:flex-row">
+      <img src="logoFull.webp" className="inline xs:hidden self-center mt-10" width="260px" height="60px"/>
+            <div className="hidden xs:flex  xs:flex-col w-1/3 h-full bg-gradient-to-r from-[#F75384] flex flex-col p-6  gap-24 items-center   to-[#fa9a92]">
             <img src="logoFull.webp" width="260px" height="60px"/>
     
-            <div className="w-full relative text-center">
-                <img src="book1.webp" className="w-60 h-80 z-50 relative inline-block "/>
-                 <img src="book2.webp" className="w-40 absolute h-60 z-30  inline-block right-15 top-11"/>
-                  <img src="book3.webp" width="260px" height="40px"className="w-30 absolute z-10  inline-block right-3 top-21"/>
-            </div>
-            <div className="w-full p-4">
-                <span className="font-bold text-4xl text-white ">Your Personal Library, Anywhere & Anytime</span>
+           <div className="w-3/4 self-center"> 
+        <img src="/imagetb.png"/>
+        </div>
+
+            <div className="w-full text-center self-center">
+                <span className="font-bold text-xl md:text-4xl text-white text-center">Your Personal Library, Anywhere & Anytime</span>
             </div>
             </div>
             <div className="flex-1 bg-[#321236] flex justify-center items-center px-8">

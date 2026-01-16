@@ -352,7 +352,7 @@ const handleDeleteChat = async (chatIdToDelete) => {
                     <div className="flex flex-wrap gap-x-8   xl:flex-nowrap min-h-[calc(100vh-theme(space.52))] max-h-[calc(100vh-theme(space.52))] max-xl:max-h-[calc(100vh-theme(space.40)-theme(space.2))] max-xl:min-h-[calc(100vh-theme(space.40)-theme(space.2))]">
                         {listVisibility &&<div onClick={()=>{ setListVisibility(false) }} className="fixed inset-0 bg-slate-950/50 z-[1019] xl:hidden"></div>}
                         <div className={classNames({
-                            "fixed start-0 z-[1020] top-[calc(theme(space.16)+theme(space.1))] bottom-0 w-[calc(100%-40px)] max-xl:max-w-80 xl:w-[360px] xl:static shrink-0  xl:translate-x-0":true,
+                            "fixed start-0 z-[1020] top-[calc(theme(space.16)+theme(space.1))] bottom-13 w-[calc(100%-80px)] max-xl:max-w-80 xl:w-[360px] xl:static shrink-0  xl:translate-x-0":true,
                             "transition-transform": mobile,
                             "-translate-x-full":theme.direction === 'ltr',
                             "translate-x-full":theme.direction === 'rtl',
@@ -360,7 +360,7 @@ const handleDeleteChat = async (chatIdToDelete) => {
                         })}>
                             <div className="flex flex-col justify-stretch  h-full xl:rounded-lg bg-[#321236] dark:bg-slate-950 border border-[#F75384] dark:border-slate-800">
                                 <div className="px-4 sm:px-7 pt-4 sm:pt-7">
-                                    <button onClick={handleNewConversation} className="flex items-center gap-x-2 text-[#F75384] text-sm w-full text-start">
+                                    <button onClick={handleNewConversation} className="flex items-center gap-x-2 text-[#F75384] text-sm w-full mb-3 text-start">
                                         <PlusCircleIcon className="h-4" />
                                         <span>New Conversation</span>
                                     </button>

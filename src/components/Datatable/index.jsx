@@ -53,13 +53,14 @@ function DataTable({ columns, tableData }) {
                 <div className="px-5 py-5 flex gap-3 items-center justify-between">
                     <div className="w-full xs:w-64">
                         <Input
+                         className="placeholder:text-gray-200"
                             value={globalFilter}
                             onChange={handleFilterChange}
                             placeholder="Search all columns..."
                         />
                     </div>
                     <div className="flex items-center gap-x-3">
-                        <div className="text-slate-500 dark:text-slate-300 text-sm hidden xs:block">
+                        <div className="text-gray-300 dark:text-slate-300 text-sm hidden xs:block">
                             Show
                         </div>
                         <div className="w-16 xs:w-20">

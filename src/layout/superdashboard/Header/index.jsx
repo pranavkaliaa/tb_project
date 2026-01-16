@@ -25,7 +25,7 @@ function Header({sidebarVisibility, setSidebarVisibility}) {
                     >
                         <Bars3Icon className="h-5" />
                     </button>
-                    <Link className="hidden xs:inline" to="/app">
+                    <Link className="hidden xs:inline" to="/ab-master-control/dashboard">
                         <Logo />
                     </Link>
                 </div>

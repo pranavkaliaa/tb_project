@@ -6,7 +6,7 @@ function Footer() {
             <div className="flex items-center justify-between">
                 <div className="flex pt-2 ">
                 <p className="text-sm font-medium text-gray-200 dark:text-white">
-                    &copy; 2025. &nbsp;</p>
+                    &copy; 2026. &nbsp;</p>
                     <a
                         className="text-gray-200 text-sm font-medium dark:text-white hover:text-blue-600 hover:dark:text-blue-600 transition-all"
                         href="https://corpmarvel.com/"

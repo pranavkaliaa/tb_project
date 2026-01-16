@@ -7,7 +7,7 @@ function Footer() {
             <Container>
                 <div className="flex items-center justify-between">
                     <p className="text-xs font-medium text-gray-200 dark:text-slate-200">
-                        &copy; 2025.&nbsp;
+                        &copy; 2026.&nbsp;
                         <a
                             className="text-gray-200 dark:text-white hover:text-blue-600 hover:dark:text-blue-600 transition-all"
                             href="#"

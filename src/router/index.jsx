@@ -58,7 +58,7 @@ const ProtectedRoute = ({ children }) => {
 
   if (!isAuthenticated) {
     // const redirectPath = `${location.pathname}${location.search || ""}`;
-    return <Navigate to={`/`} replace />;
+    return <Navigate to={`/*`} replace />;
   }
  
 

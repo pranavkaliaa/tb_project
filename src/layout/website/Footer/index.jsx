@@ -5,19 +5,19 @@ function Footer() {
     return (
         <>
         
-            <div className="isolate relative py-4 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950">
+            <div className="isolate relative py-4 dark:border-slate-800 bg-[#321236] dark:bg-slate-950">
                 <Container>
                     <div className="flex items-center justify-between">
-                        <p className="text-xs font-medium text-slate-600 dark:text-slate-200">
-                            &copy; 2025. Crafted By&nbsp;
+                        <p className="text-xs font-medium text-gray-200 dark:text-slate-200">
+                            &copy; 2026. Crafted By&nbsp;
                             <a
-                                className="text-slate-700 dark:text-white hover:text-blue-600 hover:dark:text-blue-600 transition-all"
+                                className="text-gray-200 dark:text-white hover:text-blue-600 hover:dark:text-blue-600 transition-all"
                                 
                             >
-                                Corp Marvel Infotech
+                                Geo Fly Zone Pvt.Ltd.
                             </a>
                         </p>
-                        <ul className="-mx-3 flex flex-wrap">
+                        {/* <ul className="-mx-3 flex flex-wrap">
                             <li>
                                 <Link
                                     className="px-3 text-sm font-medium text-slate-600 dark:text-slate-200 hover:text-blue-600 hover:dark:text-blue-600 transition-all"
@@ -34,7 +34,7 @@ function Footer() {
                                     Faq
                                 </Link>
                             </li>
-                        </ul>
+                        </ul> */}
                     </div>
                 </Container>
             </div>

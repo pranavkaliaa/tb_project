@@ -1,6 +1,6 @@
 
 import {Trash,FileText, Loader2, Paperclip,Download} from "lucide-react";
-import React,{useState,useRef} from "react";
+import React,{useState,useRef,useEffect} from "react";
 import { uploadForTranslation, startTranslationStream, handleFileDownload } from "@/services/api";
 import toast from "react-hot-toast";
 import languages from "@/store/language";
@@ -8,6 +8,7 @@ import Select from 'react-select'
 import makeAnimated from 'react-select/animated';
 import { components } from "react-select";
 import {Label} from "@/components";
+import { use } from "react";
 
 
 
@@ -15,9 +16,11 @@ const animatedComponents = makeAnimated();
 
 
 function BookTranslator(){
+  
   const CheckboxOption = (props) => {
   const { isSelected, label } = props;
 
+ 
   return (
      <components.Option {...props}>
       <div className="flex items-center gap-2 w-full">
@@ -57,21 +60,41 @@ function BookTranslator(){
     </components.Option>
   );
 };
+
+ const EXCEL_MIME =
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
   const [active,setActive] = useState(false);
   const [insertText,setInsertText] = useState("");
+  const [uploadedFile, setUploadedFile] = useState(null);
   const [selectedLanguages, setSelectedLanguages] = useState([]);
   const [sourceLanguage, setSourceLanguage] = useState({ value: "auto", label: "Auto Detect" });
-  const [outputFormat, setOutputFormat] = useState("pdf"); // [cite: 33]
-  const [uploadedFile, setUploadedFile] = useState(null);
+  const [outputFormat, setOutputFormat] = useState( "pdf"); // [cite: 33]
+  
   const [isTranslating, setIsTranslating] = useState(false);
   const [translationStatus, setTranslationStatus] = useState("Ready to translate.");
   const [translationProgress, setTranslationProgress] = useState(0);
   const [downloadUrl, setDownloadUrl] = useState(null); // ⬅️ ADD THIS
   const [downloadFilename, setDownloadFilename] = useState(null); // ⬅️ ADD THIS
   const ws = useRef(null); 
+  const [isMobile, setIsMobile] = useState(window.innerWidth <= 450);
   
- const EXCEL_MIME =
-  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+useEffect(() => {
+  const handleResize = () => {
+    setIsMobile(window.innerWidth <= 450);
+  };
+
+  window.addEventListener("resize", handleResize);
+  return () => window.removeEventListener("resize", handleResize);
+}, []);
+
+useEffect(()=>{
+if (!uploadedFile) return;
+
+  setOutputFormat(
+    uploadedFile.type === EXCEL_MIME ? "xlsx" : "pdf"
+  );
+},[uploadedFile])
 
   
 const pdfRadio = (
@@ -382,7 +405,8 @@ const customStyles = {
   menuList: (base) => ({
     ...base,
     display: "grid",
-    gridTemplateColumns: "repeat(4, 1fr)", // 4 columns
+      gridTemplateColumns: isMobile ? "1fr" : "repeat(4, 1fr)",
+  textAlign: isMobile ? "left" : "center", // 4 columns // 4 columns
     gap: "8px",
     padding: "12px",
     backgroundColor: "#6A4262",

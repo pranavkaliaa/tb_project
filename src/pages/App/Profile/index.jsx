@@ -104,8 +104,8 @@ const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
         <Layout title="Profile">
             <Section className="py-10 px-3">
                 <Container>
-                    <div className="flex">
-                        <div className="hidden md:block md:w-48 lg:w-72 shrink-0">
+                    <div className="flex flex-col gap-4 md:flex-row">
+                        <div className="self-center md:self-start w-[250px] h-[250px]  md:w-72 shrink-0">
                             <div className="relative inline-flex shrink-0  w-full rounded-lg overflow-hidden outline-2 outline-offset-2 outline-slate-300 dark:outline-slate-700">
                               
                               {loading && (
@@ -187,8 +187,8 @@ const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
                                 
                             </div>
                        
-                        <div className="grow-1 w-full md:ms-6 lg:ms-8 ">
-                            <h2 className="text-xl font-bold text-white dark:text-white mb-4 mt-2">
+                        <div className="grow-1 md:flex-1 w-full md:ms-6 lg:ms-8 ">
+                            <h2 className="text-xl font-bold text-white dark:text-white mb-4">
                                 My Profile
                             </h2>
                             <div className="bg-[#321236] dark:bg-slate-950 rounded-lg border border-[#F75384] dark:border-slate-800 w-full">

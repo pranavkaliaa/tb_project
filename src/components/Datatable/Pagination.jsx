@@ -112,7 +112,7 @@ function PageButton({ icon, current, disabled, children, onClick }) {
         ["text-slate-600 dark:text-slate-200 hover:bg-slate-100 hover:dark:bg-slate-900"]: !current && !disabled,
         ["border-slate-200 dark:border-slate-800"]: !current,
         ["text-slate-400 dark:text-slate-600 pointer-events-none"]: disabled,
-        ["bg-blue-600 hover:bg-blue-600 text-white border-blue-600 z-20"]:
+        ["bg-[#F75384] hover:bg-blue-600 text-white border-[#F75384] z-20"]:
             current,
         ["px-2.5 py-2"]: icon,
         ["px-4 py-2"]: !icon,

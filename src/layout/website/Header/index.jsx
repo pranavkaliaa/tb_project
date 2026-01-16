@@ -16,14 +16,14 @@ function Header({mobile, visibility, setVisibility, className}) {
 
 
     const menuClass = classNames({
-        "flex flex-col py-4 xl:py-0 w-64 xl:w-auto fixed xl:transition-none xl:static start-0 top-0 border-e dark:border-slate-800 xl:border-e-0 bg-white dark:bg-slate-950 z-[1020] h-screen xl:h-auto shrink-0 xl:translate-x-0": true,
+        "flex flex-col py-4 xl:py-0 w-64 xl:w-auto fixed xl:transition-none xl:static start-0 top-0 border-e dark:border-slate-800 xl:border-e-0 bg-[#321236] dark:bg-slate-950 z-[1020] h-screen xl:h-auto shrink-0 xl:translate-x-0": true,
         "transition-all": mobile,
         "-translate-x-full": !visibility && theme.direction === "ltr",
         "translate-x-full": !visibility && theme.direction === "rtl",
         [`${className}`]: className,
     });
     return (
-        <div className="isolate fixed top-0 start-0 w-full py-4 xl:py-3 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 z-[1020] px-3">
+        <div className="isolate fixed top-0 start-0 w-full py-4 xl:py-3  dark:border-slate-800 bg-[#321236] dark:bg-slate-950 z-[1020] px-3">
             <Container>
                 <div className="flex items-center w-full justify-between">
                     <div className="flex items-center gap-x-2">
@@ -64,7 +64,7 @@ function Header({mobile, visibility, setVisibility, className}) {
                                 {theme.mode === "light" && <SunIcon className="h-5" />}
                             </button>
                         </li>
-                        {currentPath === "/login" ?  <li>
+                        {/* {currentPath === "/login" ?  <li>
                             
                             <a
                                 href="/create-account"
@@ -83,7 +83,7 @@ function Header({mobile, visibility, setVisibility, className}) {
                                 <span className="xs:hidden">Login</span>
                                 <span className="hidden xs:inline">Login</span>
                             </a>
-                        </li> }
+                        </li> } */}
                        
                     </ul>
                 </div>
