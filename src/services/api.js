@@ -300,9 +300,9 @@ export const changePassword = (passwordData)=> api.post('/api/user/change-passwo
 // export const getQuizById = (quizId) => api.get(`/api/quiz/${quizId}`);
 // // export const addQuizMetadata = (quizId, metadata) => {
 // //     return api.post(`/api/quiz/${quizId}/metadata`, metadata);
-export const createDraftQuiz = (metadata) => {
+export const createDraftQuiz = (quizName) => {
     // This now correctly calls the new draft endpoint.
-    return api.post("/api/quizzes/draft", metadata);
+    return api.post("/api/quizzes/draft", { quizName });
   };
   
 //   export const getUserQuizzes = () => {

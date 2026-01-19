@@ -24,14 +24,15 @@ import { createDraftQuiz} from "../../../../services/api";
       
 
  
-  const handleSendData = async () => {
-    
+  const handleSendData = async (e) => {
+    e.preventDefault();
     setIsCreating(true);
     try {
 
       const response = await createDraftQuiz(quizName);
       const { quizId } = response.data;
-        navigate(`/app/templates/quiz-generator/${quizId}`, { replace: true });
+      console.log("Draft quiz created with ID:", quizId);
+        // navigate(`/app/templates/quiz-generator/${quizId}`, { replace: true });
     } catch (error) {
       console.error("Failed to create draft quiz:", error);
       alert("Could not start the quiz creation process. Please try again.");

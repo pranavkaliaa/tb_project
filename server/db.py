@@ -19,8 +19,12 @@ generated_images_collection = None
 translations_collection = None
 vector_store_collection = None
 
+#quiz related collections can be added here
+quizzes_collection = None 
+quiz_attempts_collection = None
+
 async def init_db():
-    global mongo_db, user_collection,chats_collection,messages_collection,user_chats_collection,generated_images_collection,vector_store_collection,translations_collection
+    global mongo_db, user_collection,chats_collection,messages_collection,user_chats_collection,generated_images_collection,vector_store_collection,translations_collection,quizzes_collection,quiz_attempts_collection
     global db_connected
     try:
         client = AsyncIOMotorClient(MONGO_URI)
@@ -36,6 +40,9 @@ async def init_db():
         generated_images_collection = mongo_db["generated_images"]
         vector_store_collection = mongo_db["temp_vector_store"]
         translations_collection = mongo_db["translation_history"]
+        #quiz
+        quizzes_collection = mongo_db["quizzes"]
+        quiz_attempts_collection = mongo_db["quiz_attempts"]
 
         await user_collection.create_index("email", unique=True, partialFilterExpression={"email": {"$exists": True}})
         await user_collection.create_index("username", unique=True, partialFilterExpression={"username": {"$exists": True}})

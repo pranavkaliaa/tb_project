@@ -1,5 +1,5 @@
 from pydantic import BaseModel,EmailStr, Field
-from typing import  Optional, List
+from typing import  Optional, List,Union
 from datetime import datetime
 
 
@@ -102,3 +102,30 @@ class TranslateTextRequest(BaseModel):
     content: str = Field(description="The text content to be translated.")
     target_languages: List[str] = Field(description="A list of target language names (e.g., 'Spanish', 'French').")
     output_format: str = Field(description="The desired output file format: 'pdf', 'docx', or 'xlsx'.")
+
+#Quiz Generator 
+
+class AnswerAttempt(BaseModel):
+    uniqueId: str # Corresponds to the uniqueId on the frontend
+    userAnswer: Union[str, List[str], None]
+
+class QuizSubmissionPayload(BaseModel):
+    answers: List[AnswerAttempt]
+
+
+class QuizPayload(BaseModel):
+    content_id: str
+    question_types: List[str]
+    questions: int
+    language: str
+    tone: str
+    difficulty: str
+    questionTimer: int
+    certificateOptions: Optional[str] = None
+    passingPercentage: Optional[int] = 70
+    certificateName: Optional[str] = None
+    designation: Optional[str] = None
+
+class QuizMetadataPayload(BaseModel):
+    quiz: Optional[str] = None # Added this field
+    

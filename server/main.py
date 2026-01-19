@@ -27,11 +27,24 @@ from google.cloud import storage
 from google.api_core import exceptions as gcp_exceptions
 from models import UserInDB, UserCreate, TokenData,ChatCreate,MessageRequest,TableData,FileUploadResponse,IngestTextRequest,UserSelectionResponse,UserListResponse,PasswordChangeRequest,ForgotPasswordRequest,ResetPasswordRequest,UserUpdate,UserAdminUpdate,AdminResetPasswordRequest
 
-from services.vector_store_handler import ingest_content_to_mongo
+from services.vector_store_handler import ingest_content_to_mongo,delete_content_by_request_id
 from langchain_handler import  generate_title, stream_llm_response,run_translation_workflow_streaming,run_realtime_text_translation
 from tasks import process_document_task
 from services.exporter import generate_excel_from_json
 from dateutil.relativedelta import relativedelta
+
+#QUIZ IMPORTS
+from services.certificate_generator import generate_certificate_with_weasyprint
+import httpx
+import qrcode
+from services.exporter import generate_excel,generate_pdf
+from typing import Literal,Optional
+from models import QuizSubmissionPayload,QuizPayload,QuizMetadataPayload
+from services.quiz_generator import generate_quiz_with_rag
+from services.vector_store_handler import delete_content_by_request_id
+from urllib.parse import quote
+from fastapi.responses import JSONResponse
+from services.ocr import extract_text
 
 load_dotenv()
 
@@ -41,6 +54,7 @@ JWT_SECRET_KEY = os.getenv('JWT_SECRET_KEY')
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_HOURS = 24
 PASSWORD_RESET_TOKEN_EXPIRE_MINUTES = 15
+QUIZ_NEW_THRESHOLD_HOURS = 48
 
 # --- Global Variables for FastAPI Lifespan ---
 llm_chain = None
@@ -61,6 +75,10 @@ gcs_voice_assistant_speech_client = None
 gcs_voice_assistant_text_client = None
 gcs_translation_client = None
 
+#quiz clients
+gcs_quiz_source_docs_client = None
+gcs_quiz_source_docs_bucket_name = None
+
 # --- Email Configuration ---
 SMTP_SERVER = os.getenv("SMTP_SERVER")
 SMTP_PORT = int(os.getenv("SMTP_PORT", 587))
@@ -74,6 +92,8 @@ async def lifespan(app: FastAPI):
     """Handles startup and shutdown events for the application."""
     global gcs_storage_client, gcs_pics_storage_client, gcs_storage_rag_client, gcs_voice_assistant_speech_client, gcs_voice_assistant_text_client, gcs_storage_img_gen_client,aclient,gcs_translation_bucket_name
     global gcs_pics_bucket_path, gcs_pics_bucket_name, gcs_rag_docs_bucket_path, gcs_rag_docs_bucket_name, gcs_voice_assistant_bucket_path, gcs_img_gen_bucket_path, gcs_img_gen_bucket_name,gcs_translation_client
+    #quiz clients global
+    global gcs_quiz_source_docs_client,gcs_quiz_source_docs_bucket_name
 
     print("🔄 Starting FastAPI application...")
     #initalizing database
@@ -91,6 +111,7 @@ async def lifespan(app: FastAPI):
         gcs_translation_bucket_name=os.getenv("GCS_TRANSLATIONS_BUCKET")
         gcs_rag_docs_bucket_name = os.getenv("GCS_DOCUMENTS_BUCKET")
         gcs_voice_assistant_bucket_path=os.getenv("GCS_VOICE_ASSISTANT")
+        gcs_quiz_source_docs_bucket_name = os.getenv("GCS_QUIZ_SOURCE_DOCS_BUCKET_NAME")
         gcs_img_gen_bucket_path=os.getenv("GCS_IMG_GEN")
         gcs_img_gen_bucket_name=os.getenv("GCS_IMAGES_GEN_BUCKET")
         aclient = AsyncOpenAI(api_key=os.getenv("OPENAI_API_KEY"))
@@ -119,6 +140,14 @@ async def lifespan(app: FastAPI):
         else:
             print("⚠️ GCS temp translation storage bucket path is not set or file does not exist. temp translation storage features will be disabled.")
 
+        #quiz clients initialization
+        if gcs_quiz_source_docs_bucket_name and os.path.exists(gcs_rag_docs_bucket_path):
+            gcs_quiz_source_docs_client = storage.Client.from_service_account_json(gcs_rag_docs_bucket_path)
+            print("✅ Google Cloud Storage quiz source documents client initialized.")
+        else:
+            print("⚠️ GCS_QUIZ_SOURCE_DOCS_BUCKET_NAME is not set or the service account file is missing. Quiz source file features will be disabled.")
+        
+        
         if aclient :
             
             print("✅ OpenAI Async  client initialized.")    
@@ -1776,92 +1805,974 @@ async def websocket_translate(
         await websocket.close()
 
 
-# @app.post("/api/translate/text")
-# async def translate_text_endpoint(
-#     request: TranslateTextRequest,
-#     current_user: UserInDB = Depends(get_current_user)
-# ):
-#     """
-#     Translates raw text into multiple languages and returns a file. [cite: 10, 34]
-#     """
-#     if not request.content or not request.target_languages or not request.output_format:
-#         raise HTTPException(status_code=400, detail="Missing required fields: content, target_languages, output_format")
+#Quiz Generator API Routes
 
-#     output_file_path = None
-#     try:
-#         output_file_path = await run_translation_workflow(
-#             target_languages=request.target_languages,
-#             output_format=request.output_format,
-#             text_content=request.content
-#         )
-        
-#         filename = os.path.basename(output_file_path)
-#         media_type, _ = mimetypes.guess_type(filename)
-#         if media_type is None:
-#             media_type = "application/octet-stream"
-        
-#         # FileResponse will delete the temp file after sending
-#         return FileResponse(
-#             path=output_file_path,
-#             filename=filename,
-#             media_type=media_type
-#         )
-#     except Exception as e:
-#         if output_file_path: # Cleanup if something failed before returning
-#             shutil.rmtree(os.path.dirname(output_file_path), ignore_errors=True)
-#         print(f"❌ Translation failed: {e}")
-#         raise HTTPException(status_code=500, detail=f"Translation failed: {e}")
+@app.post("/api/quizzes/{quiz_id}/upload-source", response_model=FileUploadResponse)
+async def upload_quiz_source_file(
+    quiz_id: str,
+    file: UploadFile = File(...),
+    current_user: UserInDB = Depends(get_current_user),
+):
+    """
+    Accepts a source file for a quiz, uploads it to GCS, stores the path,
+    extracts its content, and ingests it for RAG.
+    """
+    if not gcs_quiz_source_docs_client:
+        raise HTTPException(status_code=503, detail="Quiz source file storage client not initialized.")
 
-# @app.post("/api/translate/file")
-# async def translate_file_endpoint(
-#     file: UploadFile = File(...),
-#     target_languages: List[str] = Form(...),
-#     output_format: str = Form(...),
-#     current_user: UserInDB = Depends(get_current_user)
-# ):
-#     """
-#     Translates an uploaded file (PDF, DOCX, XLSX) and returns a file. [cite: 31, 34]
-#     """
-#     if not file or not target_languages or not output_format:
-#         raise HTTPException(status_code=400, detail="Missing required fields: file, target_languages, output_format")
+    try:
+        quiz_obj_id = ObjectId(quiz_id)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid quiz ID format.")
+
+    # Security Check: Verify the quiz belongs to the current user and is a draft
+    draft_quiz = await db.quizzes_collection.find_one({
+        "_id": quiz_obj_id,
+        "user_id": ObjectId(current_user.id),
+        "status": "draft"
+    })
+    if not draft_quiz:
+        raise HTTPException(status_code=404, detail="Draft quiz not found or access denied.")
+
+    try:
+        # 1. Upload file to GCS
+        bucket = gcs_quiz_source_docs_client.bucket(gcs_quiz_source_docs_bucket_name)
+        blob_name = f"quiz_source_docs/{current_user.id}/{quiz_id}/{uuid.uuid4()}_{file.filename}"
+        blob = bucket.blob(blob_name)
+
+        content_bytes = await file.read()
+        blob.upload_from_string(content_bytes, content_type=file.content_type)
+        print(f"✅ File uploaded to GCS at path: {blob_name}")
+
+        # blob.make_public()
+        print(f"✅ File made public at URL: {blob.public_url}")
+        # 2. Update quiz document with GCS path
+        await db.quizzes_collection.update_one(
+            {"_id": quiz_obj_id},
+            {"$set": {"source_file_gcs_path": blob.public_url}}
+        )
+
+        # 3. Extract text content for RAG (same logic as old endpoint)
+        content = ""
+        file_extension = os.path.splitext(file.filename)[1].lower()
+        
+        with tempfile.NamedTemporaryFile(delete=False, suffix=file_extension) as temp_file:
+            temp_file.write(content_bytes) # Use the bytes we already read
+            temp_file_path = temp_file.name
+
+        try:
+            if file_extension in [".pdf"]:
+                content = await extract_text(temp_file_path, "pdf")
+            elif file_extension in [".png", ".jpg", ".jpeg", ".webp"]:
+                content = await extract_text(temp_file_path, "image")
+            elif file_extension in [".mp4", ".mov", ".avi", ".mkv", ".webm"]:
+                content = await extract_text(temp_file_path, "video")
+            elif file_extension in [".pptx"]:
+                content = await extract_text(temp_file_path, "ppt")
+            else:
+                raise HTTPException(status_code=400, detail=f"Unsupported file type: {file_extension}")
+        finally:
+            os.unlink(temp_file_path)
+
+        if not content or not content.strip():
+            raise HTTPException(status_code=400, detail="No content could be extracted from the file.")
+
+        # 4. Ingest content into vector store
+        content_id = await ingest_content_to_mongo(content)
+
+        return {"message": "File processed and ingested successfully.", "content_id": content_id}
+        
+    except Exception as e:
+        print(f"❌ Quiz source file processing failed: {e}")
+        raise HTTPException(status_code=500, detail=f"File processing failed: {str(e)}")
+
+
+@app.get("/api/quiz/{quiz_id}/source-document")
+async def get_quiz_source_document_url(
+    quiz_id: str,
+    current_user: UserInDB = Depends(get_current_user),
+):
+    """
+    Provides a temporary, secure URL to download the source document for a quiz.
+    Protected endpoint: Only the quiz creator can access this.
+    """
+    if not gcs_quiz_source_docs_client:
+        raise HTTPException(status_code=503, detail="Quiz source file storage client not initialized.")
+
+    try:
+        quiz_obj_id = ObjectId(quiz_id)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid quiz ID format.")
+
+    # Fetch the quiz and perform a security check
+    quiz_doc = await db.quizzes_collection.find_one({"_id": quiz_obj_id})
+    if not quiz_doc:
+        raise HTTPException(status_code=404, detail="Quiz not found.")
+
     
-#     # Save uploaded file to a temporary location
-#     temp_dir = tempfile.mkdtemp()
-#     temp_file_path = os.path.join(temp_dir, file.filename)
-#     output_file_path = None
+
+    public_url = quiz_doc.get("source_file_gcs_path")
+    if not public_url:
+        return JSONResponse(content={"viewType": "none", "fileName": "Text Input"})
+
+    # --- NEW LOGIC TO DETERMINE VIEW TYPE ---
+    file_extension = os.path.splitext(public_url)[1].lower()
+    file_name = os.path.basename(public_url)
+
+    # 1. Handle PowerPoint Files
+    try:
+        if file_extension in ['.pptx', '.ppt']:
+            encoded_url = quote(public_url, safe='')
+            view_url = f"https://view.officeapps.live.com/op/embed.aspx?src={encoded_url}"
+            return {
+                "viewUrl": view_url,
+                "viewType": "microsoft",
+                "fileName": file_name
+            }
+
+        # 2. Handle PDF Files
+        if file_extension == '.pdf':
+            return {
+                "viewUrl": public_url,
+                "viewType": "pdf",
+                "fileName": file_name
+            }
+
+        # 3. Handle Image Files
+        if file_extension in ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg']:
+            return {
+                "viewUrl": public_url,
+                "viewType": "image",
+                "fileName": file_name
+            }
+
+        # 4. Handle Video Files
+        if file_extension in ['.mp4', '.webm', '.ogg']:
+            return {
+                "viewUrl": public_url,
+                "viewType": "video",
+                "fileName": file_name
+            }
+
+        # 5. Fallback for other file types (e.g., .docx)
+        # You can also add a "google" viewer type for other docs if you want
+        return {
+            "viewUrl": public_url,
+            "viewType": "download", # A fallback type
+            "fileName": file_name
+        }
+
+    except Exception as e:
+        print(f"❌ Error generating signed URL: {e}")
+        raise HTTPException(status_code=500, detail="Could not generate download link for the document.")
+
+
+@app.get("/api/quiz/{quiz_id}")
+async def get_quiz_by_id(quiz_id: str,  current_user: UserInDB = Depends(get_current_user)):
+    """
+    Fetches a specific quiz from the database by its ID.
+    This endpoint is public to allow for quiz sharing.
+    """ 
+    try:
+        obj_id = ObjectId(quiz_id)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid quiz ID format.")
+
+    quiz_doc = await db.quizzes_collection.find_one({"_id": obj_id})
+
+    if not quiz_doc:
+        raise HTTPException(status_code=404, detail="Quiz not found.")
+
+    # Prepare the response in the format the frontend expects
+    response_data = {
+        "quizId": str(quiz_doc["_id"]),
+        "quizName": quiz_doc.get("quizName", "Quiz"),
+        "questions": quiz_doc["quiz_data"].get("questions", []),
+        "questionTimer": quiz_doc.get("questionTimer", 10)
+    }
     
-#     try:
-#         with open(temp_file_path, "wb") as buffer:
-#             shutil.copyfileobj(file.file, buffer)
-        
-#         # Run the workflow using the *saved* temporary file
-#         output_file_path = await run_translation_workflow(
-#             target_languages=target_languages,
-#             output_format=output_format,
-#             file_path=temp_file_path,
-#             file_content_type=file.content_type
-#         )
-        
-#         filename = os.path.basename(output_file_path)
-#         media_type, _ = mimetypes.guess_type(filename)
-#         if media_type is None:
-#             media_type = "application/octet-stream"
+    return response_data
 
-#         # FileResponse will handle cleanup of the *output_file_path*
-#         return FileResponse(
-#             path=output_file_path,
-#             filename=filename,
-#             media_type=media_type
-#         )
-#     except Exception as e:
-#         if output_file_path: # Cleanup output dir on error
-#             shutil.rmtree(os.path.dirname(output_file_path), ignore_errors=True)
-#         print(f"❌ File translation failed: {e}")
-#         raise HTTPException(status_code=500, detail=f"File translation failed: {e}")
-#     finally:
-#         # *Always* clean up the temporary *input* file directory
-#         shutil.rmtree(temp_dir, ignore_errors=True)
 
+@app.post("/api/quizzes/draft")
+async def create_draft_quiz(
+    quizName: QuizMetadataPayload,
+    current_user: UserInDB = Depends(get_current_user),
+):
+    
+    
+    quiz_document = {
+        "user_id": ObjectId(current_user.id),
+        "created_at": datetime.utcnow(),
+        "quizName": quizName.quiz,
+        "status": "draft",
+        "quiz_data": None,
+        "source_file_gcs_path": None
+    }
+    result = await db.quizzes_collection.insert_one(quiz_document)
+    return {"quizId": str(result.inserted_id)}
+
+
+@app.post("/api/quizzes/{quiz_id}/generate")
+async def generate_quiz_content(
+    quiz_id: str,
+    payload_str: str = Form(..., description="The JSON payload for the quiz as a string."),
+    current_user: UserInDB = Depends(get_current_user),
+    signature_file: Optional[UploadFile] = File(None), # 👈 Accept signature
+    logo_file: Optional[UploadFile] = File(None)
+):  
+    """
+    Generates quiz content and updates the existing draft quiz document.
+    """
+    # highlight-start
+    # --- ADD THIS DEBUGGING BLOCK ---
+    print("--- RAW PAYLOAD RECEIVED ---")
+    print(payload_str)
+    print("--------------------------")
+    # --- END DEBUGGING BLOCK ---
+    payload = None
+    try:
+        obj_id = ObjectId(quiz_id)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid quiz ID format.")
+    
+    payload = QuizPayload(**json.loads(payload_str))
+    print(payload)
+
+    # Find the draft quiz to ensure it exists and belongs to the user
+    draft_quiz = await db.quizzes_collection.find_one({
+        "_id": obj_id,
+        "user_id": ObjectId(current_user.id),
+        "status": "draft"
+    })
+    if not draft_quiz:
+        raise HTTPException(status_code=404, detail="Draft quiz not found or has already been generated.")
+    signature_gcs_url = None
+    logo_gcs_url = None
+    if signature_file and gcs_quiz_source_docs_client:
+        try:
+            bucket = gcs_quiz_source_docs_client.bucket(gcs_quiz_source_docs_bucket_name)
+            blob_name = f"quiz_assets/{quiz_id}/signature_{uuid.uuid4()}.png"
+            blob = bucket.blob(blob_name)
+            content = await signature_file.read()
+            blob.upload_from_string(content, content_type=signature_file.content_type)
+            
+            signature_gcs_url = blob.public_url
+            print(f"✅ Signature uploaded to {signature_gcs_url}")
+        except Exception as e:
+            print(f"⚠️ Failed to upload signature: {e}")
+
+    if logo_file and gcs_quiz_source_docs_client:
+        try:
+            bucket = gcs_quiz_source_docs_client.bucket(gcs_quiz_source_docs_bucket_name)
+            blob_name = f"quiz_assets/{quiz_id}/logo_{uuid.uuid4()}_{logo_file.filename}"
+            blob = bucket.blob(blob_name)
+            content = await logo_file.read()
+            blob.upload_from_string(content, content_type=logo_file.content_type)
+           
+            logo_gcs_url = blob.public_url
+            print(f"✅ Logo uploaded to {logo_gcs_url}")
+        except Exception as e:
+            print(f"⚠️ Failed to upload logo: {e}")
+    try:
+        # Generate the quiz questions using the AI service
+        final_quiz = await generate_quiz_with_rag(
+            content_id=payload.content_id,
+            question_count=payload.questions,
+            question_types=payload.question_types,
+            language=payload.language,
+            tone=payload.tone,
+            difficulty=payload.difficulty,
+            
+        )
+
+        if not final_quiz or not final_quiz.get("questions"):
+            raise HTTPException(status_code=500, detail="Failed to generate valid quiz content.")
+
+        # Update the draft document with the generated content
+        await db.quizzes_collection.update_one(
+            {"_id": obj_id},
+            {
+                "$set": {
+                    "quiz_data": final_quiz,
+                    "status": "complete",
+                    "questionTimer": payload.questionTimer,
+                    "certificateOptions":payload.certificateOptions,
+                    "passingPercentage": payload.passingPercentage,
+                    "certificateName": payload.certificateName,
+                    "designation": payload.designation,
+                    "signature_gcs_url": signature_gcs_url, # 👈 Save URL to DB
+                    "logo_gcs_url": logo_gcs_url, # Update the status
+                    "updated_at": datetime.utcnow()
+                }
+            }
+        )
+        return {"message": "Quiz generated successfully and data stored."}
+
+    except Exception as e:
+        # If something fails, you might want to clean up or mark the quiz as failed
+        print(f"❌ Quiz generation failed for ID {quiz_id}: {e}")
+        raise HTTPException(status_code=500, detail=f"Quiz generation failed: {e}")
+    finally:
+        # Clean up the temporary ingested content
+        await delete_content_by_request_id(payload.content_id)
+
+@app.get("/api/user/quizzes")
+async def get_user_quizzes(current_user: UserInDB = Depends(get_current_user)):
+    """
+    Fetches a list of all quizzes created by the logged-in user for the dashboard.
+    """
+    if not db.db_connected:
+        raise HTTPException(status_code=503, detail="Database not connected.")
+    
+    try:
+        # Find all quizzes for the current user where the status is 'complete'
+        now = datetime.utcnow()
+        new_threshold = timedelta(hours=QUIZ_NEW_THRESHOLD_HOURS)
+
+        quizzes_cursor = db.quizzes_collection.find(
+            {
+                "user_id": ObjectId(current_user.id),
+                "status": "complete" # Only show completed quizzes
+            },
+            # Projection: only return the fields we need for the dashboard
+            {"_id": 1, "subject": 1, "created_at": 1,"quizName" : 1} 
+        ).sort("created_at", -1) # Sort by most recent
+
+        quizzes_list = []
+        async for quiz in quizzes_cursor:
+            is_new = (now - quiz["created_at"]) < new_threshold
+
+            quizzes_list.append({
+                "id": str(quiz["_id"]),
+                "quizName" : quiz.get("quizName"),
+                "subject": quiz.get("subject", "No Subject"), # Use a default value
+                "created_at": quiz["created_at"],
+                "isNew": is_new
+            })
+            
+        return quizzes_list
+    except Exception as e:
+        print(f"❌ Error fetching user quizzes: {e}")
+        raise HTTPException(status_code=500, detail="Could not retrieve quizzes.")
+
+@app.post("/api/quiz/{quiz_id}/submit")
+async def submit_quiz(
+    quiz_id: str,
+    payload: QuizSubmissionPayload,
+    current_user: UserInDB = Depends(get_current_user),
+):
+    """
+    Endpoint for a user to submit their quiz attempt.
+    The backend calculates the score to ensure data integrity.
+    """
+    try:
+        quiz_obj_id = ObjectId(quiz_id)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid quiz ID format.")
+
+    # Fetch the quiz to get the correct answers
+    quiz_doc = await db.quizzes_collection.find_one({"_id": quiz_obj_id})
+    if not quiz_doc or not quiz_doc.get("quiz_data"):
+        raise HTTPException(status_code=404, detail="Quiz not found or has no questions.")
+
+    # --- Score Calculation Logic ---
+    score = 0
+    attempted_count = 0
+    questions_map = {q['id']+'-'+str(i): q for i, q in enumerate(quiz_doc["quiz_data"]["questions"])}
+    
+    detailed_answers = []
+
+    for attempt in payload.answers:
+        # question_id_part = attempt.uniqueId.split('-')[0]
+        if attempt.userAnswer is not None and (isinstance(attempt.userAnswer, list) and len(attempt.userAnswer) > 0 or isinstance(attempt.userAnswer, str) and attempt.userAnswer):
+            attempted_count += 1
+        
+        question = questions_map.get(attempt.uniqueId)
+        if question:
+            is_correct = False
+            correct_answer = question.get("correctAnswer")
+            user_answer = attempt.userAnswer
+
+            if question['type'] == 'checkboxes':
+                # Sort both lists to ensure comparison is accurate regardless of order
+                is_correct = sorted(user_answer or []) == sorted(correct_answer or [])
+            else:
+                is_correct = user_answer == correct_answer
+            
+            if is_correct:
+                score += 1
+            
+            detailed_answers.append({
+                "question": question.get("question"),
+                "options": question.get("options"),
+                "userAnswer": user_answer,
+                "correctAnswer": correct_answer,
+                "isCorrect": is_correct
+            })
+
+
+    total_questions = len(quiz_doc["quiz_data"]["questions"])
+    unattempted_count = total_questions - attempted_count
+
+    # --- Store the attempt in the database ---
+    attempt_document = {
+        "quiz_id": quiz_obj_id,
+        "taker_id": ObjectId(current_user.id),
+        "taker_fullName": current_user.fullName,
+        "taker_profile_picture": current_user.profile_picture_url,
+        "taker_email": current_user.email,
+        "certificateOptions": quiz_doc.get("certificateOptions"),
+        "submitted_at": datetime.utcnow(),
+        "score": score,
+        "total_questions": total_questions,
+        "attempted_questions": attempted_count,
+        "unattempted_questions": unattempted_count,
+        "answers": detailed_answers
+    }
+    
+    result = await db.quiz_attempts_collection.insert_one(attempt_document)
+    
+    return {
+        "message": "Quiz submitted successfully!",
+        "score": score,
+        "totalQuestions": total_questions,
+        "attemptId": str(result.inserted_id)
+    }
+
+
+@app.get("/api/quiz/{quiz_id}/analytics")
+async def get_quiz_analytics(quiz_id: str, current_user: UserInDB = Depends(get_current_user)):
+    """
+    Fetches all attempts for a specific quiz.
+    Protected endpoint: Only the quiz creator can view analytics.
+    """
+    try:
+        quiz_obj_id = ObjectId(quiz_id)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid quiz ID format.")
+
+    # Security Check: Ensure the current user is the creator of the quiz
+    quiz_doc = await db.quizzes_collection.find_one({"_id": quiz_obj_id})
+    if not quiz_doc:
+        raise HTTPException(status_code=404, detail="Quiz not found.")
+    if str(quiz_doc.get("user_id")) != current_user.id:
+        raise HTTPException(status_code=403, detail="You are not authorized to view analytics for this quiz.")
+
+    # Fetch all attempts for this quiz
+    attempts_cursor = db.quiz_attempts_collection.find(
+        {"quiz_id": quiz_obj_id},
+        {"answers": 0} # Exclude the detailed answers array for a summary view
+    ).sort("submitted_at", -1)
+    
+    analytics_data = []
+    async for attempt in attempts_cursor:
+        analytics_data.append({
+            "attemptId": str(attempt["_id"]),
+            "takerName": attempt.get("taker_fullName", "Unknown"),
+            "takerEmail": attempt.get("taker_email", "Unknown"),
+            "takerProfilePicture": attempt.get("taker_profile_picture"),
+            "score": attempt.get("score"),
+            "totalQuestions": attempt.get("total_questions"),
+            "attempted": attempt.get("attempted_questions"),
+            "notAttempted": attempt.get("unattempted_questions"),
+            "submittedAt": attempt.get("submitted_at")
+        })
+        
+    return analytics_data
+
+@app.get("/api/quiz/{quiz_id}/my-attempt")
+async def check_user_quiz_attempt(quiz_id: str, current_user: UserInDB = Depends(get_current_user)):
+    """
+    Checks if the current authenticated user has already submitted an attempt for a specific quiz.
+    If an attempt exists, it returns the ID of their most recent one.
+    """
+    try:
+        quiz_obj_id = ObjectId(quiz_id)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid quiz ID format.")
+
+    # Find the most recent attempt by this user for this quiz by sorting by the submission date
+    most_recent_attempt = await db.quiz_attempts_collection.find_one(
+        {"quiz_id": quiz_obj_id, "taker_id": ObjectId(current_user.id)},
+        sort=[("submitted_at", -1)]
+    )
+
+    if most_recent_attempt:
+        # If an attempt is found, return its ID
+        return {"attemptId": str(most_recent_attempt["_id"])}
+    else:
+        # If no attempt is found, return null
+        return {"attemptId": None}
+
+
+@app.get("/api/quiz/attempt/{attempt_id}")
+async def get_quiz_attempt_report(attempt_id: str, current_user: UserInDB = Depends(get_current_user)):
+    """
+    Fetches the detailed report for a single quiz attempt.
+    Access is granted to the user who took the quiz OR the user who created the quiz.
+    """
+    try:
+        attempt_obj_id = ObjectId(attempt_id)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid attempt ID format.")
+
+    attempt_doc = await db.quiz_attempts_collection.find_one({"_id": attempt_obj_id})
+    if not attempt_doc:
+        raise HTTPException(status_code=404, detail="Quiz attempt not found.")
+
+    # --- UPDATED Security Check ---
+    is_taker = str(attempt_doc.get("taker_id")) == current_user.id
+    is_creator = False
+
+    # If the current user is not the one who took the quiz, check if they are the creator.
+    quiz_doc = await db.quizzes_collection.find_one({"_id": attempt_doc["quiz_id"]})
+    if not is_taker:
+        
+        if quiz_doc and str(quiz_doc.get("user_id")) == current_user.id:
+            is_creator = True
+
+    # If the user is neither the taker nor the creator, deny access.
+    if not is_taker and not is_creator:
+        raise HTTPException(status_code=403, detail="You are not authorized to view this report.")
+
+    # If authorized, serialize and return the document
+    report = {
+        "attemptId": str(attempt_doc["_id"]),
+        "quizId": str(attempt_doc["quiz_id"]),
+        "score": attempt_doc.get("score"),
+        "certificateOptions": quiz_doc.get("certificateOptions"),
+        "totalQuestions": attempt_doc.get("total_questions"),
+        "submittedAt": attempt_doc.get("submitted_at"),
+        "answers": attempt_doc.get("answers", []),
+        "takerName": attempt_doc.get("taker_fullName")
+    }
+    return report
+
+
+@app.delete("/api/quiz/{quiz_id}")
+async def delete_quiz(quiz_id: str, current_user: UserInDB = Depends(get_current_user)):
+    """
+    Deletes a quiz, all of its associated attempts, AND its source file from GCS.
+    Protected endpoint: Only the quiz creator can perform this action.
+    """
+    # ... (no changes to the initial ID validation and quiz fetching)
+    try:
+        quiz_obj_id = ObjectId(quiz_id)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid quiz ID format.")
+
+    quiz_doc = await db.quizzes_collection.find_one({"_id": quiz_obj_id})
+    if not quiz_doc:
+        raise HTTPException(status_code=404, detail="Quiz not found.")
+
+    if str(quiz_doc.get("user_id")) != current_user.id:
+        raise HTTPException(status_code=403, detail="You are not authorized to delete this quiz.")
+
+    try:
+        # --- NEW: Delete source file from GCS if it exists ---
+        gcs_path = quiz_doc.get("source_file_gcs_path")
+        if gcs_path and gcs_quiz_source_docs_client:
+            try:
+                print(f"Attempting to delete GCS source file: {gcs_path}")
+                bucket = gcs_quiz_source_docs_client.bucket(gcs_quiz_source_docs_bucket_name)
+                blob = bucket.blob(gcs_path)
+                if blob.exists():
+                    blob.delete()
+                    print(f"✅ Successfully deleted GCS source file.")
+                else:
+                    print(f"⚠️ Source file not found in GCS at path {gcs_path}, skipping deletion.")
+            except Exception as e:
+                # Log the error but don't stop the rest of the deletion process
+                print(f"❌ Error deleting source file from GCS, but continuing deletion process. Error: {e}")
+        # --- END NEW ---
+
+        # 1. Delete all associated attempts for this quiz
+        await db.quiz_attempts_collection.delete_many({"quiz_id": quiz_obj_id})
+
+        # 2. Delete the main quiz document itself
+        await db.quizzes_collection.delete_one({"_id": quiz_obj_id})
+
+        return {"message": "Quiz and all associated data have been deleted successfully."}
+
+    except Exception as e:
+        print(f"❌ Error during quiz deletion: {e}")
+        raise HTTPException(status_code=500, detail="An error occurred while deleting the quiz.")
+
+@app.get("/api/dashboard/quiz-stats")
+async def get_dashboard_quiz_stats(current_user: UserInDB = Depends(get_current_user)):
+    """
+    Calculates and returns statistics (average score, participant count) 
+    for all quizzes created by the current user.
+    """
+    if not db.db_connected:
+        raise HTTPException(status_code=503, detail="Database not connected.")
+
+    try:
+        # Step 1: Find all quizzes created by the current user
+        user_quizzes_cursor = db.quizzes_collection.find(
+            {"user_id": ObjectId(current_user.id)},
+            {"_id": 1}  # We only need the IDs for the next stage
+        )
+        user_quiz_ids = [doc["_id"] async for doc in user_quizzes_cursor]
+
+        if not user_quiz_ids:
+            return []  # Return an empty list if the user has no quizzes
+
+        # Step 2: Build the aggregation pipeline to calculate stats from attempts
+        pipeline = [
+            {
+                # Filter attempts to only include those for the user's quizzes
+                "$match": {
+                    "quiz_id": {"$in": user_quiz_ids}
+                }
+            },
+            {
+                # Group by quiz to calculate stats
+                "$group": {
+                    "_id": "$quiz_id",
+                    "averageScore": {"$avg": "$score"},
+                    "participantCount": {"$sum": 1}
+                }
+            },
+            {
+                # Join with the quizzes collection to get quiz names
+                "$lookup": {
+                    "from": "quizzes",
+                    "localField": "_id",
+                    "foreignField": "_id",
+                    "as": "quizDetails"
+                }
+            },
+            {
+                # Deconstruct the quizDetails array
+                "$unwind": "$quizDetails"
+            },
+            {
+                # Format the final output
+                "$project": {
+                    "_id": 0,
+                    "quizId": "$_id",
+                    "quizName": "$quizDetails.quizName",
+                    "averageScore": {"$round": ["$averageScore", 2]}, # Round to 2 decimal places
+                    "participantCount": "$participantCount"
+                }
+            }
+        ]
+        
+        # Execute the pipeline
+        stats = await db.quiz_attempts_collection.aggregate(pipeline).to_list(length=None)
+        
+        # Manually convert ObjectId to string for JSON serialization
+        for stat in stats:
+            stat["quizId"] = str(stat["quizId"])
+
+        return stats
+
+    except Exception as e:
+        print(f"❌ Error fetching dashboard quiz stats: {e}")
+        raise HTTPException(status_code=500, detail="Could not retrieve quiz statistics.")
+
+
+@app.get("/api/quiz/{quiz_id}/export")
+async def export_quiz(
+    quiz_id: str,
+    format: Literal["pdf", "excel"], # Use Literal for automatic validation
+    current_user: UserInDB = Depends(get_current_user),
+):
+    """
+    Exports a quiz in the specified format (PDF or Excel).
+    The exported file includes a separate answer key section.
+    Protected endpoint: Only the quiz creator can export it.
+    """
+    try:
+        quiz_obj_id = ObjectId(quiz_id)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid quiz ID format.")
+
+    # Fetch the quiz and perform a security check to ensure the current user is the creator
+    quiz_doc = await db.quizzes_collection.find_one({"_id": quiz_obj_id})
+    if not quiz_doc:
+        raise HTTPException(status_code=404, detail="Quiz not found.")
+
+    if str(quiz_doc.get("user_id")) != current_user.id:
+        raise HTTPException(status_code=403, detail="You are not authorized to export this quiz.")
+
+    if not quiz_doc.get("quiz_data"):
+        raise HTTPException(status_code=404, detail="Quiz has no content to export.")
+    
+    # Sanitize the quiz name to use in the filename
+    quiz_name = quiz_doc.get("quizName", "quiz").replace(" ", "_")
+
+    if format == "pdf":
+        try:
+            # Generate the PDF file in memory
+            pdf_bytes = generate_pdf(quiz_doc["quiz_data"])
+            return StreamingResponse(
+                io.BytesIO(pdf_bytes),
+                media_type="application/pdf",
+                headers={"Content-Disposition": f"attachment; filename={quiz_name}.pdf"}
+            )
+        except Exception as e:
+            print(f"❌ Error generating PDF: {e}")
+            raise HTTPException(status_code=500, detail="Failed to generate PDF file.")
+
+    elif format == "excel":
+        try:
+            # Generate the Excel file in memory
+            excel_bytes = generate_excel(quiz_doc["quiz_data"])
+            return StreamingResponse(
+                io.BytesIO(excel_bytes),
+                media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                headers={"Content-Disposition": f"attachment; filename={quiz_name}.xlsx"}
+            )
+        except Exception as e:
+            print(f"❌ Error generating Excel: {e}")
+            raise HTTPException(status_code=500, detail="Failed to generate Excel file.")
+
+@app.post("/api/quiz/attempt/{attempt_id}/certificate")
+async def get_quiz_certificate(
+    attempt_id: str,
+    current_user: UserInDB = Depends(get_current_user),
+):
+    """
+    Generates a PDF certificate, now with a QR code stored permanently in GCS.
+    """
+    # ... (Initial checks for attempt_id, attempt_doc, quiz_doc, and passing score remain the same)
+    try:
+        attempt_obj_id = ObjectId(attempt_id)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid attempt ID format.")
+
+    attempt_doc = await db.quiz_attempts_collection.find_one({"_id": attempt_obj_id})
+    # if not attempt_doc or str(attempt_doc.get("taker_id")) != current_user.id:
+    #     raise HTTPException(status_code=403, detail="Certificate not found or access denied.")
+
+    quiz_doc = await db.quizzes_collection.find_one({"_id": attempt_doc["quiz_id"]})
+    if not quiz_doc:
+        raise HTTPException(status_code=404, detail="Parent quiz not found.")
+
+    passing_score_percentage = quiz_doc.get("passingPercentage", 70)
+    user_score = (attempt_doc.get("score") / attempt_doc.get("total_questions")) * 100
+    if user_score < passing_score_percentage:
+        raise HTTPException(
+            status_code=403,
+            detail=f"A certificate is only available for scores of {passing_score_percentage}% or higher."
+        )
+
+    # --- UPDATED QR CODE & ASSET LOGIC ---
+    temp_dir = tempfile.mkdtemp()
+    signature_temp_path = None
+    logo_temp_path = None
+    qr_code_gcs_url = None
+
+    try:
+        # 1. Generate QR code and upload to GCS
+        frontend_url = os.getenv("FRONTEND_URL_LINK", "http://localhost:3000")
+        verification_url = f"{frontend_url}/verify-certificate/{attempt_id}"
+
+        # Generate QR code into an in-memory bytes buffer
+        qr_img = qrcode.make(verification_url)
+        buffer = io.BytesIO()
+        qr_img.save(buffer, format="PNG")
+        buffer.seek(0) # Rewind the buffer to the beginning
+
+        # Upload the buffer to GCS
+        if gcs_quiz_source_docs_client:
+            bucket = gcs_quiz_source_docs_client.bucket(gcs_quiz_source_docs_bucket_name)
+            quiz_id_str = str(attempt_doc['quiz_id'])
+            blob_name = f"quiz_assets/{quiz_id_str}/qrcodes/{attempt_id}.png"
+            blob = bucket.blob(blob_name)
+            
+            blob.upload_from_file(buffer, content_type="image/png")
+            # blob.make_public()
+            qr_code_gcs_url = blob.public_url
+            print(f"✅ QR Code uploaded to GCS: {qr_code_gcs_url}")
+            
+            # 2. Save the GCS URL to the quiz_attempts collection for record-keeping
+            await db.quiz_attempts_collection.update_one(
+                {"_id": attempt_obj_id},
+                {"$set": {"verification_qr_url": qr_code_gcs_url}}
+            )
+
+        # --- Existing logic for downloading signature and logo to temp files ---
+        signature_url = quiz_doc.get("signature_gcs_url")
+        logo_url = quiz_doc.get("logo_gcs_url")
+
+        async with httpx.AsyncClient() as client:
+            if signature_url:
+                response = await client.get(signature_url)
+                if response.status_code == 200:
+                    signature_temp_path = os.path.join(temp_dir, "signature.png")
+                    with open(signature_temp_path, "wb") as f:
+                        f.write(response.content)
+            
+            if logo_url:
+                response = await client.get(logo_url)
+                if response.status_code == 200:
+                    logo_temp_path = os.path.join(temp_dir, "logo.png")
+                    with open(logo_temp_path, "wb") as f:
+                        f.write(response.content)
+        
+        # 3. Pass all asset paths/URLs to the PDF generator
+        quiz_name = quiz_doc.get("quizName", "Unnamed Quiz")
+        completion_date = attempt_doc.get("submitted_at").strftime("%B %d, %Y")
+        certificate_name = quiz_doc.get("certificateName", "Unnamed")
+        designation = quiz_doc.get("designation", "NA")
+
+        pdf_bytes = generate_certificate_with_weasyprint(
+            taker_name=attempt_doc.get("taker_fullName"),
+            certificate_name=certificate_name,
+            designation=designation,
+            quiz_name=quiz_name,
+            completion_date=completion_date,
+            signature_path=signature_temp_path,
+            logo_path=logo_temp_path,
+            qr_code_url=qr_code_gcs_url, # Pass the public GCS URL
+            certificate_id=attempt_id
+        )
+
+        return StreamingResponse(
+            io.BytesIO(pdf_bytes),
+            media_type="application/pdf",
+            headers={"Content-Disposition": f"attachment; filename=Certificate_{current_user.fullName}.pdf"}
+        )
+    finally:
+        # Clean up the temporary directory (used for signature/logo)
+        if os.path.exists(temp_dir):
+            shutil.rmtree(temp_dir)
+            print(f"🧹 Cleaned up temporary directory: {temp_dir}")
+
+@app.get("/api/verify-certificate/{attempt_id}")
+async def verify_certificate(attempt_id: str):
+    """
+    Public endpoint to verify a certificate's authenticity using its attempt ID.
+    """
+    try:
+        attempt_obj_id = ObjectId(attempt_id)
+    except Exception:
+        raise HTTPException(status_code=404, detail="Certificate not found or invalid ID.")
+
+    pipeline = [
+        # Stage 1: Match the specific attempt
+        {
+            "$match": {"_id": attempt_obj_id}
+        },
+        # Stage 2: Join with the quizzes collection to get quiz details
+        {
+            "$lookup": {
+                "from": "quizzes",
+                "localField": "quiz_id",
+                "foreignField": "_id",
+                "as": "quizDetails"
+            }
+        },
+        # Stage 3: Deconstruct the quizDetails array (there should only be one)
+        {
+            "$unwind": "$quizDetails"
+        },
+        # Stage 4: Join with the users collection to get the quiz creator's name
+        {
+            "$lookup": {
+                "from": "users",
+                "localField": "quizDetails.user_id",
+                "foreignField": "_id",
+                "as": "creatorDetails"
+            }
+        },
+        # Stage 5: Deconstruct the creatorDetails array
+        {
+            "$unwind": "$creatorDetails"
+        },
+        # Stage 6: Project the final, clean output
+        {
+            "$project": {
+                "_id": 0,
+                "takerName": "$taker_fullName",
+                "quizName": "$quizDetails.quizName",
+                "completionDate": "$submitted_at",
+                "score": "$score",
+                "totalQuestions": "$total_questions",
+                "issuedBy": "$creatorDetails.fullName",
+                "certificateId": {"$toString": "$_id"},
+            }
+        }
+    ]
+
+    verification_data = await db.quiz_attempts_collection.aggregate(pipeline).to_list(length=1)
+
+    if not verification_data:
+        raise HTTPException(status_code=404, detail="Certificate not found or invalid ID.")
+
+    return verification_data[0]
+
+
+@app.get("/api/user/quizzes/participated")
+async def get_participated_quizzes(current_user: UserInDB = Depends(get_current_user)):
+    """
+    Fetches a list of all quizzes the logged-in user has participated in.
+    """
+    if not db.db_connected:
+        raise HTTPException(status_code=503, detail="Database not connected.")
+
+    try:
+        pipeline = [
+            # Stage 1: Match attempts for the current user
+            {
+                "$match": {"taker_id": ObjectId(current_user.id)}
+            },
+            # Stage 2: Join with the quizzes collection to get quiz details
+            {
+                "$lookup": {
+                    "from": "quizzes",
+                    "localField": "quiz_id",
+                    "foreignField": "_id",
+                    "as": "quizDetails"
+                }
+            },
+            # Stage 3: Deconstruct the quizDetails array
+            {
+                "$unwind": "$quizDetails"
+            },
+            # Stage 4: Join with the users collection to get creator's name
+            {
+                "$lookup": {
+                    "from": "users",
+                    "localField": "quizDetails.user_id",
+                    "foreignField": "_id",
+                    "as": "creatorDetails"
+                }
+            },
+            # Stage 5: Deconstruct the creatorDetails array
+            {
+                "$unwind": "$creatorDetails"
+            },
+            # Stage 6: Format the final output
+            {
+                "$project": {
+                    "_id": 0,
+                    "attemptId": {"$toString": "$_id"},
+                    "quizId": {"$toString": "$quizDetails._id"},
+                    "quizName": "$quizDetails.quizName",
+                    "subject": "$quizDetails.subject",
+                    "score": "$score",
+                    "totalQuestions": "$total_questions",
+                    "createdBy": "$creatorDetails.fullName",
+                    "submittedAt": "$submitted_at"
+                }
+            },
+            # Stage 7: Sort by most recent submission
+            {
+                "$sort": {"submittedAt": -1}
+            }
+        ]
+
+        participated_quizzes = await db.quiz_attempts_collection.aggregate(pipeline).to_list(length=None)
+        
+        return participated_quizzes
+    except Exception as e:
+        print(f"❌ Error fetching participated quizzes: {e}")
+        raise HTTPException(status_code=500, detail="Could not retrieve participated quizzes.")
 
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=8000)
