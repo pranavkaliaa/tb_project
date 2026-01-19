@@ -9,6 +9,7 @@
         "preview": "vite preview"
     },
     "dependencies": {
+        "@docuseal/signature-maker-react": "^1.0.2",
         "@emotion/react": "^11.14.0",
         "@emotion/styled": "^11.14.1",
         "@fortawesome/fontawesome-svg-core": "^6.7.2",
@@ -17,6 +18,7 @@
         "@headlessui/react": "^2.2.4",
         "@headlessui/tailwindcss": "^0.2.2",
         "@heroicons/react": "^2.2.0",
+        "@lottiefiles/dotlottie-react": "^0.17.13",
         "@mui/icons-material": "^7.3.4",
         "@mui/lab": "^7.0.1-beta.18",
         "@mui/material": "^7.3.4",
@@ -39,6 +41,7 @@
         "react-auto-tab": "^2.0.1",
         "react-chartjs-2": "^5.3.0",
         "react-compare-slider": "^3.1.0",
+        "react-countdown-circle-timer": "^3.2.1",
         "react-datepicker": "^8.3.0",
         "react-dom": "^19.1.0",
         "react-dropzone": "^14.3.8",
@@ -52,6 +55,7 @@
         "react-router": "^7.6.0",
         "react-router-dom": "^7.9.4",
         "react-select": "^5.10.2",
+        "react-share": "^5.2.2",
         "react-syntax-highlighter": "^15.6.1",
         "simplebar-react": "^3.3.1",
         "sort-by": "^1.2.0",

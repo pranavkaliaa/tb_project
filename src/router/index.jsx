@@ -27,7 +27,14 @@ import ChatBotS2 from "@/pages/App/Templates/ChatbotS2";
 
 import Translator from "@/pages/App/Templates/Translator";
 import GrammarChecker from "../pages/App/Templates/GrammarChecker";
-import QuizGenerator from "../pages/App/Templates/Quiz";
+
+import QuizDashboard from "../pages/App/Dashboard/QuizDashboard";
+import QuizGenerator from "../pages/App/Templates/QuizGenerator";
+import QuizPage from "../pages/App/Templates/QuizGenerator/QuizPage";
+import QuizForm from "../pages/App/Templates/QuizGenerator/QuizForm";
+import QuizAnalytics from "../pages/App/Templates/QuizGenerator/QuizAnalytics";
+import QuizReport from "../pages/App/Templates/QuizGenerator/QuizReport";
+import PreviewQuiz from "../pages/App/Templates/QuizGenerator/PreviewQuiz";
 
 // SuperAdmin
 import SuperAdminDashboard from "@/pages/SuperAdmin/Dashboard";
@@ -102,20 +109,19 @@ function Router() {
                                 />
                             </Route> */}
                             <Route path="profile" element={<ProfilePage />} />
+                            <Route path="quiz-dashboard" element={<QuizDashboard/>} />
                             {/* <Route path="packages" element={<PackagesPage />} />
                             <Route path="faq" element={<FaqPage />} /> */}
                             <Route path="templates">
-                                {/* <Route index element={<TemplatesPage />} />
-                                <Route path="writer/:writerslug" element={<TemplatesWriterPage />} ></Route>
-                                <Route path="image" element={<ImageGenerator />} ></Route> */}
-                                {/* <Route path="image-s2" element={<ImageGeneratorS2 />} ></Route>
-                                <Route path="code" element={<CodeGenerator />} ></Route>
-                                <Route path="speech-to-text" element={<SpeechText />} ></Route>
-                                <Route path="chatbot" element={<ChatBot />} ></Route> */}
                                 <Route path="chatbot-s2" element={<ProtectedRoute><ChatBotS2 /></ProtectedRoute>} ></Route>
                                 <Route path="translator" element={<ProtectedRoute><Translator/></ProtectedRoute>}></Route>
                                 <Route path="grammar-checker" element={<ProtectedRoute><GrammarChecker/></ProtectedRoute>}></Route>
                                 <Route path="quiz-generator" element={<ProtectedRoute><QuizGenerator/></ProtectedRoute>}></Route>
+                                  <Route path="quiz-generator/:quizId" element={<ProtectedRoute><QuizGenerator /></ProtectedRoute>}></Route>
+                                 <Route path="quiz/:id" element={<ProtectedRoute><QuizPage /></ProtectedRoute>} />
+                                <Route path="quiz-form" element={<ProtectedRoute><QuizForm/></ProtectedRoute>}></Route>
+                                <Route path="/app/templates/quiz/:id/analytics" element={<ProtectedRoute><QuizAnalytics /></ProtectedRoute>} />
+                                <Route path="/app/templates/quiz/report/:attemptId" element={<ProtectedRoute><QuizReport /></ProtectedRoute>} />
                             </Route>
                         </Route>
                         

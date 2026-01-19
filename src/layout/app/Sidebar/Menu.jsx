@@ -10,13 +10,12 @@ import {
     Layers,
     Person,
     Settings,
-    Ticket,
-    Schedule,
+    Promotion,
     Notes,
     Rocket,
-    Promotion,
-    Grid,Internet
+    Message
 } from "@/components/icons";
+
 const menuData = [
     {
         icon: <Dashboard />,
@@ -53,21 +52,7 @@ const menuData = [
     //         },
     //     ]
     // },
-    // {
-    //     icon: <Promotion />,
-    //     text: "Coupons",
-    //     link: "/admin",
-    //     sub: [
-    //         {
-    //             text:"Coupons List",
-    //             link:"/admin/coupons"
-    //         },
-    //         {
-    //             text:"Coupons Edit",
-    //             link:"/admin/coupons/edit/cid1"
-    //         },
-    //     ]
-    // },
+    
     // {
     //     icon: <Person />,
     //     text: "User Manage",
@@ -108,16 +93,37 @@ const menuData = [
         text: "Translator",
         link: "/app/templates/translator",
     },
+    //  {
+    //     icon: <Person />,
+    //     text: "Quiz Generator",
+    //     link: "/app/templates/quiz-generator",
+    // },
+    {
+        icon: <Person />,
+        text: "Quiz",
+        link: "/app",
+        sub: [
+            {
+                text:"Dashboard",
+                link:"/app/quiz-dashboard"
+            },
+            {
+                text:"Generate a Quiz",
+                link:"/app/templates/quiz-generator"
+            },
+        ]
+    },
+     {
+        icon: <Message />,
+        text: "Quiz Me",
+        link: "/app/templates/quiz-me",
+    },
     {
         icon: <Settings />,
         text: "Grammar Checker",
         link: "/app/templates/grammar-checker",
     },
-    {
-        icon: <Person />,
-        text: "Quiz Generator",
-        link: "/app/templates/quiz-generator",
-    },
+   
     // {
     //     heading: "Back To"
     // },
@@ -256,7 +262,7 @@ function MenuItem({ className, icon, text, link, sub, dropdown, onClick, ...prop
     const linkClass = classNames({
         "rounded-md flex items-center gap-x-3 transition-all text-white dark:text-slate-300 menu-link": true,
         [`px-3 py-2 hover:bg-[#6A4262] hover:dark:bg-blue-950 group-[.is-active]:text-white group-[.is-active]:bg-[#321236] group-[.is-active]:border-2 group-[.is-active]:border-[#F75384]  group-[.is-active]:dark:bg-blue-950/80`]: !dropdown,
-        [`px-3 py-1 hover:text-blue-600 group-[.is-active]/label1:text-blue-600 group-[.is-active]/label1:dark:text-blue-600`]: dropdown,
+        [`px-3 py-1 hover:text-[#F75384] group-[.is-active]/label1:text-[#F75384] group-[.is-active]/label1:dark:text-blue-600`]: dropdown,
         [`has-toggle`]: sub,
     });
     const dropdownClass = classNames({
@@ -292,9 +298,9 @@ function MenuItem({ className, icon, text, link, sub, dropdown, onClick, ...prop
                     className={({ isActive }) =>
                         `${linkClass} ${
                             isActive
-                                ? "text-blue-600 group is-active"
+                                ? "text-[#F75384] group is-active"
                                 : "text-slate-500 dark:text-slate-300"
-                        } ${isActive && !dropdown && "bg-blue-100 dark:bg-blue-950/80"}`
+                        } ${isActive && !dropdown && ""}`
                     }
                 >
                     {icon && (

@@ -26,6 +26,13 @@ import Leaderboard from "./Leaderboard";
 import BarChart from "./BarChart";
 import Alarm from "./Alarm";
 import Grid from "./Grid";
+import File from "./File";
+import Img from "./Img";
+import Video from "./Video";
+import Pdf2 from "./Pdf2";
+import Ppt from "./Ppt";
+import Excel from "./Excel";
+import Pdf from "./Pdf";
 export {
     Layers,
     Shuffle,
@@ -55,4 +62,11 @@ export {
     BarChart,
     Alarm,
     Grid,
+    File,
+    Img,
+    Video,
+    Pdf2,
+    Ppt,
+    Excel,
+    Pdf
 };
