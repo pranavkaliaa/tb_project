@@ -3,7 +3,7 @@ import React,{ useEffect, useState } from "react";
 import Section from "@/layout/global/Section";
 import Container from "@/layout/global/Container";
 import QuizImage from "../../../../../src/assets/images/quizPageImage.png";
-// import { getQuizById,submitQuiz,checkMyQuizAttempt ,getIngestedFiles  } from "@/services/api";
+import { getQuizById,submitQuiz,checkMyQuizAttempt ,getIngestedFiles  } from "@/services/api";
 import { DotLottieReact } from '@lottiefiles/dotlottie-react';
 import { CountdownCircleTimer } from "react-countdown-circle-timer";
 import { Pdf2,Ppt,Img,Video } from "../../../../components/icons";

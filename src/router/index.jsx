@@ -118,10 +118,11 @@ function Router() {
                                 <Route path="grammar-checker" element={<ProtectedRoute><GrammarChecker/></ProtectedRoute>}></Route>
                                 <Route path="quiz-generator" element={<ProtectedRoute><QuizGenerator/></ProtectedRoute>}></Route>
                                   <Route path="quiz-generator/:quizId" element={<ProtectedRoute><QuizGenerator /></ProtectedRoute>}></Route>
-                                 <Route path="quiz/:id" element={<ProtectedRoute><QuizPage /></ProtectedRoute>} />
+                                 <Route path="quiz/:id" element={<QuizPage />} />
                                 <Route path="quiz-form" element={<ProtectedRoute><QuizForm/></ProtectedRoute>}></Route>
                                 <Route path="/app/templates/quiz/:id/analytics" element={<ProtectedRoute><QuizAnalytics /></ProtectedRoute>} />
                                 <Route path="/app/templates/quiz/report/:attemptId" element={<ProtectedRoute><QuizReport /></ProtectedRoute>} />
+                                 <Route path="preview-quiz/:id" element={<ProtectedRoute><PreviewQuiz /></ProtectedRoute>} />
                             </Route>
                         </Route>
                         

@@ -3,9 +3,9 @@ import { useNavigate,useParams  } from "react-router-dom";
 import Layout from "@/layout/app";
 import Section from "@/layout/global/Section";
 import Container from "@/layout/global/Container";
-// import { generateQuizContent, ingestFile, ingestText } from "../../../../services/api";
+import { generateQuizContent, ingestFile, ingestText } from "../../../../services/api";
 import {File} from  "../../../../components/icons";
-import {getProfile} from "@/services/api";
+
 import Signature from "../../../../components/forms/Signature";
 import { PencilIcon } from "@heroicons/react/24/outline";
 import { ButtonIcon } from "@/components";
@@ -58,7 +58,6 @@ const [userAnswers, setUserAnswers] = useState([]);
 const [quizData,setQuizData] = useState(null);
 const [isGenerate,setIsGenerate] = useState(false);
 // const [quizId, setQuizId] = useState(null);
-const [visibleCertificate,setVisibleCertificate] = useState(false);
 const [signatureData, setSignatureData] = useState(null);
 const [signatureSubmit,setSignatureSubmit] = useState(false);
 const [uploadFiles,setUploadFiles] = useState(false);
@@ -89,36 +88,36 @@ const [openDialog, setOpenDialog] = useState(false);
   const handleOpen = () => setOpenDialog(true);
   const handleCloseShare = () => setOpenDialog(false);
 
-  useEffect(() => {
-  // Push a dummy state when the page loads
-  window.history.pushState(null, "", window.location.href);
+//   useEffect(() => {
+//   // Push a dummy state when the page loads
+//   window.history.pushState(null, "", window.location.href);
 
-  const blockBackButton = () => {
-    // Every time back is pressed, push state again → user stays on this page
-    window.history.pushState(null, "", window.location.href);
-  };
+//   const blockBackButton = () => {
+//     // Every time back is pressed, push state again → user stays on this page
+//     window.history.pushState(null, "", window.location.href);
+//   };
 
 
 
-  window.addEventListener("popstate", blockBackButton);
+//   window.addEventListener("popstate", blockBackButton);
 
-  // Fetch profile (your logic)
-  const fetchProfile = async () => {
-    try {
-      const response = await getProfile();
-      const user = response.data;
-      if (user && user.occupation === "Teacher") {
-        setVisibleCertificate(true);
-      }
-    } catch (error) {}
-  };
-  fetchProfile();
+//   // Fetch profile (your logic)
+//   const fetchProfile = async () => {
+//     try {
+//       const response = await getProfile();
+//       const user = response.data;
+//       if (user && user.occupation === "Teacher") {
+//         setVisibleCertificate(true);
+//       }
+//     } catch (error) {}
+//   };
+//   fetchProfile();
 
-  // Cleanup on unmount
-  return () => {
-    window.removeEventListener("popstate", blockBackButton);
-  };
-}, []);
+//   // Cleanup on unmount
+//   return () => {
+//     window.removeEventListener("popstate", blockBackButton);
+//   };
+// }, []);
 
    const [copied, setCopied] = useState(false);
 
@@ -267,7 +266,7 @@ const handleLogo = (files) => {
         const handleGenerateQuiz = async () => {
        
 
-          if(visibleCertificate === true && selectedCertificate.name === "Yes"){
+          if( selectedCertificate.name === "Yes"){
             if(nameOnCertificate === null){
               alert("write name on certificate")
             return;
@@ -285,7 +284,7 @@ const handleLogo = (files) => {
           }
         try {
             let ingestResponse;
-
+            console.log(textInputValue);
             if (value === '1') { // Text tab is active
                 if (!textInputValue?.trim()) {
                     alert("Please enter text to generate a quiz.");
@@ -383,9 +382,9 @@ const handleLogo = (files) => {
       <path d="M10 9H8"></path>
       <path d="M16 13H8"></path>
       <path d="M16 17H8"></path>
-    </svg>Direct Text Input</Label><Textarea
+    </svg>Direct Text Input</Label><textarea
     className="h-37"
-    placeholder="Paste your content here... (articles, notes, study materials, etc.)" value={textInputValue}  onChange={(e) => setTextInputValue(e.target.value)}></Textarea>
+    placeholder="Paste your content here... (articles, notes, study materials, etc.)"   onChange={(e) => setTextInputValue(e.target.value)}></textarea>
   <div className="flex justify-between items-center mt-2">
     <p className="text-sm text-slate-500">Content will be automatically processed when you finish typing</p>
   </div>
@@ -541,7 +540,7 @@ const handleLogo = (files) => {
   onChange={(e) => setTimer(Number(e.target.value))}/>
           </div>
 
-          {visibleCertificate &&
+          
            <div><Label htmlFor="certificate" className="pb-2 border-none">
            Certificate
             </Label>
@@ -550,7 +549,7 @@ const handleLogo = (files) => {
               selected={selectedCertificate}
               id="certificate"
               onChange={(val) => setSelectedCertificate(val)}
-              /></div> }
+              /></div> 
 
               {selectedCertificate.value === "Yes" && (
   <> 

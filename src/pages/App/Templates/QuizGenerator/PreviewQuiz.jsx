@@ -3,7 +3,7 @@ import Container from "@/layout/global/Container";
 import Layout from "@/layout/app";
 import { useParams,useNavigate} from "react-router-dom";
 import React,{ useEffect, useState } from "react";
-// import { getQuizById} from "@/services/api";
+import { getQuizById} from "@/services/api";
 
 function Preview (){
     const { id } = useParams();

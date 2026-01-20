@@ -275,39 +275,41 @@ export const changePassword = (passwordData)=> api.post('/api/user/change-passwo
 // //   });
 // // };
 // // In api.js, add the new function
-// export const ingestText = (text) => {
-//     // This now correctly calls the new /api/ingest-text endpoint.
-//     // The default Content-Type is 'application/json', which is what we want.
-//     return api.post("/api/ingest-text", { text_content: text });
+export const ingestText = (text) => {
+    // This now correctly calls the new /api/ingest-text endpoint.
+    // The default Content-Type is 'application/json', which is what we want.
+    return api.post("/api/ingest-text", { text_content: text });
+};
+
+export const ingestFile = (file,quiz_id) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    // This now correctly calls the new /api/ingest-file endpoint.
+    return api.post(`/api/quizzes/${quiz_id}/upload-source`, formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+    });
+};
+export const getIngestedFiles = (quiz_id) => {
+    return api.get(`/api/quiz/${quiz_id}/source-document`);
+}
+
+// export const GenerateQuiz = (payload) => {
+//     return api.post("/api/generate-quiz", payload);
 // };
 
-// export const ingestFile = (file,quiz_id) => {
-//     const formData = new FormData();
-//     formData.append('file', file);
-//     // This now correctly calls the new /api/ingest-file endpoint.
-//     return api.post(`/api/quizzes/${quiz_id}/upload-source`, formData, {
-//         headers: { "Content-Type": "multipart/form-data" },
-//     });
-// };
-// export const getIngestedFiles = (quiz_id) => {
-//     return api.get(`/api/quiz/${quiz_id}/source-document`);
-// }
+export const getQuizById = (quizId) => api.get(`/api/quiz/${quizId}`);
 
-// // export const GenerateQuiz = (payload) => {
-// //     return api.post("/api/generate-quiz", payload);
-// // };
 
-// export const getQuizById = (quizId) => api.get(`/api/quiz/${quizId}`);
-// // export const addQuizMetadata = (quizId, metadata) => {
-// //     return api.post(`/api/quiz/${quizId}/metadata`, metadata);
+// export const addQuizMetadata = (quizId, metadata) => {
+//     return api.post(`/api/quiz/${quizId}/metadata`, metadata);
 export const createDraftQuiz = (quizName) => {
     // This now correctly calls the new draft endpoint.
     return api.post("/api/quizzes/draft", { quizName });
   };
   
-//   export const getUserQuizzes = () => {
-//     return api.get('/api/user/quizzes');
-//   };
+  export const getUserQuizzes = () => {
+    return api.get('/api/user/quizzes');
+  };
 //   const dataURLtoBlob = (dataurl) => {
 //       let arr = dataurl.split(','), 
 //           mime = arr[0].match(/:(.*?);/)[1],
@@ -320,39 +322,39 @@ export const createDraftQuiz = (quizName) => {
 //       return new Blob([u8arr], {type:mime});
 //   }
 
-// export const generateQuizContent = (quizId, payload, signatureDataUrl, logoFile) => {
-//     const formData = new FormData();
+export const generateQuizContent = (quizId, payload, signatureDataUrl, logoFile) => {
+    const formData = new FormData();
 
-//     // 1. Append the JSON payload as a string to the 'payload_str' field
-//     //    This is crucial to match the backend's `payload_str: str = Form(...)`
-//     formData.append('payload_str', JSON.stringify(payload));
+    // 1. Append the JSON payload as a string to the 'payload_str' field
+    //    This is crucial to match the backend's `payload_str: str = Form(...)`
+    formData.append('payload_str', JSON.stringify(payload));
 
-//     // 2. Append the signature file if it exists
-//     if (signatureDataUrl) {
-//         // **FIX:** Check if signatureDataUrl is an object with a 'base64' property.
-//         // If it is, use that property. Otherwise, assume it's already the data URL string.
-//         const dataUrlString = typeof signatureDataUrl === 'object' && signatureDataUrl.base64 
-//             ? signatureDataUrl.base64 
-//             : signatureDataUrl;
+    // 2. Append the signature file if it exists
+    if (signatureDataUrl) {
+        // **FIX:** Check if signatureDataUrl is an object with a 'base64' property.
+        // If it is, use that property. Otherwise, assume it's already the data URL string.
+        const dataUrlString = typeof signatureDataUrl === 'object' && signatureDataUrl.base64 
+            ? signatureDataUrl.base64 
+            : signatureDataUrl;
 
-//         // Now, dataUrlString is guaranteed to be the string that dataURLtoBlob expects.
-//         const signatureBlob = dataURLtoBlob(dataUrlString);
-//         formData.append('signature_file', signatureBlob, 'signature.png');
-//     }
+        // Now, dataUrlString is guaranteed to be the string that dataURLtoBlob expects.
+        const signatureBlob = dataURLtoBlob(dataUrlString);
+        formData.append('signature_file', signatureBlob, 'signature.png');
+    }
 
-//     // 3. Append the logo file if it exists
-//     if (logoFile) {
-//         formData.append('logo_file', logoFile);
-//     }
+    // 3. Append the logo file if it exists
+    if (logoFile) {
+        formData.append('logo_file', logoFile);
+    }
 
-//     // 4. Make the request. The browser will automatically set the
-//     //    'Content-Type': 'multipart/form-data' header with the correct boundary.
-//     //    DO NOT set this header manually with Axios.
-//     return api.post(`/api/quizzes/${quizId}/generate`, formData);
-// };
-// export const submitQuiz = (quizId, payload) => {
-//     return api.post(`/api/quiz/${quizId}/submit`, payload);
-// };
+    // 4. Make the request. The browser will automatically set the
+    //    'Content-Type': 'multipart/form-data' header with the correct boundary.
+    //    DO NOT set this header manually with Axios.
+    return api.post(`/api/quizzes/${quizId}/generate`, formData);
+};
+export const submitQuiz = (quizId, payload) => {
+    return api.post(`/api/quiz/${quizId}/submit`, payload);
+};
 
 // /**
 //  * Fetches the analytics data for a specific quiz (for the creator).
@@ -368,69 +370,69 @@ export const createDraftQuiz = (quizName) => {
 //  * @param {string} attemptId The ID of the quiz attempt.
 //  * @returns {Promise<AxiosResponse>}
 //  */
-// export const getQuizAttemptReport = (attemptId) => {
-//     return api.get(`/api/quiz/attempt/${attemptId}`);
-// };
+export const getQuizAttemptReport = (attemptId) => {
+    return api.get(`/api/quiz/attempt/${attemptId}`);
+};
 
-// export const deleteQuiz = (quizId) => {
-//     return api.delete(`/api/quiz/${quizId}`);
-// };
+export const deleteQuiz = (quizId) => {
+    return api.delete(`/api/quiz/${quizId}`);
+};
 
-// export const checkMyQuizAttempt = (quizId) => {
-//     return api.get(`/api/quiz/${quizId}/my-attempt`);
-// };
+export const checkMyQuizAttempt = (quizId) => {
+    return api.get(`/api/quiz/${quizId}/my-attempt`);
+};
 
 // export const getDashboardQuizStats = () => {
 //     return api.get('/api/dashboard/quiz-stats');
 // }; 
 
-// export const participatedQuiz = ()=>{
-//   return api.get('/api/user/quizzes/participated');
-// }
+export const participatedQuiz = ()=>{
+  return api.get('/api/user/quizzes/participated');
+}
 
-// export const exportQuiz = async (quizId, format, fileName = 'quiz') => {
-//   try {
-//     const response = await api.get(`/api/quiz/${quizId}/export`, {
-//       params: { format },
-//       responseType: 'blob', // This is crucial to receive the file as a blob
-//     });
+export const exportQuiz = async (quizId, format, fileName = 'quiz') => {
+  try {
+    const response = await api.get(`/api/quiz/${quizId}/export`, {
+      params: { format },
+      responseType: 'blob', // This is crucial to receive the file as a blob
+    });
 
-//     // Create a temporary URL for the file blob
-//     const url = window.URL.createObjectURL(new Blob([response.data]));
+    // Create a temporary URL for the file blob
+    const url = window.URL.createObjectURL(new Blob([response.data]));
 
-//     // Create a temporary link element to programmatically click
-//     const link = document.createElement('a');
-//     link.href = url;
+    // Create a temporary link element to programmatically click
+    const link = document.createElement('a');
+    link.href = url;
 
-//     // Determine the correct file extension based on the format
-//     const fileExtension = format === 'pdf' ? 'pdf' : 'xlsx';
-//     link.setAttribute('download', `${fileName}.${fileExtension}`);
+    // Determine the correct file extension based on the format
+    const fileExtension = format === 'pdf' ? 'pdf' : 'xlsx';
+    link.setAttribute('download', `${fileName}.${fileExtension}`);
 
-//     // Append to the document, trigger the click, and then remove the link
-//     document.body.appendChild(link);
-//     link.click();
-//     document.body.removeChild(link);
+    // Append to the document, trigger the click, and then remove the link
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
 
-//     // Clean up by revoking the object URL
-//     window.URL.revokeObjectURL(url);
+    // Clean up by revoking the object URL
+    window.URL.revokeObjectURL(url);
 
-//   } catch (error) {
-//     console.error(`Failed to download quiz as ${format}:`, error);
-//     // You can add user-facing error handling here (e.g., show a toast notification)
-//     throw error;
-//   }
-// };
+  } catch (error) {
+    console.error(`Failed to download quiz as ${format}:`, error);
+    // You can add user-facing error handling here (e.g., show a toast notification)
+    throw error;
+  }
+};
 
 
-// export const downloadCertificate = async (attemptId) => {
-//     // This POST request now has no body, but it triggers the backend process.
-//     // The backend already knows where the signature and logo are.
-//     const response = await api.post(`/api/quiz/attempt/${attemptId}/certificate`, {}, {
-//         responseType: 'blob', // Crucial for receiving a file
-//     });
+export const downloadCertificate = async (attemptId) => {
+    // This POST request now has no body, but it triggers the backend process.
+    // The backend already knows where the signature and logo are.
+    const response = await api.post(`/api/quiz/attempt/${attemptId}/certificate`, {}, {
+        responseType: 'blob', // Crucial for receiving a file
+    });
 
-//     return response.data; // This will be the PDF blob
-// };
+    return response.data; // This will be the PDF blob
+};
 
 // export const verifyCertificate = (attemptId) => {
 //     return api.get(`/api/verify-certificate/${attemptId}`);

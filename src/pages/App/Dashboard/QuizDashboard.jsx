@@ -4,7 +4,7 @@ import Section from "@/layout/global/Section";
 import Container from "@/layout/global/Container";
 import { Add } from "../../../components/svgs";
 import { Link } from "react-router-dom";
-// import { getUserQuizzes, deleteQuiz, exportQuiz,participatedQuiz } from "../../../services/api";
+import { getUserQuizzes, deleteQuiz, exportQuiz,participatedQuiz } from "../../../services/api";
 import { DotLottieReact } from "@lottiefiles/dotlottie-react";
 import { Excel, Pdf } from "../../../components/icons";
 import Box from '@mui/material/Box';
