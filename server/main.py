@@ -2136,7 +2136,7 @@ async def get_user_quizzes(current_user: UserInDB = Depends(get_current_user)):
                 "status": "complete" # Only show completed quizzes
             },
             # Projection: only return the fields we need for the dashboard
-            {"_id": 1, "subject": 1, "created_at": 1,"quizName" : 1} 
+            {"_id": 1,"created_at": 1,"quizName" : 1} 
         ).sort("created_at", -1) # Sort by most recent
 
         quizzes_list = []
@@ -2146,7 +2146,6 @@ async def get_user_quizzes(current_user: UserInDB = Depends(get_current_user)):
             quizzes_list.append({
                 "id": str(quiz["_id"]),
                 "quizName" : quiz.get("quizName"),
-                "subject": quiz.get("subject", "No Subject"), # Use a default value
                 "created_at": quiz["created_at"],
                 "isNew": is_new
             })
@@ -2754,7 +2753,6 @@ async def get_participated_quizzes(current_user: UserInDB = Depends(get_current_
                     "attemptId": {"$toString": "$_id"},
                     "quizId": {"$toString": "$quizDetails._id"},
                     "quizName": "$quizDetails.quizName",
-                    "subject": "$quizDetails.subject",
                     "score": "$score",
                     "totalQuestions": "$total_questions",
                     "createdBy": "$creatorDetails.fullName",
