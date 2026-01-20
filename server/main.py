@@ -2004,7 +2004,7 @@ async def create_draft_quiz(
     quiz_document = {
         "user_id": ObjectId(current_user.id),
         "created_at": datetime.utcnow(),
-        "quizName": quizName.quiz,
+        "quizName": quizName.quizName,
         "status": "draft",
         "quiz_data": None,
         "source_file_gcs_path": None

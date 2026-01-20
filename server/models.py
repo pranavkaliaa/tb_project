@@ -127,5 +127,5 @@ class QuizPayload(BaseModel):
     designation: Optional[str] = None
 
 class QuizMetadataPayload(BaseModel):
-    quiz: Optional[str] = None # Added this field
+    quizName: Optional[str] = None # Added this field
     
