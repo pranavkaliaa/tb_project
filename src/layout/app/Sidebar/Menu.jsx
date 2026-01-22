@@ -109,7 +109,7 @@ const menuData = [
             },
             {
                 text:"Generate a Quiz",
-                link:"/app/templates/quiz-generator"
+                link:"/app/templates/quiz-form"
             },
         ]
     },

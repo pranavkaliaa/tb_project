@@ -361,9 +361,9 @@ export const submitQuiz = (quizId, payload) => {
 //  * @param {string} quizId The ID of the quiz.
 //  * @returns {Promise<AxiosResponse>}
 //  */
-// export const getQuizAnalytics = (quizId) => {
-//     return api.get(`/api/quiz/${quizId}/analytics`);
-// };
+export const getQuizAnalytics = (quizId) => {
+    return api.get(`/api/quiz/${quizId}/analytics`);
+};
 
 // /**
 //  * Fetches a detailed report for a single quiz attempt (for the taker).

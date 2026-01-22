@@ -50,10 +50,10 @@ import {
   MenuItem,
 } from "@mui/material";
 
-function QuizGenerator(){
+function QuizGenerator({blogContent,quizId}){
 
   const navigate = useNavigate();
-  const { quizId } = useParams();
+  // const { quizId } = useParams();
 const [userAnswers, setUserAnswers] = useState([]);
 const [quizData,setQuizData] = useState(null);
 const [isGenerate,setIsGenerate] = useState(false);
@@ -210,7 +210,7 @@ const language = [
     setValue(newValue);
 };
 
-const [textInputValue,setTextInputValue] = useState(null);
+const [textInputValue,setTextInputValue] = useState("");
 // highlight: State for the main quiz document (PDF, PPT, etc.)
 const [selectedFiles,setSelectedFiles] = useState(null);
 const [selectedLogoFile,setSelectedLogoFile]= useState(null);
@@ -223,6 +223,11 @@ const [previewUrl, setPreviewUrl] = useState(null);
 
 const [loading,setLoading] = useState(false);
 
+useEffect(() => {
+  if (blogContent) {
+    setTextInputValue(blogContent);
+  }
+}, [blogContent]);
 
     // take files from user
        const handleFilesSelected = (files) => {
@@ -318,6 +323,7 @@ const handleLogo = (files) => {
                 certificateOptions: selectedCertificate?.value
             };
             console.log("payload",payload);
+            console.log(quizId)
             const quizResponse =  await generateQuizContent(quizId, payload, signatureData, logoFile);
                
             console.log("✅ Quiz Response:", quizResponse.data);
@@ -343,9 +349,10 @@ const handleLogo = (files) => {
 
 
       return (
-            <Layout title="Quiz Generator">
-                <Section className="py-10 ">
-                    <Container>
+            // <Layout title="Quiz Generator">
+            //     <Section className="py-10 ">
+            //         <Container>
+            <>
                         <div className="flex flex-row items-center mt-4">
                            <div className="flex  flex-wrap grow-1 w-full   bg-white dark:bg-slate-950 rounded-lg border border-slate-200 dark:border-slate-800">
                             <div className=" p-5 xs:p-7 w-full h-135 lg:basis-3/4 lg:w-1/2 border-b lg:border-b-0 lg:border-e border-slate-200 dark:border-slate-800  overflow-y-auto  dark:scrollbar-none scrollbar-thin">
@@ -384,7 +391,7 @@ const handleLogo = (files) => {
       <path d="M16 17H8"></path>
     </svg>Direct Text Input</Label><textarea
     className="h-37"
-    placeholder="Paste your content here... (articles, notes, study materials, etc.)"   onChange={(e) => setTextInputValue(e.target.value)}></textarea>
+    placeholder="Paste your content here... (articles, notes, study materials, etc.)" value={textInputValue}  onChange={(e) => setTextInputValue(e.target.value)}></textarea>
   <div className="flex justify-between items-center mt-2">
     <p className="text-sm text-slate-500">Content will be automatically processed when you finish typing</p>
   </div>
@@ -787,9 +794,10 @@ const handleLogo = (files) => {
                                 </div>
                         </div>
                         </div>
-                        </Container>
-                        </Section>
-                        </Layout>
+                        </>
+                        // {/* </Container>
+                        // </Section>
+                        // </Layout> */}
       )
 }
 

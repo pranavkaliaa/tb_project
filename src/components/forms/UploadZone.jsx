@@ -1,59 +1,84 @@
 import React, { useEffect, useState } from "react";
 import { useDropzone } from "react-dropzone";
 import { CloudUpload } from "lucide-react";
-function UploadZone({text, ...props}) {
-    const [files, setFiles] = useState([]);
-    const { getRootProps, getInputProps } = useDropzone({
-        accept: {
-            "image/*": [],
-        },
-        onDrop: (acceptedFiles) => {
-            setFiles(
-                acceptedFiles.map((file) =>
-                    Object.assign(file, {
-                        preview: URL.createObjectURL(file),
-                    })
-                )
-            );
-        },
-    });
 
-    const thumbs = files.map((file) => (
-        <div
-            className="inline-flex border border-slate-200 dark:border-slate-800 p-1 w-28 rounded-sm"
-            key={file.name}
-        >
-            <img
-                src={file.preview}
-                className="block h-full w-auto"
-                // Revoke data uri after image is loaded
-                onLoad={() => {
-                    URL.revokeObjectURL(file.preview);
-                }}
-            />
-        </div>
-    ));
+const ACCEPTED_TYPES = {
+  image: { "image/*": [] },
+  pdf: { "application/pdf": [] },
+  video: { "video/*": [] },
+ ppt: {
+    "application/vnd.ms-powerpoint": [], // .ppt
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation": [], // .pptx
+  },
+};
 
-    useEffect(() => {
-        // Make sure to revoke the data uris to avoid memory leaks, will run on unmount
-        return () => files.forEach((file) => URL.revokeObjectURL(file.preview));
-    }, []);
+function UploadZone({ text, type = "image" ,onFilesSelected }) {
+  const [files, setFiles] = useState([]);
 
-    return (
-        <div className="flex flex-col gap-3">
-            <div {...getRootProps({ className: "dropzone" })}>
-                <input {...getInputProps()} />
-                {/* <div className="flex flex-col items-center border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-md px-4 py-6"> */}
-                    {/* <p className="text-sm font-medium text-slate-500 dark:text-slate-300 text-center mb-3">
-                        {text ? text : "Drag & Drop your files or"}
-                    </p> */}
-                    <div className="p-2 flex gap-2 text-blue-500 border border-blue-400 text-white bg-blue-500 rounded-lg hover:bg-blue-600">
-                    <CloudUpload/>    Choose file
-                    </div>
-                {/* </div> */}
-            </div>
-            {thumbs.length > 0 && <div className="flex flex-wrap gap-2">{thumbs}</div>}
-        </div>
+ const { getRootProps, getInputProps } = useDropzone({
+  accept: ACCEPTED_TYPES[type],
+  onDrop: (acceptedFiles) => {
+    const processedFiles = acceptedFiles.map((file) =>
+      Object.assign(file, {
+        preview: type === "image" ? URL.createObjectURL(file) : null,
+      })
     );
+
+    setFiles(processedFiles);
+
+    // 🔥 SEND FILES TO PARENT
+    if (onFilesSelected) {
+      onFilesSelected(processedFiles);
+    }
+  },
+});
+
+
+  const thumbs =
+    type === "image"
+      ? files.map((file) => (
+          <div
+            key={file.name}
+            className="inline-flex border border-slate-200 dark:border-slate-800 p-1 w-28 rounded-sm"
+          >
+            <img
+              src={file.preview}
+              className="block h-full w-auto"
+              onLoad={() => URL.revokeObjectURL(file.preview)}
+            />
+          </div>
+        ))
+      : null;
+
+  useEffect(() => {
+    return () =>
+      files.forEach((file) => {
+        if (file.preview) URL.revokeObjectURL(file.preview);
+      });
+  }, [files]);
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div {...getRootProps()}>
+        <input {...getInputProps()} />
+        <div className="p-2 flex items-center gap-2 border border-blue-400 bg-blue-500 text-white rounded-lg hover:bg-blue-600 cursor-pointer">
+          <CloudUpload />
+          {text || "Choose file"}
+        </div>
+      </div>
+
+      {thumbs && <div className="flex flex-wrap gap-2">{thumbs}</div>}
+
+      {/* For non-image files */}
+      {type !== "image" && files.length > 0 && (
+        <ul className="text-sm text-slate-600 dark:text-slate-300">
+          {files.map((file) => (
+            <li key={file.name}>{file.name}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
 }
+
 export default UploadZone;

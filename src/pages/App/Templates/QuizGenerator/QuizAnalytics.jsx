@@ -5,7 +5,7 @@ import { useParams, Link } from 'react-router-dom';
 import Layout from '@/layout/app';
 import Section from '@/layout/global/Section';
 import Container from '@/layout/global/Container';
-// import { getQuizAnalytics } from '@/services/api' // Create this in your API service
+import { getQuizAnalytics } from '@/services/api' // Create this in your API service
 import moment from "moment";
 import { ButtonIcon } from "@/components";
 import { DataTable } from "@/components";

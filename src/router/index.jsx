@@ -27,7 +27,7 @@ import ChatBotS2 from "@/pages/App/Templates/ChatbotS2";
 
 import Translator from "@/pages/App/Templates/Translator";
 import GrammarChecker from "../pages/App/Templates/GrammarChecker";
-
+import QuizMe from "../pages/App/Templates/QuizMe";
 import QuizDashboard from "../pages/App/Dashboard/QuizDashboard";
 import QuizGenerator from "../pages/App/Templates/QuizGenerator";
 import QuizPage from "../pages/App/Templates/QuizGenerator/QuizPage";
@@ -45,6 +45,7 @@ import UserEdit from "@/pages/SuperAdmin/Users/Edit";
 
 
 import { useLocation } from "react-router";
+import SingleBlog from "../pages/App/Templates/QuizMe/SingleBlog";
 
 const ScrollToTop = (props) => {
   const location = useLocation();
@@ -123,6 +124,8 @@ function Router() {
                                 <Route path="/app/templates/quiz/:id/analytics" element={<ProtectedRoute><QuizAnalytics /></ProtectedRoute>} />
                                 <Route path="/app/templates/quiz/report/:attemptId" element={<ProtectedRoute><QuizReport /></ProtectedRoute>} />
                                  <Route path="preview-quiz/:id" element={<ProtectedRoute><PreviewQuiz /></ProtectedRoute>} />
+                                 <Route path="quiz-me" element={<ProtectedRoute><QuizMe/></ProtectedRoute>}/>
+                                 <Route path="quiz-me/:id" element={<ProtectedRoute><SingleBlog/></ProtectedRoute>} />
                             </Route>
                         </Route>
                         
