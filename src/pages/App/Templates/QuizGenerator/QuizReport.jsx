@@ -114,11 +114,11 @@ const getChartData = (report) => {
 
                         <h3 className="text-2xl font-semibold mb-4 border-b pb-2 dark:text-gray-300">Your Answers</h3>
                         <div className="space-y-6">
-                            {report.answers.map((ans, index) => (
+                            {report.answers?.map((ans, index) => (
                                 <div key={index}>
                                     <p className="font-semibold mb-2 dark:text-gray-300">{index + 1}. {ans.question}</p>
                                     <ul className="space-y-2 dark:text-gray-400">
-                                        {ans.options.map((opt, i) => (
+                                        {ans.options?.map((opt, i) => (
                                             <li key={i} className={`p-3 rounded border ${getOptionClass(opt, ans.userAnswer, ans.correctAnswer, ans.type)}`}>
                                                 {opt}
                                             </li>

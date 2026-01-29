@@ -35,6 +35,7 @@ import QuizForm from "../pages/App/Templates/QuizGenerator/QuizForm";
 import QuizAnalytics from "../pages/App/Templates/QuizGenerator/QuizAnalytics";
 import QuizReport from "../pages/App/Templates/QuizGenerator/QuizReport";
 import PreviewQuiz from "../pages/App/Templates/QuizGenerator/PreviewQuiz";
+import EditQuiz from "../pages/App/Templates/QuizGenerator/EditQuiz";
 
 // SuperAdmin
 import SuperAdminDashboard from "@/pages/SuperAdmin/Dashboard";
@@ -120,6 +121,7 @@ function Router() {
                                 <Route path="quiz-generator" element={<ProtectedRoute><QuizGenerator/></ProtectedRoute>}></Route>
                                   <Route path="quiz-generator/:quizId" element={<ProtectedRoute><QuizGenerator /></ProtectedRoute>}></Route>
                                  <Route path="quiz/:id" element={<QuizPage />} />
+                                 <Route path="quiz/:id/edit" element={<EditQuiz/>}/>
                                 <Route path="quiz-form" element={<ProtectedRoute><QuizForm/></ProtectedRoute>}></Route>
                                 <Route path="/app/templates/quiz/:id/analytics" element={<ProtectedRoute><QuizAnalytics /></ProtectedRoute>} />
                                 <Route path="/app/templates/quiz/report/:attemptId" element={<ProtectedRoute><QuizReport /></ProtectedRoute>} />

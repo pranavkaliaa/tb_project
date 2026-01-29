@@ -423,6 +423,10 @@ export const exportQuiz = async (quizId, format, fileName = 'quiz') => {
   }
 };
 
+export const editQuiz = async (payload,quizId) =>{
+  return api.patch(`/api/quiz/${quizId}/edit`,payload);
+}
+
 
 export const downloadCertificate = async (attemptId) => {
     // This POST request now has no body, but it triggers the backend process.
@@ -760,6 +764,9 @@ export const startRealTimeTextStream = (sourceText, sourceLang, targetLang, call
 //     throw error;
 //   }
 // }
+
+
+
 export default api;
 
 

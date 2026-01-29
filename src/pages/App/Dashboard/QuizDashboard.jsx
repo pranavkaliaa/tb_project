@@ -4,7 +4,7 @@ import Section from "@/layout/global/Section";
 import Container from "@/layout/global/Container";
 import { Add } from "../../../components/svgs";
 import { Link } from "react-router-dom";
-import { getUserQuizzes, deleteQuiz, exportQuiz,participatedQuiz } from "../../../services/api";
+import { getUserQuizzes, deleteQuiz, exportQuiz,participatedQuiz,getQuizById } from "../../../services/api";
 import { DotLottieReact } from "@lottiefiles/dotlottie-react";
 import { Excel, Pdf } from "../../../components/icons";
 import Box from '@mui/material/Box';
@@ -27,9 +27,10 @@ import {
 import { Input, Select } from "@/components";
 import Pagination from "../../../components/Datacard/Pagination";
 import PageStatus from "../../../components/Datacard/PageStatus";
-
+import { Pencil } from 'lucide-react';
 import Tabs from "@mui/material/Tabs";
 import Tab from "@mui/material/Tab";
+import { useNavigate  } from "react-router";
 
 const columnHelper = createColumnHelper();
 
@@ -38,6 +39,7 @@ const Transition = React.forwardRef(function Transition(props, ref) {
 });
 
 function QuizDashboard() {
+  const navigate = useNavigate ();
   const [quizzes, setQuizzes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [globalFilter, setGlobalFilter] = useState("");
@@ -71,6 +73,18 @@ function QuizDashboard() {
     };
     fetchQuizzes();
   }, []);
+
+  const handleSingleQuiz = async(quizId)=>{
+    navigate(`/app/templates/quiz/${quizId}/edit`);
+        console.log(quizId);
+        try{
+          const res = await getQuizById(quizId);
+          console.log(res.data);
+        }
+        catch(err){
+          console.log(err);
+        }
+  }
 
   const handleDownload = async (format) => {
     if (!quizForDownload) return;
@@ -124,6 +138,7 @@ function QuizDashboard() {
                   {quiz.quizName}
                 </h1>
                 <div className="flex items-center gap-x-2">
+                  <button onClick={()=>handleSingleQuiz(quiz.id)}><Pencil className="h-5 w-5"/></button>
                   <button onClick={() => openDownloadDialog(quiz)}>
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" className="h-6 w-6">
                       <path d="M352 96C352 78.3 337.7 64 320 64C302.3 64 288 78.3 288 96L288 306.7L246.6 265.3C234.1 252.8 213.8 252.8 201.3 265.3C188.8 277.8 188.8 298.1 201.3 310.6L297.3 406.6C309.8 419.1 330.1 419.1 342.6 406.6L438.6 310.6C451.1 298.1 451.1 277.8 438.6 265.3C426.1 252.8 405.8 252.8 393.3 265.3L352 306.7L352 96zM160 384C124.7 384 96 412.7 96 448L96 480C96 515.3 124.7 544 160 544L480 544C515.3 544 544 515.3 544 480L544 448C544 412.7 515.3 384 480 384L433.1 384L376.5 440.6C345.3 471.8 294.6 471.8 263.4 440.6L206.9 384L160 384zM464 440C477.3 440 488 450.7 488 464C488 477.3 477.3 488 464 488C450.7 488 440 477.3 440 464C440 450.7 450.7 440 464 440z" />

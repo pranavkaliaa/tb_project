@@ -43,17 +43,17 @@ import TabList from '@mui/lab/TabList';
 import TabPanel from '@mui/lab/TabPanel';
 import { Label, Input, Button, Select ,Textarea,UploadZone} from "@/components";
 // import { language } from "@/store";
-// import { getQuizById } from "@/services/api";
+import { getQuizById } from "@/services/api";
 import {
   DialogActions,
   MenuList,
   MenuItem,
 } from "@mui/material";
 
-function QuizGenerator({blogContent,quizId}){
+function QuizGenerator({blogContent}){
 
   const navigate = useNavigate();
-  // const { quizId } = useParams();
+  const { quizId } = useParams();
 const [userAnswers, setUserAnswers] = useState([]);
 const [quizData,setQuizData] = useState(null);
 const [isGenerate,setIsGenerate] = useState(false);
@@ -349,9 +349,9 @@ const handleLogo = (files) => {
 
 
       return (
-            // <Layout title="Quiz Generator">
-            //     <Section className="py-10 ">
-            //         <Container>
+            <Layout title="Quiz Generator">
+                <Section className="py-10 ">
+                    <Container>
             <>
                         <div className="flex flex-row items-center mt-4">
                            <div className="flex  flex-wrap grow-1 w-full   bg-white dark:bg-slate-950 rounded-lg border border-slate-200 dark:border-slate-800">
@@ -795,9 +795,9 @@ const handleLogo = (files) => {
                         </div>
                         </div>
                         </>
-                        // {/* </Container>
-                        // </Section>
-                        // </Layout> */}
+                         </Container>
+                         </Section>
+                         </Layout>
       )
 }
 
