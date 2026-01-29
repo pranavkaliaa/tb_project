@@ -1,5 +1,6 @@
 import json
 import asyncio
+import uuid
 from datetime import datetime, timezone
 from config import get_llm, QUIZ_PROMPT,get_vectorstore
 from typing import List, Dict, Any
@@ -109,6 +110,7 @@ async def generate_quiz_with_rag(
             for question in result["questions"]:
                 # Check for and prevent duplicates
                 if question['question'] not in generated_question_texts:
+                    question['id'] = str(uuid.uuid4())
                     all_questions.append(question)
                     generated_question_texts.add(question['question'])
 

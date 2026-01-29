@@ -1,5 +1,5 @@
 from pydantic import BaseModel,EmailStr, Field
-from typing import  Optional, List,Union
+from typing import  Optional, List,Union,Dict
 from datetime import datetime
 
 
@@ -128,4 +128,17 @@ class QuizPayload(BaseModel):
 
 class QuizMetadataPayload(BaseModel):
     quizName: Optional[str] = None # Added this field
-    
+
+class QuestionItem(BaseModel):
+    id: str
+    type: str # e.g., "multiple_choice", "checkboxes", "true_false", "matching"
+    question: str
+    options: Optional[List[str]] = None
+    # correctAnswer handles strings (MCQ), lists (checkboxes), or list of dicts (matching)
+    correctAnswer: Union[str, List[str], List[Dict[str, str]], None] 
+    leftColumn: Optional[List[str]] = None # Specific to matching questions
+    rightColumn: Optional[List[str]] = None # Specific to matching questions
+
+class QuizEditRequest(BaseModel):
+    questions: List[QuestionItem]
+    questionTimer: Optional[int] = None

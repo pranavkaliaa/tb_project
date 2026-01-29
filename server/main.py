@@ -39,7 +39,7 @@ import httpx
 import qrcode
 from services.exporter import generate_excel,generate_pdf
 from typing import Literal,Optional
-from models import QuizSubmissionPayload,QuizPayload,QuizMetadataPayload
+from models import QuizSubmissionPayload,QuizPayload,QuizMetadataPayload,QuizEditRequest,QuestionItem
 from services.quiz_generator import generate_quiz_with_rag
 from services.vector_store_handler import delete_content_by_request_id
 from urllib.parse import quote
@@ -2116,6 +2116,75 @@ async def generate_quiz_content(
     finally:
         # Clean up the temporary ingested content
         await delete_content_by_request_id(payload.content_id)
+
+@app.patch("/api/quiz/{quiz_id}/edit")
+async def edit_quiz_questions(
+    quiz_id: str,
+    edit_payload: QuizEditRequest,
+    current_user: UserInDB = Depends(get_current_user),
+):
+    """
+    Allows the creator to add, remove, or edit questions and answers in a quiz.
+    This endpoint replaces the existing list of questions with the new list provided.
+    """
+    try:
+        obj_id = ObjectId(quiz_id)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid quiz ID format.")
+
+    # 1. Fetch the quiz and ensure ownership
+    quiz_doc = await db.quizzes_collection.find_one({
+        "_id": obj_id,
+        "user_id": ObjectId(current_user.id)
+    })
+
+    if not quiz_doc:
+        raise HTTPException(status_code=404, detail="Quiz not found or you do not have permission to edit it.")
+
+    # Optional: Prevent editing if the quiz has already been taken by others
+    # Remove this check if you want to allow editing even after attempts exist
+    existing_attempts = await db.quiz_attempts_collection.count_documents({"quiz_id": obj_id})
+    if existing_attempts > 0:
+         # You might want to return a warning instead of an error, or strictly forbid it.
+         # For now, we print a warning but allow it, or you can raise HTTPException.
+         print(f"⚠️ Warning: User {current_user.id} is editing quiz {quiz_id} which has {existing_attempts} attempts.")
+
+    # 2. Prepare the update data
+    # We need to convert Pydantic models to a list of dicts
+    new_questions=[]
+    for q in edit_payload.questions:
+        q_data = q.model_dump()
+        if q_data['id'] in ["new", "temp", ""] or q_data['id'].startswith("new_"):
+            q_data['id'] = str(uuid.uuid4())
+        new_questions.append(q_data)
+    
+    # Calculate new total questions for metadata
+    new_total_questions = len(new_questions)
+
+    update_fields = {
+        "quiz_data.questions": new_questions,
+        "quiz_data.metadata.totalQuestions": new_total_questions,
+        "updated_at": datetime.utcnow()
+    }
+
+    # If the user updated the timer, update it in the root document
+    if edit_payload.questionTimer is not None:
+        update_fields["questionTimer"] = edit_payload.questionTimer
+
+    # 3. Perform the update in MongoDB
+    result = await db.quizzes_collection.update_one(
+        {"_id": obj_id},
+        {"$set": update_fields}
+    )
+
+    if result.modified_count == 0 and result.matched_count == 0:
+        raise HTTPException(status_code=500, detail="Failed to update quiz.")
+
+    return {
+        "message": "Quiz updated successfully.",
+        "totalQuestions": new_total_questions
+    }
+
 
 @app.get("/api/user/quizzes")
 async def get_user_quizzes(current_user: UserInDB = Depends(get_current_user)):
