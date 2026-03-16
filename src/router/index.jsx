@@ -17,6 +17,7 @@ import ContactPage from "@/pages/Website/Contact";
 import TermsPage from "@/pages/Website/Terms";
 import LoginPageAlt from "@/pages/Website/ForgotPassword";
 import ResetPassword from "@/pages/Website/ResetPassword";
+import Documentation from "../pages/Website/Documentation";
 
 //app
 import AppDashboard from "@/pages/App/Dashboard";
@@ -26,7 +27,8 @@ import ProfilePage from "@/pages/App/Profile";
 import ChatBotS2 from "@/pages/App/Templates/ChatbotS2";
 
 import Translator from "@/pages/App/Templates/Translator";
-import GrammarChecker from "../pages/App/Templates/GrammarChecker";
+// import GrammarChecker from "../pages/App/Templates/GrammarChecker";
+// import GrammarCheckerDashboard from "../pages/App/Templates/GrammarChecker/Dashboard";
 import QuizMe from "../pages/App/Templates/QuizMe";
 import QuizDashboard from "../pages/App/Dashboard/QuizDashboard";
 import QuizGenerator from "../pages/App/Templates/QuizGenerator";
@@ -47,6 +49,7 @@ import UserEdit from "@/pages/SuperAdmin/Users/Edit";
 
 import { useLocation } from "react-router";
 import SingleBlog from "../pages/App/Templates/QuizMe/SingleBlog";
+// import Dashboard from "../pages/App/Templates/GrammarChecker/Dashboard";
 
 const ScrollToTop = (props) => {
   const location = useLocation();
@@ -98,7 +101,9 @@ function Router() {
                             <Route path="create-account" element={<CreateAccountPage />} />
                             <Route path="forgot-password" element={<LoginPageAlt/>}/>
                              <Route path="reset-password" element={<ResetPassword />} />
+                             <Route path="doc" element={<Documentation/>}/>
                             <Route path="*" element={<NotFoundPage />} />
+
                      
                         
                         <Route path="app">
@@ -117,7 +122,12 @@ function Router() {
                             <Route path="templates">
                                 <Route path="chatbot-s2" element={<ProtectedRoute><ChatBotS2 /></ProtectedRoute>} ></Route>
                                 <Route path="translator" element={<ProtectedRoute><Translator/></ProtectedRoute>}></Route>
-                                <Route path="grammar-checker" element={<ProtectedRoute><GrammarChecker/></ProtectedRoute>}></Route>
+                                <Route path="grammar-checker">
+                                    {/* <Route path="doc" element={<ProtectedRoute><GrammarChecker/></ProtectedRoute>}></Route>
+                                 <Route path="dashboard" element={<ProtectedRoute><GrammarCheckerDashboard/></ProtectedRoute>}></Route> */}
+                                 
+                                </Route>
+                               
                                 <Route path="quiz-generator" element={<ProtectedRoute><QuizGenerator/></ProtectedRoute>}></Route>
                                   <Route path="quiz-generator/:quizId" element={<ProtectedRoute><QuizGenerator /></ProtectedRoute>}></Route>
                                  <Route path="quiz/:id" element={<QuizPage />} />
