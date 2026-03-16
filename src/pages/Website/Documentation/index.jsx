@@ -37,7 +37,7 @@ const ApiDocumentation = () => {
       <div className="sidebar">
         <div className="logo-area">
           <h2>Omni Translator</h2>
-          <p>API v1.0 Documentation</p>
+          <p className='para'>API v1.0 Documentation</p>
         </div>
 
         <ul className="nav-links">
@@ -74,13 +74,13 @@ const ApiDocumentation = () => {
           
           {/* INTRO */}
           <a id="intro" className="anchor"></a>
-          <h1>API Introduction</h1>
-          <p>Welcome to the API documentation for the Omni AI Translator & Chatbot system. This API allows you to manage users, conduct AI chat sessions with RAG (Retrieval Augmented Generation), and perform high-performance document translation.</p>
-          <p><strong>Base URL:</strong> <code>http://your-server-ip:8000</code></p>
+          <h1 className='upperh'>API Introduction</h1>
+          <p className='para' >Welcome to the API documentation for the Omni AI Translator & Chatbot system. This API allows you to manage users, conduct AI chat sessions with RAG (Retrieval Augmented Generation), and perform high-performance document translation.</p>
+          <p className='para' ><strong>Base URL:</strong> <code>http://your-server-ip:8000</code></p>
 
           <a id="auth-headers" className="anchor"></a>
-          <h2>Authentication</h2>
-          <p>The API uses two types of authentication:</p>
+          <h2 className='midh2'>Authentication</h2>
+          <p className='para' >The API uses two types of authentication:</p>
           <table>
             <thead>
               <tr>
@@ -104,7 +104,7 @@ const ApiDocumentation = () => {
           </table>
 
           <a id="status-codes" className="anchor"></a>
-          <h2>Status Codes</h2>
+          <h2 className='midh2'>Status Codes</h2>
           <table>
             <thead>
               <tr>
@@ -151,10 +151,10 @@ const ApiDocumentation = () => {
 
           {/* USER MODULE */}
           <a id="register" className="anchor"></a>
-          <h2>User Authentication</h2>
+          <h2 className='midh2'>User Authentication</h2>
 
-          <h3><span className="badge post">POST</span> /api/register</h3>
-          <p>Register a new user account.</p>
+          <h3 className='lowh3'><span className="badge post">POST</span> /api/register</h3>
+          <p className='para' >Register a new user account.</p>
           <pre>
 {`{
     "fullName": "John Doe",
@@ -167,8 +167,8 @@ const ApiDocumentation = () => {
           </pre>
 
           <a id="login" className="anchor"></a>
-          <h3><span className="badge post">POST</span> /api/login</h3>
-          <p>Authenticate a user and receive a JWT Bearer token.</p>
+          <h3 className='lowh3'><span className="badge post">POST</span> /api/login</h3>
+          <p className='para'>Authenticate a user and receive a JWT Bearer token.</p>
           <pre>
 {`{
     "email": "john@example.com",
@@ -185,13 +185,13 @@ const ApiDocumentation = () => {
           </pre>
 
           <a id="get-profile" className="anchor"></a>
-          <h3><span className="badge get">GET</span> /api/user/profile</h3>
-          <p>Retrieve details of the currently logged-in user.</p>
-          <p><strong>Headers:</strong> <code>Authorization: Bearer &lt;token&gt;</code></p>
+          <h3 className='lowh3'><span className="badge get">GET</span> /api/user/profile</h3>
+          <p className='para' >Retrieve details of the currently logged-in user.</p>
+          <p className='para' ><strong>Headers:</strong> <code>Authorization: Bearer &lt;token&gt;</code></p>
 
           <a id="update-profile" className="anchor"></a>
-          <h3><span className="badge patch">PATCH</span> /api/user/profile</h3>
-          <p>Update user details. All fields are optional.</p>
+          <h3 className='lowh3'><span className="badge patch">PATCH</span> /api/user/profile</h3>
+          <p className='para' >Update user details. All fields are optional.</p>
           <pre>
 {`{
     "fullName": "John Updated",
@@ -203,10 +203,10 @@ const ApiDocumentation = () => {
 
           {/* CHAT MODULE */}
           <a id="create-chat" className="anchor"></a>
-          <h2>Chat & AI Module</h2>
+          <h2 className='midh2'>Chat & AI Module</h2>
 
-          <h3><span className="badge post">POST</span> /api/chats</h3>
-          <p>Start a new chat session.</p>
+          <h3 className='lowh3'><span className="badge post">POST</span> /api/chats</h3>
+          <p className='para' >Start a new chat session.</p>
           <pre>
 {`{
     "title": "Project Discussion"
@@ -214,12 +214,12 @@ const ApiDocumentation = () => {
           </pre>
 
           <a id="stream-message" className="anchor"></a>
-          <h3><span className="badge post">POST</span> /api/chats/{`{chat_id}`}/messages/stream</h3>
-          <p>Send a message to the AI and receive a streamed response using <strong>Server-Sent Events (SSE)</strong>.</p>
+          <h3 className='lowh3'><span className="badge post">POST</span> /api/chats/{`{chat_id}`}/messages/stream</h3>
+          <p className='para' >Send a message to the AI and receive a streamed response using <strong>Server-Sent Events (SSE)</strong>.</p>
           <div className="warning-box">
             <strong>Note:</strong> This endpoint returns <code>Content-Type: text/event-stream</code>. The client must listen for data chunks.
           </div>
-          <p><strong>Parameters:</strong></p>
+          <p className='para' ><strong>Parameters:</strong></p>
           <ul>
             <li><code>chat_id</code> (Path Parameter): The ID of the chat.</li>
           </ul>
@@ -236,9 +236,9 @@ data: {"type": "text", "data": " with that summary."}`}
           </pre>
 
           <a id="upload-rag" className="anchor"></a>
-          <h3><span className="badge post">POST</span> /api/chats/{`{chat_id}`}/upload</h3>
-          <p>Upload a document (PDF, TXT, DOCX) to the chat context (RAG).</p>
-          <p><strong>Content-Type:</strong> <code>multipart/form-data</code></p>
+          <h3 className='lowh3'><span className="badge post">POST</span> /api/chats/{`{chat_id}`}/upload</h3>
+          <p className='para' >Upload a document (PDF, TXT, DOCX) to the chat context (RAG).</p>
+          <p className='para' ><strong>Content-Type:</strong> <code>multipart/form-data</code></p>
           <table>
             <thead>
               <tr>
@@ -260,11 +260,11 @@ data: {"type": "text", "data": " with that summary."}`}
 
           {/* TRANSLATION ORCHESTRATOR */}
           <a id="ws-translate" className="anchor"></a>
-          <h2>Translation Orchestrator (WebSocket)</h2>
-          <p>The translation process is handled via WebSocket for real-time progress updates.</p>
+          <h2 className='midh2'>Translation Orchestrator (WebSocket)</h2>
+          <p className='para' >The translation process is handled via WebSocket for real-time progress updates.</p>
 
-          <h3><span className="badge ws">WS</span> /ws/translate?token={`{jwt_token}`}</h3>
-          <p><strong>Connection:</strong> Connect to this endpoint with the user's JWT token in the query parameter.</p>
+          <h3 className='lowh3'><span className="badge ws">WS</span> /ws/translate?token={`{jwt_token}`}</h3>
+          <p className='para' ><strong>Connection:</strong> Connect to this endpoint with the user's JWT token in the query parameter.</p>
 
           <h4>1. Request: Start File Translation</h4>
           <pre>
@@ -288,7 +288,7 @@ data: {"type": "text", "data": " with that summary."}`}
           </pre>
 
           <h4>Response Events</h4>
-          <p>The server sends JSON objects with a <code>type</code> field:</p>
+          <p className='para' >The server sends JSON objects with a <code>type</code> field:</p>
           <ul>
             <li><code>{`{"type": "status", "message": "..."}`}</code> - General status updates.</li>
             <li><code>{`{"type": "progress", "value": 0.5, "message": "..."}`}</code> - Progress bar (0.0 to 1.0).</li>
@@ -297,30 +297,30 @@ data: {"type": "text", "data": " with that summary."}`}
           </ul>
 
           <a id="upload-file-trans" className="anchor"></a>
-          <h3><span className="badge post">POST</span> /api/translate/upload</h3>
-          <p>Stage a file for translation before sending the WebSocket command.</p>
-          <p><strong>Returns:</strong> A <code>gcs_path</code> to be used in the WebSocket request.</p>
+          <h3 className='lowh3'><span className="badge post">POST</span> /api/translate/upload</h3>
+          <p className='para' >Stage a file for translation before sending the WebSocket command.</p>
+          <p className='para' ><strong>Returns:</strong> A <code>gcs_path</code> to be used in the WebSocket request.</p>
 
           <hr style={{ border: 0, borderTop: '1px solid #eee', margin: '40px 0' }} />
 
           {/* GPU SERVER MODULE */}
           <a id="gpu-overview" className="anchor"></a>
-          <h2 style={{ borderTop: '4px solid var(--accent-color)', paddingTop: '20px' }}>Internal GPU Translation Server</h2>
+          <h2 className='midh2' style={{ borderTop: '4px solid var(--accent-color)', paddingTop: '20px' }}>Internal GPU Translation Server</h2>
           <div className="warning-box">
             This section documents the separate GPU-based microservice acting as a <strong>Multi-Model Switchboard</strong>. It dynamically routes translation requests across <strong>MADLAD-400 (10B)</strong>, <strong>IndicTrans2 (1B)</strong>, and <strong>NLLB-200 (3.3B)</strong> models based on the target language. This service is internal and requires an API Key.
           </div>
           
-          <p><strong>Technology Stack:</strong> Python, FastAPI, PyTorch, HuggingFace Transformers.</p>
-          <p><strong>Hardware Requirement:</strong> NVIDIA GPU (CUDA).</p>
+          <p className='para' ><strong>Technology Stack:</strong> Python, FastAPI, PyTorch, HuggingFace Transformers.</p>
+          <p className='para' ><strong>Hardware Requirement:</strong> NVIDIA GPU (CUDA).</p>
 
           <a id="gpu-translate" className="anchor"></a>
-          <h3><span className="badge post">POST</span> /translate</h3>
-          <p>Perform a direct synchronous translation. The server automatically cleans and maps the provided language codes to route the request to the most optimal model (IndicTrans2 for Indian languages, NLLB for supported African/global dialects, and MADLAD for general fallbacks/forced requests).</p>
+          <h3 className='lowh3'><span className="badge post">POST</span> /translate</h3>
+          <p className='para' >Perform a direct synchronous translation. The server automatically cleans and maps the provided language codes to route the request to the most optimal model (IndicTrans2 for Indian languages, NLLB for supported African/global dialects, and MADLAD for general fallbacks/forced requests).</p>
 
-          <p><strong>Authentication:</strong></p>
-          <p>Header: <code>X-Internal-API-Key: {`{your_env_api_key}`}</code></p>
+          <p className='para' ><strong>Authentication:</strong></p>
+          <p className='para' >Header: <code>X-Internal-API-Key: {`{your_env_api_key}`}</code></p>
 
-          <p><strong>Request Body (JSON):</strong></p>
+          <p className='para' ><strong>Request Body (JSON):</strong></p>
           <table>
             <thead>
               <tr>
@@ -352,7 +352,7 @@ data: {"type": "text", "data": " with that summary."}`}
             </tbody>
           </table>
 
-          <p><strong>Example Request:</strong></p>
+          <p className='para' ><strong>Example Request:</strong></p>
           <pre>
 {`POST /translate
 Headers:
@@ -367,14 +367,14 @@ Body:
 }`}
           </pre>
 
-          <p><strong>Example Response (200 OK):</strong></p>
+          <p className='para' ><strong>Example Response (200 OK):</strong></p>
           <pre>
 {`{
     "translated_text": "नमस्ते, आप कैसे हैं?"
 }`}
           </pre>
 
-          <p><strong>Error Responses:</strong></p>
+          <p className='para' ><strong>Error Responses:</strong></p>
           <ul>
             <li><code>401 Unauthorized</code>: Invalid or missing API Key.</li>
             <li><code>400 Bad Request</code>: Missing text payload, invalid model routing ("No model found for language code"), or a processing crash (returns <code>Server Error: ...</code> details).</li>
