@@ -14,8 +14,8 @@ from fpdf import FPDF
 
 def generate_pdf(quiz_data: dict) -> bytes:
     pdf = FPDF()
-    pdf.add_font('NotoSans', '', 'services/NotoSans-Regular.ttf', uni=True)
-    pdf.add_font('NotoSans', 'B', 'services/NotoSans-Bold.ttf', uni=True)
+    pdf.add_font('NotoSans', '', 'fonts/NotoSans-Regular.ttf', uni=True)
+    pdf.add_font('NotoSans', 'B', 'fonts/NotoSans-Bold.ttf', uni=True)
     pdf.add_page()
     pdf.set_font('NotoSans', 'B', 16)
     pdf.cell(0, 10, 'Generated Quiz', 0, 1, 'C')
@@ -142,9 +142,8 @@ def generate_pdf(quiz_data: dict) -> bytes:
         
         pdf.ln(3)
 
-    buffer = io.BytesIO()
-    pdf.output(buffer)
-    return buffer.getvalue()
+    pdf_string = pdf.output(dest='S')
+    return pdf_string.encode('latin-1')
 
 def generate_excel(quiz_data: dict) -> bytes:
     wb = Workbook()
