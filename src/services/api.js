@@ -21,31 +21,31 @@ api.interceptors.request.use(
   }
 );
 // This is the key change for the frontend. It will automatically handle logouts.
-api.interceptors.response.use(
-  // If the response is successful (status 2xx), just return it
-  (response) => response,
-  // If the response has an error
-  (error) => {
-    // Check if the error is a 401 Unauthorized
-    if (error.response && error.response.status === 401) {
-      console.error("Authentication Error: ", error.response.data.detail);
+// api.interceptors.response.use(
+//   // If the response is successful (status 2xx), just return it
+//   (response) => response,
+//   // If the response has an error
+//   (error) => {
+//     // Check if the error is a 401 Unauthorized
+//     if (error.response && error.response.status === 401) {
+//       console.error("Authentication Error: ", error.response.data.detail);
 
-      // 1. Remove the invalid token from local storage
-      localStorage.removeItem('jwt_token');
+//       // 1. Remove the invalid token from local storage
+//       localStorage.removeItem('jwt_token');
 
-      // 2. Optionally, alert the user.
-      // alert(error.response.data.detail || "Your session is invalid. Please log in again.");
+//       // 2. Optionally, alert the user.
+//       // alert(error.response.data.detail || "Your session is invalid. Please log in again.");
 
-      // 3. Redirect the user to the login page.
-      // We use window.location.href to force a full page reload, which clears
-      // any other user state you might have (in Context, Redux, etc.)
-      window.location.href = '/';
-    }
+//       // 3. Redirect the user to the login page.
+//       // We use window.location.href to force a full page reload, which clears
+//       // any other user state you might have (in Context, Redux, etc.)
+//       window.location.href = '/';
+//     }
 
-    // For all other errors, just pass them along
-    return Promise.reject(error);
-  }
-);
+//     // For all other errors, just pass them along
+//     return Promise.reject(error);
+//   }
+// );
 // --- START: New OAuth API Call ---
 
 
