@@ -1,5 +1,5 @@
 import React, { useState,useEffect, useRef, } from "react";
-import { useNavigate,useParams  } from "react-router-dom";
+import { useNavigate,useParams,useLocation  } from "react-router-dom";
 import Layout from "@/layout/app";
 import Section from "@/layout/global/Section";
 import Container from "@/layout/global/Container";
@@ -53,6 +53,8 @@ import {
 function QuizGenerator(){
 
   const navigate = useNavigate();
+    const location = useLocation();
+  const blog = location.state?.blog;
   const { quizId } = useParams();
 const [userAnswers, setUserAnswers] = useState([]);
 const [quizData,setQuizData] = useState(null);
@@ -210,7 +212,7 @@ const language = [
     setValue(newValue);
 };
 
-const [textInputValue,setTextInputValue] = useState("");
+const [textInputValue,setTextInputValue] = useState(blog ?? "");
 // highlight: State for the main quiz document (PDF, PPT, etc.)
 const [selectedFiles,setSelectedFiles] = useState(null);
 const [selectedLogoFile,setSelectedLogoFile]= useState(null);
@@ -342,6 +344,7 @@ const handleLogo = (files) => {
       setQuizData(response.data.quizName);
     };
 
+const hasBlog = !!blog;
 
 
       return (
@@ -381,10 +384,11 @@ const handleLogo = (files) => {
     },
   }}>
             <Tab label="text" value="1" sx={{ color: "white",}}/>
-            <Tab label="Document" value="2" sx={{ color: "white",}}/>
-              <Tab label="PPT" value="3" sx={{ color: "white",}}/>
-            <Tab label="Image" value="4" sx={{ color: "white",}}/>
-             <Tab label="Video" value="5" sx={{ color: "white",}} />
+            {!hasBlog &&  <Tab label="Document" value="2" sx={{ color: "white",}}/>}
+            {!hasBlog &&   <Tab label="PPT" value="3" sx={{ color: "white",}}/>}
+           {!hasBlog &&  <Tab label="Image" value="4" sx={{ color: "white",}}/>}
+           {!hasBlog &&   <Tab label="Video" value="5" sx={{ color: "white",}} />}
+           
           </TabList>
         </Box>
         <TabPanel value="1"><div className=" flex flex-col gap-4 w-full"><Label><svg
@@ -397,7 +401,7 @@ const handleLogo = (files) => {
       <path d="M16 13H8"></path>
       <path d="M16 17H8"></path>
     </svg><span className="text-gray-300">Direct Text Input</span></Label><textarea
-    className="h-37 bg-[#321236] border-2 rounded-md border-[#F75384] placeholder:text-gray-400"
+    className="h-37 bg-[#321236] border-2 text-white rounded-md border-[#F75384] placeholder:text-gray-400"
     placeholder="Paste your content here... (articles, notes, study materials, etc.)" value={textInputValue}  onChange={(e) => setTextInputValue(e.target.value)}></textarea>
   <div className="flex justify-between items-center mt-2">
     <p className="text-sm text-gray-300">Content will be automatically processed when you finish typing</p>

@@ -16,15 +16,15 @@ navigate(`/app/templates/quiz-me/${id}`)
         <Layout title="Quiz Generator">
                 <Section className="py-10 ">
                     <Container>
-   <div className="border rounded-full mx-4 text-center py-4">
+   <div className="rounded-full mx-4 bg-gradient-to-r from-[#F75384] to-[#fa9a92] text-center py-4">
     <h1 className="text-white font-bold text-3xl">Blogs</h1>
    </div>
 
-<div className="w-full flex gap-10 flex-wrap mt-10">
+<div className="w-full flex gap-7 space-y-3 flex-wrap mt-10">
 {data.map((blog) => {
   const { id, title,image } = blog;
   return (
-     <div className="w-[300px] rounded-md p-4 shadow-md bg-black text-gray-100" key={id} onClick={()=>handleSingleFile(id)}>
+     <div className="w-[400px] rounded-md p-4 shadow-md bg-black text-gray-100" key={id} onClick={()=>handleSingleFile(id)}>
       <img
         src={image}
         alt=""
