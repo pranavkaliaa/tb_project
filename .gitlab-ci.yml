@@ -16,7 +16,7 @@ build_images:
     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
     - touch .env
   script:
-    - docker compose build
+    - VITE_API_BASE_URL=$VITE_API_BASE_URL VITE_ALLOWED_ORIGINS=$VITE_ALLOWED_ORIGINS docker compose build
     - docker compose push
 
 # -------------------------------------------------------------
