@@ -12,9 +12,9 @@ import Dialog from "@mui/material/Dialog";
 import DialogTitle from "@mui/material/DialogTitle";
 import DialogContent from "@mui/material/DialogContent";
 import Slide from '@mui/material/Slide';
-import { DialogActions } from "@mui/material";
-import { Button, ButtonIcon, Card } from "@/components";
-import { EyeIcon, ArrowDownTrayIcon } from "@heroicons/react/24/outline";
+import { DialogActions,Tooltip } from "@mui/material";
+import { ButtonIcon, Card } from "@/components";
+import { EyeIcon } from "@heroicons/react/24/outline";
 import {
   WhatsappShareButton, FacebookShareButton, TwitterShareButton,
   LinkedinShareButton, TelegramShareButton, EmailShareButton,
@@ -27,7 +27,7 @@ import {
 import { Input, Select } from "@/components";
 import Pagination from "../../../components/Datacard/Pagination";
 import PageStatus from "../../../components/Datacard/PageStatus";
-import { Pencil } from 'lucide-react';
+import { Pencil,Copy,CopyCheck} from 'lucide-react';
 import Tabs from "@mui/material/Tabs";
 import Tab from "@mui/material/Tab";
 import { useNavigate  } from "react-router";
@@ -127,21 +127,21 @@ function QuizDashboard() {
       cell: ({ row }) => {
         const quiz = row.original;
         return (
-          <div className="flex flex-col justify-between h-full">
+          <div className="flex flex-col justify-between h-full ">
             <div>
                {quiz.isNew === true && <div className="w-fit text-[11px] font-medium text-white bg-gradient-to-r from-blue-600 to-pink-500 px-2 py-0.5 rounded-sm">
                                            New
                                         </div> 
                                         } 
               <div className="flex items-center justify-between mb-2">
-                <h1 className="font-bold text-base text-xl text-slate-700 dark:text-slate-200 truncate">
+                <h1 className="font-bold text-base text-xl text-gray-200 dark:text-slate-200 truncate">
                   {quiz.quizName}
                 </h1>
                 <div className="flex items-center gap-x-2">
-                  <button onClick={()=>handleSingleQuiz(quiz.id)}><Pencil className="h-5 w-5"/></button>
+                  <button onClick={()=>handleSingleQuiz(quiz.id)}><Pencil className="h-5 w-5 text-white"/></button>
                   <button onClick={() => openDownloadDialog(quiz)}>
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" className="h-6 w-6">
-                      <path d="M352 96C352 78.3 337.7 64 320 64C302.3 64 288 78.3 288 96L288 306.7L246.6 265.3C234.1 252.8 213.8 252.8 201.3 265.3C188.8 277.8 188.8 298.1 201.3 310.6L297.3 406.6C309.8 419.1 330.1 419.1 342.6 406.6L438.6 310.6C451.1 298.1 451.1 277.8 438.6 265.3C426.1 252.8 405.8 252.8 393.3 265.3L352 306.7L352 96zM160 384C124.7 384 96 412.7 96 448L96 480C96 515.3 124.7 544 160 544L480 544C515.3 544 544 515.3 544 480L544 448C544 412.7 515.3 384 480 384L433.1 384L376.5 440.6C345.3 471.8 294.6 471.8 263.4 440.6L206.9 384L160 384zM464 440C477.3 440 488 450.7 488 464C488 477.3 477.3 488 464 488C450.7 488 440 477.3 440 464C440 450.7 450.7 440 464 440z" />
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" className="h-6 w-6 ">
+                      <path fill="#fcf5f5" d="M352 96C352 78.3 337.7 64 320 64C302.3 64 288 78.3 288 96L288 306.7L246.6 265.3C234.1 252.8 213.8 252.8 201.3 265.3C188.8 277.8 188.8 298.1 201.3 310.6L297.3 406.6C309.8 419.1 330.1 419.1 342.6 406.6L438.6 310.6C451.1 298.1 451.1 277.8 438.6 265.3C426.1 252.8 405.8 252.8 393.3 265.3L352 306.7L352 96zM160 384C124.7 384 96 412.7 96 448L96 480C96 515.3 124.7 544 160 544L480 544C515.3 544 544 515.3 544 480L544 448C544 412.7 515.3 384 480 384L433.1 384L376.5 440.6C345.3 471.8 294.6 471.8 263.4 440.6L206.9 384L160 384zM464 440C477.3 440 488 450.7 488 464C488 477.3 477.3 488 464 488C450.7 488 440 477.3 440 464C440 450.7 450.7 440 464 440z" />
                     </svg>
                   </button>
                   <button onClick={() => handleDeleteQuiz(quiz.id)} className="h-6 w-6 flex items-center justify-center rounded hover:bg-rose-100 dark:hover:bg-rose-900 transition">
@@ -152,15 +152,15 @@ function QuizDashboard() {
                 </div>
               </div>
               <h5 className="font-medium text-lg mb-4 dark:text-gray-300">{quiz.subject}</h5>
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-4">
+              <p className="text-xs font-medium text-gray-300 dark:text-slate-400 mb-4">
                 Created on: {new Date(quiz.created_at).toLocaleDateString()}
               </p>
             </div>
             <div className="mt-auto flex gap-2">
-              <button className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md" onClick={() => openShareDialog(quiz)}>
+              <button className="bg-gradient-to-r from-[#F75384] to-[#fa9a92] text-sm w-30 font-bold text-white px-4 py-2 rounded-md" onClick={() => openShareDialog(quiz)}>
                 Share Quiz
               </button>
-              <Link to={`/app/templates/quiz/${quiz.id}/analytics`} className="flex-1 text-center px-3 py-2 text-sm font-semibold rounded bg-green-500 text-white hover:bg-green-600 transition">
+              <Link to={`/app/templates/quiz/${quiz.id}/analytics`} className="flex-1 text-center  px-3 py-2 border-2 border-[#fa9a92] text-sm font-bold rounded bg-white text-[#F75384] hover:bg-gradient-to-r from-[#F75384] to-[#fa9a92] hover:text-white transition">
                 Analytics
               </Link>
             </div>
@@ -236,7 +236,7 @@ function QuizDashboard() {
                   <Input value={globalFilter} onChange={(e) => setGlobalFilter(e.target.value)} placeholder="Search by subject" />
                 </div>
                 <div className="flex items-center gap-x-3">
-                  <div className="text-slate-500 dark:text-slate-300 text-sm hidden xs:block">Show</div>
+                  <div className="text-gray-200 dark:text-slate-300 text-sm hidden xs:block">Show</div>
                   <div className="w-16 xs:w-20">
                     <Select selected={selectedPageSize} options={pageSizeOptions} onChange={(value) => { table.setPageSize(Number(value.name)); setSelectedPageSize(value); }} />
                   </div>
@@ -244,7 +244,7 @@ function QuizDashboard() {
               </div>
               <div className="grid gap-5 xl:grid-cols-4 lg:grid-cols-3 sm:grid-cols-2 xs:grid-cols-1">
                 {table.getRowModel().rows.map((row) => (
-                  <div key={row.id} className="bg-white dark:bg-slate-950 p-5 rounded-lg border border-slate-200 dark:border-slate-800 hover:border-white transition-all duration-300 hover:transform hover:scale-105 group flex flex-col justify-between">
+                  <div key={row.id} className="bg-[#321236] rounded-md border border-[#F75384] dark:bg-slate-950 p-5 rounded-lg  dark:border-slate-800  transition-all duration-300 hover:transform hover:scale-105 group flex flex-col justify-between">
                     {row.getVisibleCells().map((cell) => (
                       <React.Fragment key={cell.id}>
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
@@ -404,13 +404,13 @@ function QuizDashboard() {
       {/* --- SINGLE SHARE DIALOG (MOVED OUTSIDE THE LOOP) --- */}
       {quizForShare && (
         <Dialog open={!!quizForShare} onClose={closeShareDialog} fullWidth maxWidth="xs">
-          <DialogTitle className="flex justify-between items-center dark:bg-black">
-            <h1 className="text-lg font-semibold dark:text-gray-300">Share "{quizForShare.quizName}"</h1>
+          <DialogTitle className="flex justify-between items-center bg-[#321236] border border-[#F75384] border-b-0 dark:bg-black">
+            <h1 className="text-lg text-white font-semibold dark:text-gray-300">Share "{quizForShare.quizName}"</h1>
             <button onClick={closeShareDialog} className="text-red-500 hover:text-red-700">
               <i className="fa-solid fa-xmark text-lg"></i>
             </button>
           </DialogTitle>
-          <DialogContent className="dark:bg-black" dividers>
+          <DialogContent className="dark:bg-black bg-[#321236] border border-[#F75384] border-t-0 border-b-0" dividers>
             <Box display="flex" justifyContent="space-around" flexWrap="wrap" gap={2}>
               <WhatsappShareButton url={`${import.meta.env.VITE_ALLOWED_ORIGINS}/app/templates/quiz/${quizForShare.id}`} title="Check out this quiz!"><WhatsappIcon size={40} round /></WhatsappShareButton>
               <FacebookShareButton url={`${import.meta.env.VITE_ALLOWED_ORIGINS}/app/templates/quiz/${quizForShare.id}`} quote="Check out this quiz!"><FacebookIcon size={40} round /></FacebookShareButton>
@@ -420,9 +420,10 @@ function QuizDashboard() {
               <EmailShareButton url={`${import.meta.env.VITE_ALLOWED_ORIGINS}/app/templates/quiz/${quizForShare.id}`} subject="AI Quiz" body="Check this quiz: "><EmailIcon size={40} round /></EmailShareButton>
             </Box>
           </DialogContent>
-          <DialogActions className="dark:bg-black">
+          <DialogActions className="dark:bg-black bg-[#321236] border border-[#F75384] border-t-0">
             <div className="flex items-center p-2 rounded-lg w-full max-w-lg">
-              <input type="text" value={`${import.meta.env.VITE_ALLOWED_ORIGINS}/app/templates/quiz/${quizForShare.id}`} readOnly className="flex-1 text-black dark:text-white dark:bg-black px-3 py-2 rounded-md focus:outline-none" />
+              <input type="text" value={`${import.meta.env.VITE_ALLOWED_ORIGINS}/app/templates/quiz/${quizForShare.id}`} readOnly className="flex-1 text-white bg-[#F75384]/40 dark:text-white dark:bg-black px-3 py-2 rounded-md focus:outline-none" />
+            <Tooltip title={copied ? "Copied!" : "Copy link"} arrow>
               <button onClick={async () => {
                 try {
                   await navigator.clipboard.writeText(`${import.meta.env.VITE_ALLOWED_ORIGINS}/app/templates/quiz/${quizForShare.id}`);
@@ -431,9 +432,10 @@ function QuizDashboard() {
                 } catch (err) {
                 
                 }
-              }} className={`ml-2 px-6 py-2 rounded-md text-white font-medium transition ${copied ? "bg-green-600 hover:bg-blue-700" : "bg-blue-500 hover:bg-blue-600"}`}>
-                {copied ? "Copied!" : "Copy"}
+              }} className={`ml-2 rounded-md text-white font-medium transition ${copied ? "" : ""}`}>
+                {copied ? <CopyCheck /> : <Copy />}
               </button>
+              </Tooltip>
             </div>
           </DialogActions>
         </Dialog>

@@ -18,7 +18,7 @@ const Input = React.forwardRef(({
     required
 }, ref) => {
     const compClass = classNames({
-        "z-10 w-full rounded-md text-sm/[1.125rem] bg-[#6A4262] dark:bg-slate-950 text-black dark:text-slate-200 placeholder:text-slate-300 placeholder:opacity-60 placeholder:text-base placeholder:font-medium placeholder:dark:text-slate-500 border-slate-200 dark:border-slate-800 disabled:bg-[#6A4262] disabled:text-slate-400 focus:border-slate-200 focus:shadow-none focus:outline-hidden": true,
+        "z-10 w-full rounded-md text-sm/[1.125rem] bg-[#6A4262] dark:bg-slate-950 text-white dark:text-slate-200 placeholder:text-white placeholder:opacity-80 placeholder:text-base placeholder:font-medium placeholder:dark:text-slate-500 border-slate-200 dark:border-slate-800 disabled:bg-[#6A4262] disabled:text-slate-400 focus:border-slate-200 focus:shadow-none focus:outline-hidden": true,
         ["py-3 text-sm"]: !size,
         ["rounded-s-none"]: start,
         ["rounded-e-none"]: end,

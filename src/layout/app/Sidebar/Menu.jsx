@@ -121,7 +121,17 @@ const menuData = [
     {
         icon: <Settings />,
         text: "Grammar Checker",
-        link: "/app/templates/grammar-checker",
+        link: "/app/templates/grammar-checker/dashboard",
+         sub: [
+            {
+                text:"Dashboard",
+                link:"/app/templates/grammar-checker/dashboard"
+            },
+            {
+                text:"Doc",
+                link:"/app/templates/grammar-checker/:id"
+            },
+        ]
     },
    
     // {

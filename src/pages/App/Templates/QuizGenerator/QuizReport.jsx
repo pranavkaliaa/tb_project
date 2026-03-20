@@ -127,7 +127,7 @@ const getChartData = (report) => {
                                 </div>
                             ))}
                         </div>
-                        <Link to="/app/quiz-dashboard" className="inline-block mt-8 px-6 py-3 rounded-lg bg-blue-500 dark:bg-blue-600  text-white dark:text-gray-300 font-semibold hover:bg-blue-700">
+                        <Link to="/app/quiz-dashboard" className="inline-block mt-8 px-6 py-3 rounded-lg  text-white dark:text-gray-300 font-semibold bg-gradient-to-r from-[#F75384] to-[#fa9a92]">
                             Back to Dashboard
                         </Link>
                     </div>

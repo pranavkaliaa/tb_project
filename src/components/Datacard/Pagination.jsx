@@ -106,10 +106,10 @@ export default Pagination;
 function PageButton({ icon, current, disabled, children, onClick }) {
     const compClass = classNames({
         "relative inline-flex items-center text-sm font-semibold focus:z-20 border first:rounded-s-md last:rounded-e-md": true,
-        ["text-slate-600 bg-white hover:bg-slate-100"]: !current && !disabled,
+        ["text-slate-300 bg-white hover:bg-slate-100"]: !current && !disabled,
         ["border-slate-200"]: !current,
-        ["text-slate-400 pointer-events-none"]: disabled,
-        ["bg-blue-600 hover:bg-blue-600 text-white border-blue-600 z-20"]:
+        ["text-slate-300 pointer-events-none"]: disabled,
+        ["bg-gradient-to-r from-[#F75384] to-[#fa9a92] text-white  z-20"]:
             current,
         ["px-2.5 py-2"]: icon,
         ["px-4 py-2"]: !icon,

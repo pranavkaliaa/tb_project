@@ -20,6 +20,7 @@ services:
     ports:
       # Expose container port 80 to host port 3001
       - "3003:80"
+    restart: unless-stopped
   demo_project-api:
     build: ./server
     command: "uv run uvicorn main:app --host 0.0.0.0 --port 5004"
@@ -31,6 +32,8 @@ services:
       - ./keys:/app/keys
     security_opt:
       - apparmor:unconfined
+    restart : unless-stopped
+    
     ports:
       # Expose container port 5000 to host port 5000
       - "5004:5004"

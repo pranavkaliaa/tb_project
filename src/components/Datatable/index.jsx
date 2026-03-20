@@ -48,7 +48,7 @@ function DataTable({ columns, tableData }) {
     const [selected, setSelected] = useState(pageSizeSelect[0]);
 
     return (
-        <>
+        
             <Card>
                 <div className="px-5 py-5 flex gap-3 items-center justify-between">
                     <div className="w-full xs:w-64">
@@ -75,47 +75,53 @@ function DataTable({ columns, tableData }) {
                         </div>
                     </div>
                 </div>
-                <div className="overflow-x-auto scrollbar-thin scrollbar-track-slate-200 dark:scrollbar-track-slate-800 scrollbar-thumb-slate-600">
-                    <table className="table-auto w-full text-sm border-t border-b border-slate-200 dark:border-slate-800 border-collapse">
-                        <thead className="text-gray-200 dark:text-slate-200">
-                            {table.getHeaderGroups().map((headerGroup) => (
-                                <tr key={headerGroup.id}>
-                                    {headerGroup.headers.map((header) => (
-                                        <th
-                                            className="text-start ps-5 pe-5 py-2 last:ps-2 last:sticky last:end-0  last:dark:bg-slate-950"
-                                            key={header.id}
-                                        >
-                                            {header.isPlaceholder
-                                                ? null
-                                                : flexRender(
-                                                      header.column.columnDef
-                                                          .header,
-                                                      header.getContext()
-                                                  )}
-                                        </th>
-                                    ))}
-                                </tr>
-                            ))}
-                        </thead>
-                        <tbody>
-                            {table.getRowModel().rows.map((row) => (
-                                <tr key={row.id}>
-                                    {row.getVisibleCells().map((cell) => (
-                                        <td
-                                            className="ps-5 pe-5 py-3 border-t border-slate-200 dark:border-slate-800 last:ps-2 last:sticky last:end-0  last:dark:bg-slate-950"
-                                            key={cell.id}
-                                        >
-                                            {flexRender(
-                                                cell.column.columnDef.cell,
-                                                cell.getContext()
-                                            )}
-                                        </td>
-                                    ))}
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
+              <div className="mx-3 overflow-x-auto scrollbar-thin scrollbar-track-slate-200 dark:scrollbar-track-slate-800 scrollbar-thumb-slate-600">
+  <table className="w-full border border-gray-300 dark:border-gray-700">
+    
+    {/* HEADER */}
+    <thead className=" text-white">
+      {table.getHeaderGroups().map((headerGroup) => (
+        <tr key={headerGroup.id}>
+          {headerGroup.headers.map((header) => (
+            <th
+              key={header.id}
+              className="!bg-[#6A4262]/80 !text-white text-start ps-5 pe-5 py-2"
+            >
+              {header.isPlaceholder
+                ? null
+                : flexRender(
+                    header.column.columnDef.header,
+                    header.getContext()
+                  )}
+            </th>
+          ))}
+        </tr>
+      ))}
+    </thead>
+
+    {/* BODY */}
+    <tbody>
+      {table.getRowModel().rows.map((row) => (
+        <tr
+          key={row.id}
+          className="bg-[#6A4262]/60  hover:bg-[#6A4262] transition-colors"
+        >
+          {row.getVisibleCells().map((cell) => (
+            <td
+              key={cell.id}
+              className="ps-5 pe-5 py-3 border-t border-slate-200 dark:border-slate-800 bg-[#6A4262] last:dark:bg-slate-950"
+            >
+              {flexRender(
+                cell.column.columnDef.cell,
+                cell.getContext()
+              )}
+            </td>
+          ))}
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</div>
                 <div
                     className={`px-5 py-5 flex sm:items-center justify-between flex-col sm:flex-row gap-4`}
                 >
@@ -123,7 +129,7 @@ function DataTable({ columns, tableData }) {
                     <Pagination table={table} />
                 </div>
             </Card>
-        </>
+    
     );
 }
 

@@ -45,7 +45,7 @@ import { createDraftQuiz} from "../../../../services/api";
       <Section className="py-10 ">
         <Container>
           <div className="flex flex-row w-full items-center justify-center  sm:w-auto">
-            <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-[0_8px_30px_rgba(0,0,0,0.6)] w-full max-w-3xl p-6 relative">
+            <div className="bg-[#6A4262] dark:bg-slate-900 rounded-3xl shadow-[0_8px_30px_rgba(0,0,0,0.6)] w-full max-w-3xl p-6 relative">
               <div className="py-4">
 
                 {/* Step 3 */}
@@ -55,7 +55,7 @@ import { createDraftQuiz} from "../../../../services/api";
                       <div className="py-2 ">
                         <Label
                           htmlFor="quizName"
-                          className="pb-2 sm:w-full border-none  text-lg font-extrabold"
+                          className="pb-2 sm:w-full border-none text-white text-lg font-extrabold"
                         >
                           Quiz Name
                         </Label>
@@ -63,7 +63,7 @@ import { createDraftQuiz} from "../../../../services/api";
                         <Input
                           type="text"
                           id="quizName"
-                          className="w-xs sm:w-sm text-xl rounded-md text-center bg-white dark:bg-slate-950 border px-3 py-2 text-sm/[1.125rem] text-slate-600 dark:text-slate-200 border-slate-200 dark:border-slate-800 focus:border-blue-500 focus:ring-blue-500 focus:outline-none"
+                          className="w-xs sm:w-sm text-xl rounded-md text-center  dark:bg-slate-950 border px-3 py-2 text-sm/[1.125rem] text-slate-600 dark:text-slate-200 border-slate-200 dark:border-slate-800 focus:border-blue-500 focus:ring-blue-500 focus:outline-none"
                           value={quizName}
                           onChange={(e) => setQuizName(e.target.value)}
                           required
@@ -76,7 +76,7 @@ import { createDraftQuiz} from "../../../../services/api";
                     </div>
                     <div className="flex  justify-center mt-2">
                       <Button
-                        className="bg-blue-500 text-white items-center hover:bg-blue-600"
+                        className="bg-gradient-to-r from-[#F75384] to-[#fa9a92] text-white items-center"
                         type="submit"
                         disabled={isCreating}
                         sx={{ mt: 3 }}

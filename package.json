@@ -22,6 +22,7 @@
         "@mui/icons-material": "^7.3.4",
         "@mui/lab": "^7.0.1-beta.18",
         "@mui/material": "^7.3.4",
+        "@syncfusion/ej2-react-documenteditor": "^32.2.3",
         "@szhsin/react-accordion": "^1.4.1",
         "@tailwindcss/postcss": "^4.1.5",
         "@tailwindcss/vite": "^4.1.7",

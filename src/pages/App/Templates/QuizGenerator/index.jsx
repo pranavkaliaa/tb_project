@@ -350,7 +350,7 @@ const handleLogo = (files) => {
 
       return (
             <Layout title="Quiz Generator">
-                <Section className="py-10 ">
+                <Section className="py-10">
                     <Container>
             <>
                         <div className="flex flex-row items-center mt-4">

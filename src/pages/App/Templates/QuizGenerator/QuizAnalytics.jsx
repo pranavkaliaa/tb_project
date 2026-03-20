@@ -11,6 +11,7 @@ import { ButtonIcon } from "@/components";
 import { DataTable } from "@/components";
 import { createColumnHelper } from "@tanstack/react-table";
 import { EyeIcon } from "@heroicons/react/24/outline";
+import Profile from "../../../../assets/profile.png";
 
 const columnHelper = createColumnHelper();
 
@@ -24,15 +25,15 @@ const columns = [
           <span className="shrink-0 h-10 w-10">
             <img
               className="rounded-full object-cover"
-              src={row.original.takerProfilePicture}
+              src={row.original.takerProfilePicture ?? Profile}
               alt={row.original.takerName}
             />
           </span>
           <div className="ms-3">
-            <span className="block text-slate-600 dark:text-slate-200 font-bold text-xs mb-1">
+            <span className="block text-white dark:text-slate-200 font-bold text-xs mb-1">
               {row.original.takerName}
             </span>
-            <span className="block text-slate-500 dark:text-slate-400 text-xs font-medium">
+            <span className="block text-white dark:text-slate-400 text-xs font-medium">
               {row.original.takerEmail}
             </span>
           </div>
@@ -49,10 +50,10 @@ const columns = [
       const time = moment(info.getValue()).format("LT");
       return (
         <>
-          <span className="block text-slate-600 dark:text-slate-200 text-xs font-bold whitespace-nowrap mb-1">
+          <span className="block text-white dark:text-slate-200 text-xs font-bold whitespace-nowrap mb-1">
             {date}
           </span>
-          <span className="block text-slate-500 dark:text-slate-400 text-xs font-medium">
+          <span className="block text-white dark:text-slate-400 text-xs font-medium">
             {time}
           </span>
         </>
@@ -65,7 +66,7 @@ const columns = [
     header: () => "Score",
     cell: ({ row }) => {
       return (
-        <span className="font-bold text-slate-700 dark:text-slate-200">
+        <span className="font-bold text-white dark:text-slate-200">
           {row.original.score} / {row.original.totalQuestions}
         </span>
       );
@@ -76,7 +77,7 @@ const columns = [
   columnHelper.accessor("attempted", {
     header: () => "Attempted",
     cell: (info) => (
-      <span className="text-green-600 font-semibold">{info.getValue()}</span>
+      <span className="text-green-400 font-bold">{info.getValue()}</span>
     ),
   }),
 
@@ -84,7 +85,7 @@ const columns = [
   columnHelper.accessor("notAttempted", {
     header: () => "Not Attempted",
     cell: (info) => (
-      <span className="text-red-600 font-semibold">{info.getValue()}</span>
+      <span className="text-red-400 font-bold">{info.getValue()}</span>
     ),
   }),
 
@@ -99,7 +100,7 @@ const columns = [
                                 to={`/app/templates/quiz/report/${info.row.original.attemptId}`}
                                 circle
                                 size="sm"
-                                className="bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-200 hover:bg-blue-600 hover:text-white hover:dark:bg-blue-600 hover:dark:text-white"
+                                className=" text-white dark:text-slate-200 bg-gradient-to-r from-[#F75384] to-[#fa9a92]"
                             >
                                 <EyeIcon className="h-3 w-3" />
                             </ButtonIcon>
@@ -132,20 +133,20 @@ function QuizAnalytics() {
         fetchAnalytics();
     }, [id]);
 
-    if (loading) return <Layout><p className="text-center p-10 dark:text-gray-300">Loading analytics...</p></Layout>;
+    if (loading) return <Layout><p className="text-center text-white p-10 dark:text-gray-300">Loading analytics...</p></Layout>;
     if (error) return <Layout><p className="text-center p-10 text-red-500">{error}</p></Layout>;
 
     return (
         <Layout title="Quiz Analytics">
             <Section className="py-6">
                 <Container>
-                    <h2 className="text-3xl font-bold mb-6 dark:text-white">Quiz Analytics</h2>
+                    <h2 className="text-3xl font-bold mb-6 text-white">Quiz Analytics</h2>
                     {analytics.length > 0 ? (
-                          <DataTable columns={columns} tableData={analytics} />
+                          < DataTable  columns={columns} tableData={analytics} />
                     ) : (
                         <p className="text-center p-10 dark:text-gray-400 bg-white dark:bg-slate-800 rounded-lg">No one has taken this quiz yet.</p>
                     )}
-                     <Link to="/app/quiz-dashboard" className="inline-block mt-6 px-4 py-2 rounded bg-blue-500 text-white hover:bg-blue-600">
+                     <Link to="/app/quiz-dashboard" className="inline-block mt-6 px-4 py-2 rounded bg-gradient-to-r from-[#F75384] to-[#fa9a92] text-white hover:bg-blue-600">
                         Back to Dashboard
                     </Link>
                 </Container>
