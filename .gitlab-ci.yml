@@ -1,0 +1,135 @@
+stages:
+  - build
+  - deploy
+
+build_images:
+  stage: build
+  # This stage can safely run on GitLab's free shared cloud runners to save your server's CPU
+  image: docker:24.0.5
+  services:
+    - docker:24.0.5-dind
+  only:
+    - utility
+    - stage
+    - uat
+  before_script:
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+  script:
+    - docker compose build
+    - docker compose push
+
+# -------------------------------------------------------------
+# REUSABLE DEPLOYMENT TEMPLATE
+# -------------------------------------------------------------
+.deploy_core: &deploy_core
+  stage: deploy
+  # CRITICAL: This tag forces GitLab to send this job specifically to YOUR server's runner
+  tags:
+    - server  # Replace this with the actual tag you give your runner
+  script:
+    # 1. Define the persistent deployment directory using the environment variable
+    - export DEPLOY_DIR=$TARGET_PATH
+    - echo "Deploying $CI_COMMIT_REF_NAME to $DEPLOY_DIR"
+    
+    # 2. Create the precise directory structure
+    - mkdir -p ${DEPLOY_DIR}/server/config
+    
+    # 3. Copy files from the GitLab Runner's temporary workspace to your persistent folder
+    - cp docker-compose.yml ${DEPLOY_DIR}/docker-compose.yml
+    - cp $SERVICE_ACCOUNT_JSON ${DEPLOY_DIR}/server/config/tb-universal.json
+    
+    # 4. Construct the .env file from your individual GitLab Variables
+    - touch ${DEPLOY_DIR}/.env
+    
+    # Pipeline & Architecture Variables
+    - echo "COMPOSE_PROJECT_NAME=$CI_COMMIT_REF_NAME" > ${DEPLOY_DIR}/.env
+    - echo "CI_REGISTRY_IMAGE=$CI_REGISTRY_IMAGE" >> ${DEPLOY_DIR}/.env
+    - echo "CI_COMMIT_REF_NAME=$CI_COMMIT_REF_NAME" >> ${DEPLOY_DIR}/.env
+    - echo "CI_COMMIT_SHORT_SHA=$CI_COMMIT_SHORT_SHA" >> ${DEPLOY_DIR}/.env
+    - echo "FRONTEND_PORT=$FRONTEND_PORT" >> ${DEPLOY_DIR}/.env
+    - echo "API_PORT=$API_PORT" >> ${DEPLOY_DIR}/.env
+
+    # Database & Auth
+    - echo "MONGO_URI=$MONGO_URI" >> ${DEPLOY_DIR}/.env
+    - echo "DB_NAME=$DB_NAME" >> ${DEPLOY_DIR}/.env
+    - echo "JWT_SECRET_KEY=$JWT_SECRET_KEY" >> ${DEPLOY_DIR}/.env
+
+    # API Keys
+    - echo "OPENAI_API_KEY=$OPENAI_API_KEY" >> ${DEPLOY_DIR}/.env
+    - echo "GROQ_API_KEY=$GROQ_API_KEY" >> ${DEPLOY_DIR}/.env
+    - echo "TAVILY_API_KEY=$TAVILY_API_KEY" >> ${DEPLOY_DIR}/.env
+    - echo "INTERNAL_API_KEY=$INTERNAL_API_KEY" >> ${DEPLOY_DIR}/.env
+
+    # Frontend Routing
+    - echo "ALLOWED_ORIGINS=$ALLOWED_ORIGINS" >> ${DEPLOY_DIR}/.env
+    - echo "VITE_ALLOWED_ORIGINS=$VITE_ALLOWED_ORIGINS" >> ${DEPLOY_DIR}/.env
+    - echo "VITE_API_BASE_URL=$VITE_API_BASE_URL" >> ${DEPLOY_DIR}/.env
+    - echo "FRONTEND_URL_LINK=$FRONTEND_URL_LINK" >> ${DEPLOY_DIR}/.env
+
+    # Google Cloud Storage 
+    - echo "GCS_PROFILE_PICS_BUCKET=$GCS_PROFILE_PICS_BUCKET" >> ${DEPLOY_DIR}/.env
+    - echo "GCS_OCR_SERVICE=$GCS_OCR_SERVICE" >> ${DEPLOY_DIR}/.env
+    - echo "GCS_IMG_GEN=$GCS_IMG_GEN" >> ${DEPLOY_DIR}/.env
+    - echo "GOOGLE_APPLICATION_CREDENTIALS=$GOOGLE_APPLICATION_CREDENTIALS" >> ${DEPLOY_DIR}/.env
+    - echo "GCS_BUCKET_NAME=$GCS_BUCKET_NAME" >> ${DEPLOY_DIR}/.env
+    - echo "GCS_DOCUMENTS_BUCKET=$GCS_DOCUMENTS_BUCKET" >> ${DEPLOY_DIR}/.env
+    - echo "GCS_IMAGES_GEN_BUCKET=$GCS_IMAGES_GEN_BUCKET" >> ${DEPLOY_DIR}/.env
+    - echo "GCS_TRANSLATIONS_BUCKET=$GCS_TRANSLATIONS_BUCKET" >> ${DEPLOY_DIR}/.env
+    - echo "GCS_PROFILE_RAG_BUCKET=$GCS_PROFILE_RAG_BUCKET" >> ${DEPLOY_DIR}/.env
+    - echo "GCS_QUIZ_SOURCE_DOCS_BUCKET_NAME=$GCS_QUIZ_SOURCE_DOCS_BUCKET_NAME" >> ${DEPLOY_DIR}/.env
+
+    # External Services
+    - echo "CELERY_BROKER_URL=$CELERY_BROKER_URL" >> ${DEPLOY_DIR}/.env
+    - echo "NLLB_SERVER_URL=$NLLB_SERVER_URL" >> ${DEPLOY_DIR}/.env
+
+    # SMTP
+    - echo "SMTP_SERVER=$SMTP_SERVER" >> ${DEPLOY_DIR}/.env
+    - echo "SMTP_PORT=$SMTP_PORT" >> ${DEPLOY_DIR}/.env
+    - echo "SMTP_USERNAME=$SMTP_USERNAME" >> ${DEPLOY_DIR}/.env
+    - echo "SMTP_PASSWORD=\"$SMTP_PASSWORD\"" >> ${DEPLOY_DIR}/.env
+
+    # 5. Navigate to the folder, log in, pull, and deploy
+    - cd ${DEPLOY_DIR}
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+    - docker compose pull
+    - docker compose up -d
+
+    # 6. Create Rollback Logging
+    - echo "Deployed version ${CI_COMMIT_SHORT_SHA}" > deployed_version.txt
+    - echo "Branch ${CI_COMMIT_REF_NAME}" >> deployed_version.txt
+    - echo "Deploy timestamp $(date -u +%Y-%m-%dT%H:%M:%SZ)" >> deployed_version.txt
+    - cat deployed_version.txt
+
+    # 7. Server Cleanup 
+    - docker image prune -af --filter "until=72h" || true
+
+# -------------------------------------------------------------
+# ENVIRONMENT SPECIFIC JOBS
+# -------------------------------------------------------------
+
+deploy_utility:
+  <<: *deploy_core
+  environment:
+    name: utility
+  variables:
+    TARGET_PATH: "/home/utility/tb_project"
+  only:
+    - utility  # Triggers when code is pushed/merged to the 'utility' branch
+
+deploy_uat:
+  <<: *deploy_core
+  environment:
+    name: uat
+  variables:
+    TARGET_PATH: "/home/tuat/tb_project"
+  only:
+    - uat      # Triggers when code is pushed/merged to the 'uat' branch
+
+deploy_stage:
+  <<: *deploy_core
+  environment:
+    name: stage
+  variables:
+    TARGET_PATH: "/home/tstag/tb_project"
+  only:
+    - stage    # Triggers when code is pushed/merged to the 'stage' branch
