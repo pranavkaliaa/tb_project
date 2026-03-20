@@ -49,7 +49,7 @@ function Preview (){
             <h3 className="text-2xl font-semibold mb-4 border-b pb-2 dark:text-gray-300">Quiz Preview</h3>
                 <button 
                                 onClick={() => navigate('/app/quiz-dashboard', { replace: true })} 
-                                className="text-lg font-bold text-blue-500 hover:underline"
+                                className="text-lg font-bold text-[#F75384] hover:underline"
                             >
                                 Back to Dashboard
                             </button>

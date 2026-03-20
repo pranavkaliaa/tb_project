@@ -9,7 +9,7 @@ import {File} from  "../../../../components/icons";
 import Signature from "../../../../components/forms/Signature";
 import { PencilIcon } from "@heroicons/react/24/outline";
 import { ButtonIcon } from "@/components";
-
+import { X,CopyCheck,Copy } from 'lucide-react';
 
 import {
  WhatsappShareButton,
@@ -41,16 +41,16 @@ import Tab from '@mui/material/Tab';
 import TabContext from '@mui/lab/TabContext';
 import TabList from '@mui/lab/TabList';
 import TabPanel from '@mui/lab/TabPanel';
-import { Label, Input, Button, Select ,Textarea,UploadZone} from "@/components";
+import { Label, Input, Button, Select ,UploadZone} from "@/components";
 // import { language } from "@/store";
 import { getQuizById } from "@/services/api";
 import {
   DialogActions,
-  MenuList,
-  MenuItem,
+  Tooltip
 } from "@mui/material";
 
-function QuizGenerator({blogContent}){
+
+function QuizGenerator(){
 
   const navigate = useNavigate();
   const { quizId } = useParams();
@@ -223,11 +223,7 @@ const [previewUrl, setPreviewUrl] = useState(null);
 
 const [loading,setLoading] = useState(false);
 
-useEffect(() => {
-  if (blogContent) {
-    setTextInputValue(blogContent);
-  }
-}, [blogContent]);
+
 
     // take files from user
        const handleFilesSelected = (files) => {
@@ -352,11 +348,11 @@ const handleLogo = (files) => {
             <Layout title="Quiz Generator">
                 <Section className="py-10">
                     <Container>
-            <>
+           
                         <div className="flex flex-row items-center mt-4">
-                           <div className="flex  flex-wrap grow-1 w-full   bg-white dark:bg-slate-950 rounded-lg border border-slate-200 dark:border-slate-800">
-                            <div className=" p-5 xs:p-7 w-full h-135 lg:basis-3/4 lg:w-1/2 border-b lg:border-b-0 lg:border-e border-slate-200 dark:border-slate-800  overflow-y-auto  dark:scrollbar-none scrollbar-thin">
-                                <h3 className="font-bold text-2xl text-slate-700 dark:text-white ">AI Quiz Generator</h3>
+                           <div className="flex  flex-wrap grow-1 w-full bg-[#321236] dark:bg-slate-950 rounded-lg border border-[#F75384] dark:border-slate-800">
+                            <div className=" p-5 xs:p-7 w-full h-135 lg:basis-3/4 lg:w-1/2   overflow-y-auto  dark:scrollbar-none scrollbar-thin">
+                                <h3 className="font-bold text-2xl text-white dark:text-white ">AI Quiz Generator</h3>
                                 <div className="flex items-center space-x-3 mt-3 mb-1">
   <div className="bg-blue-100 p-2 rounded-lg"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"
       viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"
@@ -365,35 +361,46 @@ const handleLogo = (files) => {
       <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"></path>
       <path d="m8 17 4-4 4 4"></path>
     </svg></div>
-  <h2 className="text-xl font-semibold text-slate-600 dark:text-white">Content Upload</h2>
+  <h2 className="text-xl font-semibold text-gray-200 dark:text-white">Content Upload</h2>
 </div>
                                    <Box sx={{ width: '100%', typography: 'body1' }}>
       <TabContext value={value}>
         <Box sx={{ borderBottom: 1, borderColor: 'divider'}}>
-          <TabList onChange={handleChange} aria-label="content upload tabs"   variant="scrollable"
+          <TabList onChange={handleChange} aria-label="content upload tabs"  variant="scrollable"
   scrollButtons="auto"
-  allowScrollButtonsMobile>
-            <Tab label="text" value="1" sx={{ color: "gray",}}/>
-            <Tab label="Document" value="2" sx={{ color: "gray",}}/>
-              <Tab label="PPT" value="3" sx={{ color: "gray",}}/>
-            <Tab label="Image" value="4" sx={{ color: "gray",}}/>
-             <Tab label="Video" value="5" sx={{ color: "gray",}} />
+  allowScrollButtonsMobile
+  sx={{
+    "& .MuiTab-root": {
+      color: "white", // default text color
+    },
+    "& .Mui-selected": {
+      color: "#F75384", // selected tab text color
+    },
+    "& .MuiTabs-indicator": {
+      backgroundColor: "#F75384", // indicator color
+    },
+  }}>
+            <Tab label="text" value="1" sx={{ color: "white",}}/>
+            <Tab label="Document" value="2" sx={{ color: "white",}}/>
+              <Tab label="PPT" value="3" sx={{ color: "white",}}/>
+            <Tab label="Image" value="4" sx={{ color: "white",}}/>
+             <Tab label="Video" value="5" sx={{ color: "white",}} />
           </TabList>
         </Box>
         <TabPanel value="1"><div className=" flex flex-col gap-4 w-full"><Label><svg
       xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
       strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
-      className="lucide lucide-file-text text-slate-500 w-4 h-4 mr-2">
+      className="lucide lucide-file-text text-gray-300 w-4 h-4 mr-2">
       <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path>
       <path d="M14 2v4a2 2 0 0 0 2 2h4"></path>
       <path d="M10 9H8"></path>
       <path d="M16 13H8"></path>
       <path d="M16 17H8"></path>
-    </svg>Direct Text Input</Label><textarea
-    className="h-37"
+    </svg><span className="text-gray-300">Direct Text Input</span></Label><textarea
+    className="h-37 bg-[#321236] border-2 rounded-md border-[#F75384] placeholder:text-gray-400"
     placeholder="Paste your content here... (articles, notes, study materials, etc.)" value={textInputValue}  onChange={(e) => setTextInputValue(e.target.value)}></textarea>
   <div className="flex justify-between items-center mt-2">
-    <p className="text-sm text-slate-500">Content will be automatically processed when you finish typing</p>
+    <p className="text-sm text-gray-300">Content will be automatically processed when you finish typing</p>
   </div>
 </div></TabPanel>
         <TabPanel value="2"><div
@@ -448,7 +455,7 @@ const handleLogo = (files) => {
             }}
             className="text-red-500 hover:text-red-700"
           >
-            <i className="fa-solid fa-xmark text-lg"></i>
+           <X />
           </button>
         </div>
       )}
@@ -489,13 +496,13 @@ const handleLogo = (files) => {
 
 
 
-    <h2 className="text-xl font-semibold text-slate-900 dark:text-white">Quiz Parameters</h2>
+    <h2 className="text-xl font-semibold text-white dark:text-white">Quiz Parameters</h2>
   </div>
   <div className="space-y-6">
 
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
 
-         <div><Label htmlFor="questionType" classnoneName="pb-2 border-">
+         <div><Label htmlFor="questionType" className="pb-2 text-white">
              Question Type
             </Label>
             <Select
@@ -505,14 +512,14 @@ const handleLogo = (files) => {
               onChange={(val) => setSelectedQuestionAnswer(val)}
               /></div>
 
-      <div><Label className="pb-2"
+      <div><Label className="pb-2 text-white"
         htmlFor="question-count">Questions</Label><Input type="number"
           id="question-count" min="1" max="50"  defaultValue={10}
           value={count}
   onChange={(e) => setCount(Number(e.target.value))}/>
           </div>
 
-      <div><Label htmlFor="language" className="pb-2 border-none">
+      <div><Label htmlFor="language" className="pb-2 border-none text-white">
              Language
             </Label>
             <Select
@@ -521,7 +528,7 @@ const handleLogo = (files) => {
              onChange={(value) => {
              setSelectedLanguage(value)}}
               /></div>
-     <div><Label htmlFor="Tone" className="pb-2 border-none">
+     <div><Label htmlFor="Tone" className="pb-2 border-none text-white">
             Tone
             </Label>
             <Select
@@ -530,7 +537,7 @@ const handleLogo = (files) => {
               id="Tone"
               onChange={(val) => setSelectedTone(val)}
               /></div>
-        <div><Label htmlFor="difficulty" className="pb-2 border-none">
+        <div><Label htmlFor="difficulty" className="pb-2 border-none text-white">
            Difficulty
             </Label>
             <Select
@@ -540,7 +547,7 @@ const handleLogo = (files) => {
               onChange={(val) => setSelectedDifficulty(val)}
               /></div>
 
-               <div><Label className="pb-2"
+               <div><Label className="pb-2 text-white"
         htmlFor="question-count">Time Per Question (seconds)</Label><Input type="number"
           id="question-count" min="1"   defaultValue={10}
           value={timer}
@@ -548,7 +555,7 @@ const handleLogo = (files) => {
           </div>
 
           
-           <div><Label htmlFor="certificate" className="pb-2 border-none">
+           <div><Label htmlFor="certificate" className="pb-2 border-none text-white">
            Certificate
             </Label>
             <Select
@@ -561,7 +568,7 @@ const handleLogo = (files) => {
               {selectedCertificate.value === "Yes" && (
   <> 
     <div>
-      <Label className="pb-2" htmlFor="passing-percent">
+      <Label className="pb-2 text-white" htmlFor="passing-percent">
         Passing Percentage(%)
       </Label>
       <Input
@@ -575,7 +582,7 @@ const handleLogo = (files) => {
     </div>
 
     <div>
-      <Label className="pb-2" htmlFor="upload-logo">
+      <Label className="pb-2 text-white text-white" htmlFor="upload-logo">
         Upload Logo
       </Label>
       <UploadZone id="uploadLogo" type="UploadLogo" onFilesSelected={handleLogo} />
@@ -612,18 +619,18 @@ const handleLogo = (files) => {
      
       
 
- <div><Label htmlFor="NameOnCertificate" className="pb-2 border-none">
+ <div><Label htmlFor="NameOnCertificate" className="pb-2 border-none text-white">
            Name on Certificate
             </Label>
             <Input id="NameOnCertificate" onChange={(e)=>setNameoOnCertificate(e.target.value)} required/></div> 
 
-            <div><Label htmlFor="Designation" className="pb-2 border-none">
+            <div><Label htmlFor="Designation" className="pb-2 border-none text-white">
            Designation
             </Label>
             <Input id="Designation" onChange={(e)=>SetDesignation(e.target.value)} required/></div> 
         
     <div className={`${signatureSubmit ? "hidden":"block"} col-span-2`}> 
-        <Signature className="w-full" onSaveSignature={handleSaveSignature} />
+        <Signature className="w-full bg-white" onSaveSignature={handleSaveSignature} />
       </div>
 
       {signatureSubmit && {handleSaveSignature} &&  <div className="flex flex-row items-center justify-center pt-7 text-lg gap-2"><ButtonIcon
@@ -639,12 +646,12 @@ const handleLogo = (files) => {
     </div>
   </div>
   <div className="mt-8">
-    <button  disabled={loading || isGenerate}  className={`inline-flex justify-center items-center font-medium transition-all text-sm px-5 py-2 gap-3 w-full rounded-md bg-blue-600 text-white   ${!loading && !isGenerate ? "bg-blue-600 hover:bg-blue-800" : "bg-gray-400 cursor-not-allowed"}`} onClick={handleGenerateQuiz}>Generate Quiz</button>
+    <button  disabled={loading || isGenerate}  className={`inline-flex justify-center items-center font-medium transition-all text-sm px-5 py-2 gap-3 w-full rounded-md bg-gradient-to-r from-[#F75384] to-[#fa9a92] text-white   ${!loading && !isGenerate ? "bg-blue-600 hover:bg-blue-800" : "bg-gray-400 cursor-not-allowed"}`} onClick={handleGenerateQuiz}>Generate Quiz</button>
      </div>
 </div>
                                 </div>
 
-                                <div className=" p-5 lg:basis-1/4  xs:p-7 w-full lg:w-1/2 border-b lg:border-b-0 lg:border-e border-slate-200 dark:border-slate-800 ">
+                                <div className=" p-5 lg:basis-1/4  xs:p-7 w-full lg:w-1/2  ">
   <div className="flex items-center justify-center mb-6">
     <div className="flex items-center space-x-3">
       <div className="bg-emerald-100 p-2 rounded-lg"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"
@@ -657,14 +664,14 @@ const handleLogo = (files) => {
           <path d="M8 11h.01"></path>
           <path d="M8 16h.01"></path>
         </svg></div>
-      <h2 className=" text-xl font-semibold text-slate-900 dark:text-white">{  quizData || "Generated Quiz"}</h2>
+      <h2 className=" text-xl font-semibold text-white dark:text-white">{  quizData || "Generated Quiz"}</h2>
     </div>
   </div>
-      {loading ? (<div className="flex flex-col mt-4 items-center justify-center"><div class="border-gray-300 h-15 w-15  animate-spin   rounded-full border-8 border-t-blue-600" />
-       <p className="text-blue-500 mt-2 text-xl  font-semibold mb-2">Quiz Generating .....</p> </div>)
+      {loading ? (<div className="flex flex-col mt-4 items-center justify-center"><div class="border-gray-300 h-15 w-15  animate-spin   rounded-full border-8 border-t-[#F75384]" />
+       <p className="text-[#F75384] mt-2 text-xl  font-semibold mb-2">Quiz Generating .....</p> </div>)
        : isGenerate ? (
           <div className="text-center pt-8 ">
-           <p className="text-black dark:text-white font-semibold  text-lg mb-2"> ✅ Your quiz is Generated</p>
+           <p className="text-white dark:text-white font-semibold  text-lg mb-2"> ✅ Your quiz is Generated</p>
           </div>
        )
        :(
@@ -682,8 +689,8 @@ const handleLogo = (files) => {
         <path d="M8 11h.01"></path>
         <path d="M8 16h.01"></path>
       </svg></div>
-    <p className="text-slate-500 text-sm mb-2">No quiz generated yet</p>
-    <p className="text-xs text-slate-400">Upload content and click "Generate Quiz" to start</p>
+    <p className="text-gray-200 text-sm mb-2">No quiz generated yet</p>
+    <p className="text-xs text-gray-300">Upload content and click "Generate Quiz" to start</p>
   </div>
 )}
 
@@ -693,10 +700,10 @@ const handleLogo = (files) => {
   {/* Start Quiz Button */}
  <Button
   disabled={!isGenerate || !quizId}  // completely disables click
-  className={`font-medium transition-all text-sm px-5 py-2 rounded-md text-white
+  className={`font-medium transition-all text-sm px-5 py-2 rounded-md 
     ${
       isGenerate
-        ? "bg-blue-600 hover:bg-blue-800"
+        ? "border-2 border-[#fa9a92] text-sm font-bold rounded bg-white text-[#F75384] hover:bg-gradient-to-r from-[#F75384] to-[#fa9a92] hover:text-white"
         : "bg-gray-400 cursor-not-allowed"
     }
   `}
@@ -714,14 +721,14 @@ const handleLogo = (files) => {
   {isGenerate && quizId && (
       <div>
       <Button
-        className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-md"
+        className="bg-gradient-to-r from-[#F75384] to-[#fa9a92] text-white px-4 py-2 rounded-md"
         onClick={handleOpen}
       >
         Share Quiz
       </Button>
 
     <Dialog open={openDialog} onClose={handleCloseShare} fullWidth maxWidth="xs">
-        <DialogTitle className="flex justify-between items-center dark:bg-black "><h1 className="text-lg font-semibold text-gray-300">Share Your Quiz</h1>
+        <DialogTitle className="flex justify-between items-center bg-[#321236] border border-[#F75384] border-b-0 dark:bg-black"><h1 className="text-lg text-white font-semibold text-gray-300">Share Your Quiz</h1>
          <button
             onClick={handleCloseShare}
             className="text-red-500 hover:text-red-700"
@@ -729,7 +736,7 @@ const handleLogo = (files) => {
             <i className="fa-solid fa-xmark text-lg"></i>
           </button>
         </DialogTitle>
-        <DialogContent className="dark:bg-black" dividers>
+        <DialogContent className="dark:bg-black bg-[#321236] border border-[#F75384] border-t-0 border-b-0" dividers>
          <Box display="flex" justifyContent="space-around" flexWrap="wrap" gap={2}>
             <WhatsappShareButton url={quizUrl} title="Check out this quiz!">
               <WhatsappIcon size={40} round />
@@ -758,7 +765,7 @@ const handleLogo = (files) => {
 
 
         </DialogContent>
-        <DialogActions className="dark:bg-black">
+        <DialogActions className="dark:bg-black bg-[#321236] border border-[#F75384] border-t-0">
           <div className="flex items-center  p-2 rounded-lg w-full max-w-lg">
       <input
         type="text"
@@ -766,16 +773,13 @@ const handleLogo = (files) => {
         readOnly
         className="flex-1 text-black dark:text-white dark:bg-black px-3 py-2 rounded-md focus:outline-none"
       />
+       <Tooltip title={copied ? "Copied!" : "Copy link"} arrow>
       <button
         onClick={handleCopy}
-        className={`ml-2 px-4 py-2 rounded-md text-white font-medium transition ${
-          copied
-            ? "bg-green-600 hover:bg-blue-700"
-            : "bg-blue-500 hover:bg-blue-600"
-        }`}
-      >
-        {copied ? "Copied!" : "Copy"}
+        className={`ml-2 rounded-md text-white font-medium transition`}>
+                        {copied ? <CopyCheck /> : <Copy />}
       </button>
+      </Tooltip>
     </div>
         </DialogActions>
       </Dialog>
@@ -794,7 +798,7 @@ const handleLogo = (files) => {
                                 </div>
                         </div>
                         </div>
-                        </>
+                        
                          </Container>
                          </Section>
                          </Layout>

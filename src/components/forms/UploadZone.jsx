@@ -1,82 +1,79 @@
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { useDropzone } from "react-dropzone";
-import { CloudUpload } from "lucide-react";
 
-const ACCEPTED_TYPES = {
-  image: { "image/*": [] },
-  pdf: { "application/pdf": [] },
-  video: { "video/*": [] },
- ppt: {
+function UploadZone({ type = "pdf", onFilesSelected }) {
+  const config = {
+    pdf: {
+      accept: { "application/pdf": [] },
+      label: "Upload PDF Documents",
+      subLabel: "Drag and drop your PDF files here, or click to browse",
+      button: "Choose PDF Files",
+      icon: "📄",
+      bg: "bg-red-400 hover:bg-red-500",
+      iconBg: "bg-red-100",
+      iconColor: "text-red-500",
+    },
+   ppt: {
+  accept: { 
     "application/vnd.ms-powerpoint": [], // .ppt
-    "application/vnd.openxmlformats-officedocument.presentationml.presentation": [], // .pptx
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation": [] // .pptx
   },
-};
+  label: "Upload PPT Documents",
+  subLabel: "Drag and drop your PPT files here, or click to browse",
+  button: "Choose PPT Files",
+  icon: "📑",
+  bg: "bg-orange-400 hover:bg-orange-500",
+  iconBg: "bg-orange-100",
+  iconColor: "text-orange-500",
+},
+    image: {
+      accept: { "image/*": [] },
+      label: "Upload Images",
+      subLabel: "Drag and drop your images here, or click to browse",
+      button: "Choose Images",
+      icon: "📸",
+      bg: "bg-blue-400 hover:bg-blue-500",
+      iconBg: "bg-blue-100",
+      iconColor: "text-blue-500",
+    },
+    video: {
+      accept: { "video/*": [] },
+      label: "Upload Videos",
+      subLabel: "Drag and drop your videos here, or click to browse",
+      button: "Choose Videos",
+      icon: "🎬",
+      bg: "bg-green-400 hover:bg-green-500",
+      iconBg: "bg-green-100",
+      iconColor: "text-green-500",
+    },
+  };
 
-function UploadZone({ text, type = "image" ,onFilesSelected }) {
-  const [files, setFiles] = useState([]);
-
- const { getRootProps, getInputProps } = useDropzone({
-  accept: ACCEPTED_TYPES[type],
-  onDrop: (acceptedFiles) => {
-    const processedFiles = acceptedFiles.map((file) =>
-      Object.assign(file, {
-        preview: type === "image" ? URL.createObjectURL(file) : null,
-      })
-    );
-
-    setFiles(processedFiles);
-
-    // 🔥 SEND FILES TO PARENT
-    if (onFilesSelected) {
-      onFilesSelected(processedFiles);
-    }
-  },
-});
-
-
-  const thumbs =
-    type === "image"
-      ? files.map((file) => (
-          <div
-            key={file.name}
-            className="inline-flex border border-slate-200 dark:border-slate-800 p-1 w-28 rounded-sm"
-          >
-            <img
-              src={file.preview}
-              className="block h-full w-auto"
-              onLoad={() => URL.revokeObjectURL(file.preview)}
-            />
-          </div>
-        ))
-      : null;
-
-  useEffect(() => {
-    return () =>
-      files.forEach((file) => {
-        if (file.preview) URL.revokeObjectURL(file.preview);
-      });
-  }, [files]);
+  const { getRootProps, getInputProps } = useDropzone({
+    accept: config[type].accept,
+    onDrop: (acceptedFiles) => {
+      if (onFilesSelected) onFilesSelected(acceptedFiles, type);
+    },
+  });
 
   return (
     <div className="flex flex-col gap-3">
-      <div {...getRootProps()}>
+      <div {...getRootProps({ className: "dropzone" })}>
         <input {...getInputProps()} />
-        <div className="p-2 flex items-center gap-2 border border-blue-400 bg-blue-500 text-white rounded-lg hover:bg-blue-600 cursor-pointer">
-          <CloudUpload />
-          {text || "Choose file"}
+        <div className="flex flex-col items-center border-2 border-dashed rounded-xl p-7 text-center cursor-pointer">
+          <div className={`${config[type].iconBg} p-3 rounded-full mb-3`}>
+            <span className={`${config[type].iconColor} text-2xl`}>
+              {config[type].icon}
+            </span>
+          </div>
+          <p className="text-sm text-white font-medium dark:text-white">{config[type].label}</p>
+          <p className="text-xs text-gray-300  mb-3">{config[type].subLabel}</p>
+          <div
+            className={`inline-flex px-3 py-2 rounded-md text-sm font-medium cursor-pointer ${config[type].bg} text-white dark:text-white`}
+          >
+            {config[type].button}
+          </div>
         </div>
       </div>
-
-      {thumbs && <div className="flex flex-wrap gap-2">{thumbs}</div>}
-
-      {/* For non-image files */}
-      {type !== "image" && files.length > 0 && (
-        <ul className="text-sm text-slate-600 dark:text-slate-300">
-          {files.map((file) => (
-            <li key={file.name}>{file.name}</li>
-          ))}
-        </ul>
-      )}
     </div>
   );
 }
