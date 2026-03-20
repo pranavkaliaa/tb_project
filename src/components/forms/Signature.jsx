@@ -36,7 +36,7 @@ export default function Signature({ onSaveSignature }) {
 
   return (
     <div style={{ width: `${SIGNATURE_WIDTH}px`, margin: "auto" }}>
-      <Label htmlFor="questionType" className="pb-2 border-none">
+      <Label htmlFor="questionType" className="pb-2 border-none text-white">
         Signature For Certificate
       </Label>
 

@@ -28,7 +28,7 @@ function Translator(){
                   'w-full rounded-lg py-2.5 md:text-lg md:font-medium leading-5',
                 
                   selected
-                    ? 'bg-gradient-to-r from-[#F75384] text-white py-3 to-[#fa9a92] text-blue-700 shadow'
+                    ? 'bg-gradient-to-r from-[#F75384] text-white py-3 to-[#fa9a92]  shadow'
                     : 'text-blue-50 hover:bg-white/[0.12] hover:text-white'
                 )
               }>Real Time Translation</Tab>
@@ -37,7 +37,7 @@ function Translator(){
                   'w-full rounded-lg py-2.5 md:text-lg md:font-medium leading-5',
                   
                   selected
-                    ? 'bg-gradient-to-r from-[#F75384] text-white py-3 to-[#fa9a92] text-blue-700 shadow'
+                    ? 'bg-gradient-to-r from-[#F75384] text-white py-3 to-[#fa9a92]  shadow'
                     : 'text-blue-50 hover:bg-white/[0.12] hover:text-white'
                 )
               }>Omni Translator</Tab>

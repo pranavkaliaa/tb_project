@@ -294,23 +294,22 @@ function QuizDashboard() {
         {value === 1 && <div> <Card className="h-full">
                     <div className="flex flex-col isolate relative">
                         <div className="p-5 flex justify-between items-center gap-x-4">
-                            <h6 className="text-md font-bold text-slate-700 dark:text-white">
+                            <h6 className="text-md font-bold text-gray-200 dark:text-white">
                                 Recent Quizzes
                             </h6>
                         </div>
-                        <div className="overflow-x-auto scrollbar-thin scrollbar-track-slate-200 dark:scrollbar-track-slate-800 scrollbar-thumb-slate-600">
-                            <table className="table-auto w-full text-sm border-t border-slate-200 dark:border-slate-800 border-collapse">
-                                <thead className="text-slate-600 dark:text-slate-200">
+                        <div className="overflow-x-auto scrollbar-thin scrollbar-track-slate-200 dark:scrollbar-track-slate-800 scrollbar-thumb-slate-600 mx-3">
+                            <table className="table-auto w-full text-sm border-t border-slate-200 dark:border-slate-800 ">
+                                <thead className="text-white ">
                                     <tr>
-                                        <th className="text-start px-5 py-2">
+                                        <th className="text-start px-5 py-2 !bg-[#6A4262]/80 !text-white">
                                             Quizzes
                                         </th>
-                                         <th className="text-start px-5 py-2">Subject </th>
-                                         <th className="text-start px-5 py-2">Score </th>
-                                        <th className="text-start px-5 py-2">Created By</th>
-                                       
-                                        <th className="text-start px-5 py-2">Created</th>
-                                         <th className=" end-0 bg-white dark:bg-slate-950">Report/Certificate</th>
+                                         <th className="text-start px-5 py-2 !bg-[#6A4262]/80 !text-white">Subject </th>
+                                         <th className="text-start px-5 py-2 !bg-[#6A4262]/80 !text-white">Score </th>
+                                        <th className="text-start px-5 py-2 !bg-[#6A4262]/80 !text-white">Created By</th>
+                                        <th className="text-start px-5 py-2 !bg-[#6A4262]/80 !text-white">Created</th>
+                                         <th className=" end-0 !bg-[#6A4262]/80 !text-white">Report/Certificate</th>
                                     </tr>
                                 </thead>
                              <tbody>
@@ -359,15 +358,6 @@ function QuizDashboard() {
                                  <EyeIcon className="h-3 w-3" />
                                </ButtonIcon>
                              </li>
-                             {/* <li>
-                               <ButtonIcon
-                                 circle
-                                 size="sm"
-                                 className="bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-200 hover:bg-green-600 hover:text-white hover:dark:bg-rose-600 hover:dark:text-white"
-                               >
-                                 <ArrowDownTrayIcon className="h-3 w-3" />
-                               </ButtonIcon>
-                             </li> */}
                            </ul>
                            </td>
               </tr>
@@ -432,7 +422,7 @@ function QuizDashboard() {
                 } catch (err) {
                 
                 }
-              }} className={`ml-2 rounded-md text-white font-medium transition ${copied ? "" : ""}`}>
+              }} className={`ml-2 rounded-md text-white font-medium transition`}>
                 {copied ? <CopyCheck /> : <Copy />}
               </button>
               </Tooltip>

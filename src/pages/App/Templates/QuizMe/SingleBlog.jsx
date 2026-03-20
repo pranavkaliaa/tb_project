@@ -1,7 +1,7 @@
 import Layout from "@/layout/app";
 import Section from "@/layout/global/Section";
 import Container from "@/layout/global/Container";
-import { useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import data from "../../../../store/blogs";
 import { useState } from "react";
 import { Input , Label} from "../../../../components";
@@ -11,6 +11,7 @@ import { Fragment } from "react";
 import QuizGenerator from "../QuizGenerator";
 
 function SingleBlog(){
+  const navigate = useNavigate();
     let {id} = useParams();
     const [isForm,setIsForm] = useState(false);
     const blog = data.find(item => item.id === Number(id));
@@ -19,7 +20,7 @@ function SingleBlog(){
 const handleSingleQuiz = ()=>{
     setIsForm(true);
 }
-const [quizId,setQuizId] = useState();
+
 
 const handleQuiz = async(e)=>{
     e.preventDefault();
@@ -27,8 +28,11 @@ const handleQuiz = async(e)=>{
     try{
 const res = await createDraftQuiz(quizName);
 if(res.status === 200){
-    console.log(res.data);
-    setQuizId(res.data.quizId);
+    navigate(`/app/templates/quiz-generator/${res?.data?.quizId}`, {
+  state: {
+    blog: blog.content   // your blog object/content
+  }
+});
 }
     }catch(err){
         console.log(err);
@@ -41,16 +45,17 @@ if(res.status === 200){
            <Layout title="Quiz Generator">
                         <Section className="py-10 ">
                             <Container>
-        <div>
-      <h1 className="text-white font-bold text-lg">{blog.title}</h1>
-      <img src={blog.image} alt={blog.title} />
-      <p className="text-white font-semibold text-base">{blog.content}</p>
-    </div>
+                              <div className="bg-[#321236] rounded-lg border border-[#F75384] px-10 py-4">
+        <div className="flex flex-col gap-3 items-center">
+      <h1 className="text-white text-center font-bold text-2xl">{blog.title}</h1>
+      <img src={blog.image} alt={blog.title} className="h-72 w-72"/>
+      <p className="text-white font-semibold text-lg">{blog.content}</p>
+    
 
-    <button className="p-4 rounded-full bg-sky-500 mt-10" onClick={handleSingleQuiz}>Quiz Me</button>
+    <button className="p-2 font-semibold text-white rounded-md bg-gradient-to-r from-[#F75384] to-[#fa9a92] " onClick={handleSingleQuiz}>Quiz Me</button>
     {isForm && 
-    <form onSubmit={handleQuiz}>
-      <div className="py-3 space-y-2">
+    <form className="flex flex-col items-center" onSubmit={handleQuiz}>
+      <div className="py-3 space-y-2 w-120 ">
                                             <Label htmlFor="quizName" className="mb-2 text-white ">
                                                 <span className="text-base font-medium">Quiz Name </span>
                                             </Label>
@@ -60,58 +65,16 @@ if(res.status === 200){
                                                 id="quizName"
                                                 value={quizName}
                                                 onChange={(e) => setQuizName(e.target.value)}
-                                                
+                                                className=""
                                                 required
                                             />
                                         </div>
-                                        <button type="submit" className="rounded-full p-4 bg-sky-500">Let's Generate Quiz</button>
+                                        <button type="submit" className="bg-gradient-to-r from-[#F75384] to-[#fa9a92] p-2 text-white rounded-md self-center">Let's Generate Quiz</button>
                                         </form>
     }
 
-        <Transition appear show={isOpen} as={Fragment}>
-      <Dialog as="div" className="relative z-50" onClose={()=>setIsOpen}>
-        
-        {/* Backdrop */}
-        <Transition.Child
-          as={Fragment}
-          enter="ease-out duration-300"
-          enterFrom="opacity-0"
-          enterTo="opacity-100"
-          leave="ease-in duration-200"
-          leaveFrom="opacity-100"
-          leaveTo="opacity-0"
-        >
-          <div className="fixed inset-0 bg-black/50" />
-        </Transition.Child>
-
-        {/* Modal */}
-        <div className="fixed inset-0 flex items-center justify-center p-4">
-          <Transition.Child
-            as={Fragment}
-            enter="ease-out duration-300"
-            enterFrom="opacity-0 scale-95"
-            enterTo="opacity-100 scale-100"
-            leave="ease-in duration-200"
-            leaveFrom="opacity-100 scale-100"
-            leaveTo="opacity-0 scale-95"
-          >
-            <Dialog.Panel className="w-full max-w-4xl h-full mt-10 rounded-xl bg-white p-6 shadow-xl">
-             <QuizGenerator blogContent={blog.content} quizId={quizId}/>
-
-              <div className="mt-6 flex justify-end">
-                <button
-                  onClick={()=>setIsOpen(false)}
-                  className="rounded-md bg-gray-200 px-4 py-2 text-sm hover:bg-gray-300"
-                >
-                  Close
-                </button>
-              </div>
-            </Dialog.Panel>
-          </Transition.Child>
-        </div>
-      </Dialog>
-    </Transition>
-
+   </div>
+</div>
         </Container>
         </Section>
         </Layout>
