@@ -6,6 +6,9 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.frontend
+      args:
+        # This takes the variable from GitLab and passes it to the Dockerfile
+        - VITE_API_BASE_URL=${VITE_API_BASE_URL}
     networks:
       - demo-network
     security_opt:

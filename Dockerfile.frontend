@@ -4,6 +4,10 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm i --legacy-peer-deps
 COPY . .
+ARG VITE_API_BASE_URL
+
+# 2. Make it an environment variable for the build process
+ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 RUN npm run build
 
 ### STAGE 2: Serve the app with Nginx ###
