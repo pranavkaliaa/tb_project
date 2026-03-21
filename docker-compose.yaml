@@ -56,6 +56,10 @@ services:
     
     env_file:
       - ./.env
+    
+    volumes:
+      - ./server/config/tb-universal.json:/app/server/config/tb-universal.json
+
     restart: unless-stopped
 
 networks:
