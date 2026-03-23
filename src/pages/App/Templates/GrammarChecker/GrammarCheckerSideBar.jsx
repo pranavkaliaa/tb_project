@@ -17,19 +17,19 @@ function GrammarCheckerSideBar(){
      <> 
 
       {openAi && 
-        <div className="w-100 h-173 bg-white border px-3 py-2">
+        <div className="w-100 h-[calc(100vh-120px)] bg-white border px-3 py-2">
          <button onClick={()=>setOpenAi(false)}><X /></button>
          <AiChat/>
          </div>}
 
          {visiblePhraser && 
-         <div className="w-100 h-173 bg-white border px-3 py-2">
+         <div className="w-100 h-[calc(100vh-120px)] bg-white border px-3 py-2">
          <button onClick={()=>setVisiblePhraser(false)}><X /></button>
          <Paraphraser/>
          </div>}
 
            {openAiDetector && 
-         <div className="w-100 h-173 bg-white border px-3 py-2">
+         <div className="w-100 h-[calc(100vh-120px)] bg-white border px-3 py-2">
          <button onClick={()=>setOpenAiDetector(false)}><X /></button>
          <AiDetector/>
          </div>}

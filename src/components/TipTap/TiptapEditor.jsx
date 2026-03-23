@@ -28,9 +28,9 @@ export function TiptapEditor({ content }) {
   if (!editor) return null
 
   return (
-    <div className='flex flex-col gap-10 my-2 items-center '>
+    <div className='flex flex-col gap-10 my-2 h-[calc(100vh-136px)] items-center '>
       <MenuBar editor={editor} />
-      <div className='mx-10 h-146 overflow-y-auto'>
+      <div className='mx-10 h-full overflow-y-auto'>
       <EditorContent editor={editor} />
       </div>
     </div>
