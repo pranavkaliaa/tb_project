@@ -7,7 +7,7 @@ function Paraphraser(){
         <button className="fixed top-20 right-25 text-slate-600"><RefreshCw /> </button>
 
 
-                <div className="flex flex-col h-156  mt-10 justify-between">
+                <div className="flex flex-col h-140  mt-4 justify-between">
                    <div className="space-y-3">
             <TextWrap color="#F75384"/>
             <p className="text-xl font-bold">Paraphraser</p>
@@ -33,7 +33,7 @@ function Paraphraser(){
                             //   disabled={isTyping}
                             //   onChange={(e) => setInput(e.target.value)}
                               placeholder="Ask about transactions, trends, users..."
-                              className="w-full resize-none rounded-lg h-16  border border-[#F75384] px-4 py-4 focus:outline-none focus:ring-1 focus:ring-[#F75384]"
+                              className="w-full resize-none rounded-lg h-12  border border-[#F75384] px-4 py-2 focus:outline-none focus:ring-1 focus:ring-[#F75384]"
                               rows={1}
                               onKeyDown={(e) => {
                                 if (e.key === "Enter" && !e.shiftKey) {
