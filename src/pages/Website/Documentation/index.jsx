@@ -36,7 +36,7 @@ const ApiDocumentation = () => {
       {/* SIDEBAR */}
       <div className="sidebar">
         <div className="logo-area">
-          <h2>Omni Translator</h2>
+          <h2>Tedrick Bairn</h2>
           <p className='para'>API v1.0 Documentation</p>
         </div>
 
@@ -307,15 +307,16 @@ data: {"type": "text", "data": " with that summary."}`}
           <a id="gpu-overview" className="anchor"></a>
           <h2 className='midh2' style={{ borderTop: '4px solid var(--accent-color)', paddingTop: '20px' }}>Internal GPU Translation Server</h2>
           <div className="warning-box">
-            This section documents the separate GPU-based microservice acting as a <strong>Multi-Model Switchboard</strong>. It dynamically routes translation requests across <strong>MADLAD-400 (10B)</strong>, <strong>IndicTrans2 (1B)</strong>, and <strong>NLLB-200 (3.3B)</strong> models based on the target language. This service is internal and requires an API Key.
+            This section documents the separate GPU-based microservice acting as a <strong>Multi-Model Switchboard</strong>. It dynamically routes translation requests across <strong>MADLAD-400 (10B)</strong> and <strong>NLLB-200 (3.3B)</strong> models based on the target language. This service is internal and requires an API Key.
           </div>
           
-          <p className='para' ><strong>Technology Stack:</strong> Python, FastAPI, PyTorch, HuggingFace Transformers.</p>
+          <p className='para' ><strong>Technology Stack:</strong> Python, FastAPI, PyTorch, Transformers.</p>
           <p className='para' ><strong>Hardware Requirement:</strong> NVIDIA GPU (CUDA).</p>
 
           <a id="gpu-translate" className="anchor"></a>
           <h3 className='lowh3'><span className="badge post">POST</span> /translate</h3>
-          <p className='para' >Perform a direct synchronous translation. The server automatically cleans and maps the provided language codes to route the request to the most optimal model (IndicTrans2 for Indian languages, NLLB for supported African/global dialects, and MADLAD for general fallbacks/forced requests).</p>
+          <p className='para' >Perform a direct synchronous translation. The server automatically cleans and maps the provided language codes to route the request to the most optimal model ( NLLB for supported African/global dialects, and MADLAD for general fallbacks/forced requests).</p>
+
 
           <p className='para' ><strong>Authentication:</strong></p>
           <p className='para' >Header: <code>X-Internal-API-Key: {`{your_env_api_key}`}</code></p>
