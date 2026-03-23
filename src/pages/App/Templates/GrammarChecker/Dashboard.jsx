@@ -3,7 +3,9 @@ import Section from "@/layout/global/Section";
 import Container from "@/layout/global/Container";
 import { CirclePlus,Upload,StickyNote,Ellipsis } from 'lucide-react';
 import { Label, Input } from "@/components";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
+import { importDocx } from "../../../../services/docxImport";
+
 
 const data = [{
   name:"Untitled 1",
@@ -14,7 +16,24 @@ const data = [{
   created:"49 minutes ago"
 }]
 
+
 function Dashboard(){
+const navigate = useNavigate();
+
+  
+const handleUpload = async(e)=>{
+  const file = e.target.files[0];
+  if(!file){
+    return;
+  }
+
+  const html = await importDocx(file)
+  console.log(html);
+
+  navigate(`/app/templates/grammar-checker/doc`,{
+    state:{html}
+  });
+}
 
  
     return(
@@ -34,7 +53,7 @@ function Dashboard(){
                       className="inline-flex items-center rounded-md gap-1 border px-4 py-2 bg-white font-semibold  focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-indigo-500 hover:text-indigo-300"
                     >
                       <span className="flex gap-1 "><Upload />Upload a file</span> 
-                      <input id="file-upload" name="file-upload" type="file" className="sr-only" />
+                      <input id="file-upload" name="file-upload" type="file" accept=".docx" className="sr-only"   onChange={handleUpload}/>
                     </label>
                     </div>
                     <Label htmlFor="search">
