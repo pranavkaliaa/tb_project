@@ -27,8 +27,8 @@ import ProfilePage from "@/pages/App/Profile";
 import ChatBotS2 from "@/pages/App/Templates/ChatbotS2";
 
 import Translator from "@/pages/App/Templates/Translator";
-// import GrammarChecker from "../pages/App/Templates/GrammarChecker";
-// import GrammarCheckerDashboard from "../pages/App/Templates/GrammarChecker/Dashboard";
+import GrammarChecker from "../pages/App/Templates/GrammarChecker";
+import GrammarCheckerDashboard from "../pages/App/Templates/GrammarChecker/Dashboard";
 import QuizMe from "../pages/App/Templates/QuizMe";
 import QuizDashboard from "../pages/App/Dashboard/QuizDashboard";
 import QuizGenerator from "../pages/App/Templates/QuizGenerator";
@@ -49,7 +49,8 @@ import UserEdit from "@/pages/SuperAdmin/Users/Edit";
 
 import { useLocation } from "react-router";
 import SingleBlog from "../pages/App/Templates/QuizMe/SingleBlog";
-// import Dashboard from "../pages/App/Templates/GrammarChecker/Dashboard";
+import GrammarCheckerSideBar from "../pages/App/Templates/GrammarChecker/GrammarCheckerSideBar";
+
 
 const ScrollToTop = (props) => {
   const location = useLocation();
@@ -123,8 +124,9 @@ function Router() {
                                 <Route path="chatbot-s2" element={<ProtectedRoute><ChatBotS2 /></ProtectedRoute>} ></Route>
                                 <Route path="translator" element={<ProtectedRoute><Translator/></ProtectedRoute>}></Route>
                                 <Route path="grammar-checker">
-                                    {/* <Route path="doc" element={<ProtectedRoute><GrammarChecker/></ProtectedRoute>}></Route>
-                                 <Route path="dashboard" element={<ProtectedRoute><GrammarCheckerDashboard/></ProtectedRoute>}></Route> */}
+                                    
+                                 <Route path="dashboard" element={<ProtectedRoute><GrammarCheckerDashboard/></ProtectedRoute>}></Route>
+                                 <Route path=":id" element={<ProtectedRoute><GrammarChecker/></ProtectedRoute>}></Route>
                                  
                                 </Route>
                                
