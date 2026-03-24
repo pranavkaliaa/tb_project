@@ -64,6 +64,9 @@ const ApiDocumentation = () => {
           <li className="nav-header">Internal GPU Server</li>
           <li><a href="#gpu-overview" className={`nav-link ${activeSection === 'gpu-overview' ? 'active' : ''}`}>Overview</a></li>
           <li><a href="#gpu-translate" className={`nav-link ${activeSection === 'gpu-translate' ? 'active' : ''}`}>POST /translate</a></li>
+
+          <li><a href="#gpu-detect-ai" className={`nav-link ${activeSection === 'gpu-detect-ai' ? 'active' : ''}`}>POST /v1/detect-ai</a></li>
+          <li><a href="#gpu-chat-completions" className={`nav-link ${activeSection === 'gpu-chat-completions' ? 'active' : ''}`}>POST /v1/chat/completions</a></li>
         </ul>
       </div>
 
@@ -307,7 +310,7 @@ data: {"type": "text", "data": " with that summary."}`}
           <a id="gpu-overview" className="anchor"></a>
           <h2 className='midh2' style={{ borderTop: '4px solid var(--accent-color)', paddingTop: '20px' }}>Internal GPU Translation Server</h2>
           <div className="warning-box">
-            This section documents the separate GPU-based microservice acting as a <strong>Multi-Model Switchboard</strong>. It dynamically routes translation requests across <strong>MADLAD-400 (10B)</strong> and <strong>NLLB-200 (3.3B)</strong> models based on the target language. This service is internal and requires an API Key.
+            This section documents the separate GPU-based microservice acting as a <strong>Multi-Model Switchboard</strong>. It dynamically routes translation requests (MADLAD-400 & NLLB-200), performs AI text detection (DeBERTa), and acts as a secure proxy to a local LLM instance (Ollama). This service is internal and requires an API Key.
           </div>
           
           <p className='para' ><strong>Technology Stack:</strong> Python, FastAPI, PyTorch, Transformers.</p>
@@ -379,6 +382,127 @@ Body:
           <ul>
             <li><code>401 Unauthorized</code>: Invalid or missing API Key.</li>
             <li><code>400 Bad Request</code>: Missing text payload, invalid model routing ("No model found for language code"), or a processing crash (returns <code>Server Error: ...</code> details).</li>
+          </ul>
+
+{/* ========================================== */}
+          {/* NEW ENDPOINT: AI DETECT                      */}
+          {/* ========================================== */}
+          <hr style={{ border: 0, borderTop: '1px dashed #eee', margin: '30px 0' }} />
+          
+          <a id="gpu-detect-ai" className="anchor"></a>
+          <h3 className='lowh3'><span className="badge post">POST</span> /v1/detect-ai</h3>
+          <p className='para'>Scores text chunks for AI-generation probability using a high-accuracy, local DeBERTa-v3-large model.</p>
+
+          <p className='para'><strong>Authentication:</strong></p>
+          <p className='para'>Header: <code>X-Internal-API-Key: {`{your_env_api_key}`}</code></p>
+
+          <p className='para'><strong>Request Body (JSON):</strong></p>
+          <table>
+            <thead>
+              <tr>
+                <th>Parameter</th>
+                <th>Type</th>
+                <th>Required</th>
+                <th>Description</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>text</code></td>
+                <td>string</td>
+                <td>Yes</td>
+                <td>The raw text to analyze for AI-generation probability. Cannot be empty.</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <p className='para'><strong>Example Request:</strong></p>
+          <pre>
+{`POST /v1/detect-ai
+Headers:
+  Content-Type: application/json
+  X-Internal-API-Key: my_secret_key
+
+Body:
+{
+    "text": "In today's fast-paced digital world, leveraging AI is paramount for synergy."
+}`}
+          </pre>
+
+          <p className='para'><strong>Example Response (200 OK):</strong></p>
+          <pre>
+{`{
+    "status": "success",
+    "result": [
+        {
+            "label": "LABEL_1",
+            "score": 0.985
+        }
+    ]
+}`}
+          </pre>
+          
+          <div className="warning-box" style={{ marginTop: '15px', backgroundColor: '#f8f9fa', borderLeft: '4px solid #6c757d', padding: '10px' }}>
+            <strong>Label Mapping Guide:</strong><br/>
+            Because this endpoint uses a raw fine-tuned ML model, it returns standard machine labels. Please map these in the frontend:<br/>
+            • <code>LABEL_0</code> = Human-written text.<br/>
+            • <code>LABEL_1</code> = AI-generated text.
+          </div>
+
+
+          {/* ========================================== */}
+          {/* NEW ENDPOINT: LLM PASSTHROUGH                */}
+          {/* ========================================== */}
+          <hr style={{ border: 0, borderTop: '1px dashed #eee', margin: '30px 0' }} />
+
+          <a id="gpu-chat-completions" className="anchor"></a>
+          <h3 className='lowh3'><span className="badge post">POST</span> /v1/chat/completions</h3>
+          <p className='para'>A secure passthrough to the local Ollama instance for handling LLM inference without exposing the Ollama port directly.</p>
+
+          <p className='para'><strong>Authentication:</strong></p>
+          <p className='para'>Header: <code>X-Internal-API-Key: {`{your_env_api_key}`}</code></p>
+
+          <p className='para'><strong>Request Body (JSON):</strong></p>
+          <p className='para'>Accepts a standard OpenAI-compatible Chat Completions payload. If the <code>model</code> parameter is omitted, the server will automatically default to <code>llama3.3:70b</code>.</p>
+          
+          <p className='para'><strong>Example Request:</strong></p>
+          <pre>
+{`POST /v1/chat/completions
+Headers:
+  Content-Type: application/json
+  X-Internal-API-Key: my_secret_key
+
+Body:
+{
+    "model": "llama3.3:70b",
+    "messages": [
+        { "role": "system", "content": "You are a helpful assistant." },
+        { "role": "user", "content": "Explain quantum computing in one sentence." }
+    ],
+    "stream": false
+}`}
+          </pre>
+
+          <p className='para'><strong>Example Response (200 OK):</strong></p>
+          <pre>
+{`{
+    "model": "llama3.3:70b",
+    "created_at": "2026-03-23T15:18:49.123Z",
+    "message": {
+        "role": "assistant",
+        "content": "Quantum computing utilizes the principles of quantum mechanics to process information in ways that traditional computers cannot."
+    },
+    "done": true,
+    "total_duration": 4503211,
+    "prompt_eval_count": 24,
+    "eval_count": 22
+}`}
+          </pre>
+          
+          <p className='para'><strong>Additional Errors for GPU Endpoints:</strong></p>
+          <ul>
+            <li><code>500 Internal Server Error</code>: Failure to connect to local Ollama instance or model loading failure.</li>
+            <li><code>502/503/etc</code>: Ollama-specific errors passed directly back to the client.</li>
           </ul>
 
         </div>
