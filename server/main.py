@@ -87,6 +87,14 @@ SENDER_EMAIL = os.getenv("SMTP_USERNAME")
 SMTP_PASSWORD = os.getenv("SMTP_PASSWORD")
 
 
+custom_api_key = os.getenv("INTERNAL_API_KEY")
+custom_api_base = os.getenv("CUSTOM_API_BASE_URL")
+
+custom_headers = {
+    "X-Internal-API-Key": custom_api_key,
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
+}
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Handles startup and shutdown events for the application."""
@@ -148,15 +156,25 @@ async def lifespan(app: FastAPI):
             print("⚠️ GCS_QUIZ_SOURCE_DOCS_BUCKET_NAME is not set or the service account file is missing. Quiz source file features will be disabled.")
         
         
-        if aclient :
+        # if aclient :
             
-            print("✅ OpenAI Async  client initialized.")    
-        else:
-            print("⚠️ OpenAI API key is not set. LLM features will be disabled.")
+        #     print("✅ OpenAI Async  client initialized.")    
+        # else:
+        #     print("⚠️ OpenAI API key is not set. LLM features will be disabled.")
     except Exception as e:
         print(f"❌ Error initializing Google Cloud clients: {e}")
 
 
+    if custom_api_key and custom_api_base:
+        aclient = AsyncOpenAI(
+            api_key=custom_api_key,
+            base_url=custom_api_base,
+            # Uncomment the line below ONLY if your wrapper requires a specific custom header name for auth
+            default_headers=custom_headers
+        )
+        print("✅ OpenAI Async client initialized (Routed to Local GPU).")    
+    else:
+        print("⚠️ Custom API key or Base URL is not set. LLM features will be disabled.")
     yield
 
     print("🛑 Shutting down FastAPI application...")
