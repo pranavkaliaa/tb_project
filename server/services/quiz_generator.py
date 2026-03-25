@@ -4,6 +4,7 @@ import uuid
 from datetime import datetime, timezone
 from config import get_llm, QUIZ_PROMPT,get_vectorstore
 from typing import List, Dict, Any
+from langchain_core.output_parsers import JsonOutputParser
 
 async def generate_quiz_from_content(
     content: str,
@@ -23,27 +24,34 @@ async def generate_quiz_from_content(
     print(f"✅ Generating {questionCount} question(s) from a content chunk...")
 
     llm = get_llm()
+    # 1. Initialize the robust JSON parser
+    parser = JsonOutputParser()
 
-    formatted_prompt = QUIZ_PROMPT.format_messages(
-        questionCount=questionCount,
-        question_types=question_types,
-        language=language,
-        tone=tone,
-        difficulty=difficulty,
-        context=content, 
-        generated_at=datetime.now(timezone.utc).isoformat())
-    
-    response = await llm.ainvoke(formatted_prompt)
-    
+    # 2. CRITICAL FIX: Convert the Python list to a strict JSON string
+    # This prevents Python from injecting single quotes into the prompt
+    question_types_str = json.dumps(question_types)
+
+    # 3. Build the modern LCEL chain (Prompt -> LLM -> Parser)
+    chain = QUIZ_PROMPT | llm | parser
+
     try:
-        quiz_json = json.loads(response.content)
-        return quiz_json
-    except json.JSONDecodeError:
-        print(f"ERROR: Failed to decode LLM response into JSON. Response was:\n{response.content}")
-        raise ValueError(f"LLM did not return valid JSON. See server logs for details.")
+        # ainvoke automatically formats the prompt, calls the LLM, and parses the JSON
+        quiz_dict = await chain.ainvoke({
+            "questionCount": questionCount,
+            "question_types": question_types_str, # Use the safe string here
+            "language": language,
+            "tone": tone,
+            "difficulty": difficulty,
+            "context": content, 
+            "generated_at": datetime.now(timezone.utc).isoformat()
+        })
+        
+        return quiz_dict
+        
     except Exception as e:
-        print(f"An unexpected error occurred during quiz generation: {e}")
-        raise
+        print(f"ERROR: LLM JSON Output Parsing failed: {e}")
+        # Optionally return a fallback dictionary or re-raise the error so the reducing step can skip it
+        return {"questions": []}
 
 async def generate_quiz_with_rag(
     content_id: str,
