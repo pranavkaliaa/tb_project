@@ -14,11 +14,23 @@ from models import GrammarSuggestion,StyleResponse
 # Lazy initialization to prevent blocking the app startup
 _lang_tool = None
 
+def init_language_tool():
+    """
+    Explicitly initializes LanguageTool. 
+    Intended to be called during server startup to pre-download dependencies.
+    """
+    global _lang_tool
+    if _lang_tool is None:
+        print("🔄 Initializing LanguageTool (this may download files on first run)...")
+        # This is a blocking synchronous call
+        _lang_tool = language_tool_python.LanguageTool('en-US')
+        print("✅ LanguageTool initialized successfully.")
+
 def get_language_tool():
     global _lang_tool
     if _lang_tool is None:
-        # Starts a local Java server in the background for fast subsequent checks
-        _lang_tool = language_tool_python.LanguageTool('en-US')
+        # Fallback just in case it wasn't initialized
+        init_language_tool()
     return _lang_tool
 
 def close_language_tool():
@@ -36,7 +48,7 @@ def _run_language_tool_sync(text: str) -> List[dict]:
     red_lines = []
     for match in matches:
         if match.replacements:
-            bad_text = text[match.offset : match.offset + match.errorLength]
+            bad_text = text[match.offset : match.offset + match.error_Length]
             suggestion = GrammarSuggestion(
                 original_text=bad_text,
                 suggestion=match.replacements[0],
