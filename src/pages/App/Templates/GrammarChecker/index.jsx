@@ -1,42 +1,69 @@
 import Layout from "@/layout/app";
 import Section from "@/layout/global/Section";
-import Container from "@/layout/global/Container";
-import React, { useState } from 'react';
-import { FileText, Upload, Clipboard, Trash2, Copy, MoreVertical, ChevronDown, ChevronUp } from 'lucide-react';
-import { Input } from "../../../../components";
+import React, { useState } from "react";
+import { useLocation, useParams } from "react-router";
+import Editor from "../../../../components/TipTap/Editor";
 import GrammarCheckerSideBar from "./GrammarCheckerSideBar";
 
-import { useLocation } from "react-router";
-import Editor from "../../../../components/TipTap/Editor";
+const audienceOptions = [
+  { name: "General", value: "General" },
+  { name: "Academic", value: "Academic" },
+  { name: "Business", value: "Business" },
+  { name: "Technical", value: "Technical" },
+  { name: "Students", value: "Students" },
+];
+
+const toneOptions = [
+  { name: "Neutral", value: "Neutral" },
+  { name: "Professional", value: "Professional" },
+  { name: "Formal", value: "Formal" },
+  { name: "Friendly", value: "Friendly" },
+  { name: "Confident", value: "Confident" },
+];
+
+function GrammarChecker() {
+  const location = useLocation();
+  const { id } = useParams();
+  const html = location.state?.html || "";
+  const [textId] = useState(() => id || crypto.randomUUID());
+  const [selectedAudience, setSelectedAudience] = useState(audienceOptions[0]);
+  const [selectedTone, setSelectedTone] = useState(toneOptions[1]);
+  const [grammarResults, setGrammarResults] = useState([]);
+  const [grammarStatus, setGrammarStatus] = useState("idle");
+  const [editorText, setEditorText] = useState("");
 
 
+  return (
+    <Layout title="Translator">
+      <Section className="relative overflow-x-hidden pt-2">
+        <div className="flex w-full items-start overflow-hidden">
+          <div className="h-[calc(100vh-120px)] flex-1 overflow-auto">
+            <Editor
+              html={html}
+              textId={textId}
+              audience={selectedAudience.value}
+              tone={selectedTone.value}
+              onGrammarUpdate={setGrammarResults}
+              onGrammarStatusChange={setGrammarStatus}
+               onTextChange={setEditorText}
+            />
+          </div>
 
-function GrammarChecker(){
-const location = useLocation();
-const html = location.state?.html  || ""
-
-
-console.log(html);
-
-    return(
-      <Layout title="Translator">
-      <Section className="relative pt-2 overflow-x-hidden">
-       <div className="flex w-full overflow-hidden items-start"> 
-         <div className="flex-1  h-[calc(100vh-120px)] overflow-auto">
-        <Editor html={html}/>
-            </div>
-   
-      <GrammarCheckerSideBar/>
-        
-                    
-</div>
-    
-                   </Section>            
-                             </Layout>
-    )
+          <GrammarCheckerSideBar
+            grammarResults={grammarResults}
+            grammarStatus={grammarStatus}
+            audienceOptions={audienceOptions}
+            selectedAudience={selectedAudience}
+            setSelectedAudience={setSelectedAudience}
+            toneOptions={toneOptions}
+            selectedTone={selectedTone}
+            setSelectedTone={setSelectedTone}
+            editorText={editorText}
+          />
+        </div>
+      </Section>
+    </Layout>
+  );
 }
 
 export default GrammarChecker;
-
-
-

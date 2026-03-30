@@ -1,59 +1,72 @@
 import { RefreshCw,TextWrap,ArrowUp } from "lucide-react";
+import { useState } from "react";
+import { checkPlagiarism } from "../../../../services/api";
 
 
-function Plagiarism(){
+function Plagiarism({ text }){
+const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState("");
+
+
+   const handleCheck = async () => {
+    if (!text.trim()) {
+      setError("Please enter some text in the editor first.");
+      return;
+    }
+
+    try {
+      setLoading(true);
+      setError("");
+      const { data } = await checkPlagiarism(text);
+      setResult(data);
+    } catch (err) {
+      setError(err.response?.data?.detail || "Failed to run plagiarism check.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  console.log(text);
+
+
     return(
-      <div>
-     
+     <div className="space-y-4 h-[310px] overflow-auto">
+      <button
+        onClick={handleCheck}
+        disabled={loading}
+        className="rounded-lg bg-gradient-to-r from-[#F75384] to-[#fa9a92] px-4 py-2 font-semibold text-white disabled:opacity-50"
+      >
+        {loading ? "Checking..." : "Check Plagiarism"}
+      </button>
 
+      {error && <p className="text-sm text-red-500">{error}</p>}
 
-                <div className="flex flex-col h-140  mt-4 justify-between">
-                   <div className="space-y-3">
-            <TextWrap color="#F75384"/>
-            <p className="text-xl font-bold">Plagiarism and AI text check</p>
-            </div>
-        
-            <p className="font-normal text-base">Your instructional document is clear and direct, but the tone
-                is somewhat dry and could be more enagaging.
-            </p>
-            <div className="space-y-3">
-                <p className="text-sm text-gray-500">Change Writing style</p>
-                <button className="px-2 hover:bg-gray-100 py-2 w-full text-start rounded-md border ">Humanize</button>
-                  <button className="px-2 hover:bg-gray-100 py-2 w-full text-start rounded-md border ">Academic</button>
-                    <button className="px-2 hover:bg-gray-100 py-2 w-full text-start rounded-md border ">Professional</button>
-                      <button className="px-2 hover:bg-gray-100 py-2 w-full text-start rounded-md border ">Streamlined</button>
-                        <button className="px-2 hover:bg-gray-100 py-2 w-full text-start rounded-md border ">Creative</button>
-                          <button className="px-2 hover:bg-gray-100 py-2 w-full text-start rounded-md border ">Simple</button>
-            </div>
+      {result && (
+        <div className="space-y-3 rounded-xl border border-slate-200 p-4">
+          <p>AI Probability: {result.ai_probability}%</p>
+          <p>Plagiarism Score: {result.plagiarism_score}%</p>
 
-            <div className=" px-4 py-4">
-                          <div className="flex max-w-4xl mx-auto items-center justify-center relative">
-                            <textarea
-                            //   value={input}
-                            //   disabled={isTyping}
-                            //   onChange={(e) => setInput(e.target.value)}
-                              placeholder="Ask about transactions, trends, users..."
-                              className="w-full resize-none rounded-lg h-12  border border-[#F75384] px-4 py-2 focus:outline-none focus:ring-1 focus:ring-[#F75384]"
-                              rows={1}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter" && !e.shiftKey) {
-                                  e.preventDefault();
-                                  sendMessage();
-                                }
-                              }}
-                            />
-                            <button
-                              aria-label="send message"
-                            //   onClick={sendMessage}
-                              className="h-8 w-8 rounded-md text-white bg-[#F75384] absolute right-2 bottom-2 flex flex-col justify-center items-center"
-                            >
-                             <ArrowUp />
-                            </button>
-                          </div>
-                        
-                        </div>
+          <div>
+            <p className="font-semibold">Matched Sources</p>
+            {result.matched_sources?.length ? (
+              <div className="space-y-2 mt-2">
+                {result.matched_sources.map((source, index) => (
+                  <div key={index} className="rounded-lg border p-3">
+                    <p>{source.title || "Untitled source"}</p>
+                    <p className="text-sm text-slate-500">
+                      {source.url || "No URL available"}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-slate-500">No matched sources found.</p>
+            )}
+          </div>
         </div>
-        </div>
+      )}
+    </div>
     )
 }
 

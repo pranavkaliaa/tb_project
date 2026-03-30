@@ -7,9 +7,6 @@ import { ContentEditable } from "@lexical/react/LexicalContentEditable";
 import { HistoryPlugin } from "@lexical/react/LexicalHistoryPlugin";
 import { HeadingNode, QuoteNode } from "@lexical/rich-text";
 import { ListNode, ListItemNode } from "@lexical/list";
-import { DraggableBlockPlugin_EXPERIMENTAL } from "@lexical/react/LexicalDraggableBlockPlugin";
-
-import { useRef } from "react";
 
 import Toolbar from "./Toolbar";
 import GrammarPlugin from "./GrammarPlugin";
@@ -23,9 +20,15 @@ const theme = {
   },
 };
 
-export default function Editor({ html }) {
- const anchorElem = useRef(null);
-
+export default function Editor({
+  html,
+  textId,
+  audience,
+  tone,
+  onGrammarUpdate,
+  onGrammarStatusChange,
+   onTextChange,
+}) {
   const initialConfig = {
     namespace: "MyEditor",
     theme,
@@ -44,10 +47,7 @@ export default function Editor({ html }) {
     <LexicalComposer initialConfig={initialConfig}>
       <div className="min-h-screen bg-gray-100 py-10 oveflow-auto">
 
-        <div
-          ref={anchorElem}
-          className="w-[816px] min-h-[1056px] overflow-auto mx-auto bg-white shadow-sm rounded-sm px-[72px] py-[96px]"
-        >
+        <div className="w-[816px] min-h-[1056px] overflow-auto mx-auto bg-white shadow-sm rounded-sm px-[72px] py-[96px]">
 
           <div className="mb-6">
             <Toolbar />
@@ -68,14 +68,16 @@ export default function Editor({ html }) {
 
           <HistoryPlugin />
           <LoadContentPlugin html={html} />
-          <GrammarPlugin />
+          <GrammarPlugin
+            textId={textId}
+            audience={audience}
+            tone={tone}
+            onGrammarUpdate={onGrammarUpdate}
+            onGrammarStatusChange={onGrammarStatusChange}
+            onTextChange={onTextChange}
+          />
 
           {/* 🔥 THIS ADDS + and ⋮⋮ */}
-         {anchorElem.current && (
-            <DraggableBlockPlugin_EXPERIMENTAL
-              anchorElem={anchorElem.current}
-            />
-          )}
 
         </div>
       </div>
