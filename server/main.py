@@ -47,7 +47,7 @@ from fastapi.responses import JSONResponse
 from services.ocr import extract_text
 
 #Grammar Imports
-from services.grammar_service import analyze_grammar_stream, close_language_tool
+from services.grammar_service import analyze_grammar_stream,init_language_tool, close_language_tool
 
 #Plagiarism imports
 from models import PlagiarismRequest, PlagiarismResponse
@@ -187,7 +187,10 @@ async def lifespan(app: FastAPI):
     
     print("🔄 Initializing Plagiarism & AI Engine...")
     app.state.http_client = httpx.AsyncClient(limits=httpx.Limits(max_connections=100))
-   
+    print("✅ Plagiarism & AI Engine initialized.") 
+    print("🔄 Warming Up Language Tool...")
+    await asyncio.to_thread(init_language_tool)
+    print("✅ Language Tool is warmed up and ready to go!")
     yield
 
     print("🛑 Shutting down FastAPI application...")
