@@ -1,16 +1,16 @@
 import { RefreshCw,TextWrap,ArrowUp } from "lucide-react";
 
 
-function Paraphraser(){
+function Plagiarism(){
     return(
       <div>
-        <button className="fixed top-20 right-25 text-slate-600"><RefreshCw /> </button>
+     
 
 
                 <div className="flex flex-col h-140  mt-4 justify-between">
                    <div className="space-y-3">
             <TextWrap color="#F75384"/>
-            <p className="text-xl font-bold">Paraphraser</p>
+            <p className="text-xl font-bold">Plagiarism and AI text check</p>
             </div>
         
             <p className="font-normal text-base">Your instructional document is clear and direct, but the tone
@@ -58,4 +58,4 @@ function Paraphraser(){
 }
 
 
-export default Paraphraser;
+export default Plagiarism;

@@ -21,19 +21,17 @@ function Dashboard(){
 const navigate = useNavigate();
 
   
-const handleUpload = async(e)=>{
+const handleUpload = async (e) => {
   const file = e.target.files[0];
-  if(!file){
-    return;
-  }
+  if (!file) return;
 
-  const html = await importDocx(file)
-  console.log(html);
+  const html  = await importDocx(file);
+  console.log(html );
 
-  navigate(`/app/templates/grammar-checker/doc`,{
-    state:{html}
+  navigate(`/app/templates/grammar-checker/doc`, {
+    state: { html  },
   });
-}
+};
 
  
     return(

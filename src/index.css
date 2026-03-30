@@ -67,6 +67,12 @@
   }
 }
 
+.highlight {
+  background-color: #fef3c7;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+
 @plugin "@tailwindcss/forms";
 @plugin "@tailwindcss/typography";
 @plugin "@headlessui/tailwindcss";
