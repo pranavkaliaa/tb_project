@@ -1,11 +1,26 @@
 import uuid
 import os
 from langchain.text_splitter import RecursiveCharacterTextSplitter
-from langchain_openai import OpenAIEmbeddings
+from langchain_ollama import  OllamaEmbeddings
+from config import RobustGPUEmbeddings
 import db
 
-openai_api_key = os.getenv("OPENAI_API_KEY")
-embedding_function = OpenAIEmbeddings(model="text-embedding-3-small", api_key=openai_api_key)
+# openai_api_key = os.getenv("OPENAI_API_KEY")
+
+custom_api_key = os.getenv("INTERNAL_API_KEY")  # This is the key your local GPU wrapper checks for
+custom_api_base = os.getenv("CUSTOM_API_BASE_URL")
+custom_embedding_model = os.getenv("CUSTOM_EMBEDDING_MODEL", "bge-m3")
+
+custom_headers = {
+    "X-Internal-API-Key": custom_api_key,
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
+}
+
+embedding_function = RobustGPUEmbeddings(
+    api_base=custom_api_base,
+    api_key=custom_api_key,
+    model=custom_embedding_model
+)
 
 async def ingest_content_to_mongo(text_content: str) -> str:
     """
@@ -25,6 +40,18 @@ async def ingest_content_to_mongo(text_content: str) -> str:
             raise ValueError("No processable content found in text.")
 
         vectors = await embedding_function.aembed_documents(docs)
+        # --- NEW CODE ---
+        print(f"✅ [Ingestion] Generating embeddings one-by-one to satisfy Ollama...")
+        vectors = []
+        for i, doc_text in enumerate(docs):
+            # aembed_query guarantees a pure string payload, bypassing the array error
+            vec = await embedding_function.aembed_query(doc_text)
+            vectors.append(vec)
+            # Optional: Print progress for large documents
+            if (i + 1) % 5 == 0:
+                print(f"   -> Embedded {i + 1}/{len(docs)} chunks...")
+        # --- END NEW CODE ---
+
         print(f"✅ [Ingestion] Generated {len(vectors)} embedding vectors.")
 
         if db.vector_store_collection is None:
@@ -49,6 +76,7 @@ async def ingest_content_to_mongo(text_content: str) -> str:
 
     except Exception as e: # <--- ADD THIS
         print(f"❌ [Ingestion] AN ERROR OCCURRED DURING INGESTION: {e}")
+        raise e
 
 async def delete_content_by_request_id(request_id: str):
     """

@@ -4,6 +4,13 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm i --legacy-peer-deps
 COPY . .
+# Accept the arguments
+ARG VITE_API_BASE_URL
+ARG VITE_ALLOWED_ORIGINS
+
+# Set them as ENV so Vite sees them during the build process
+ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
+ENV VITE_ALLOWED_ORIGINS=$VITE_ALLOWED_ORIGINS
 RUN npm run build
 
 ### STAGE 2: Serve the app with Nginx ###

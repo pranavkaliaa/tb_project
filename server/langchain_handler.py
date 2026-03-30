@@ -4,7 +4,7 @@ import html
 import json
 from langchain_core.output_parsers import JsonOutputParser,StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
-from langchain_openai import ChatOpenAI, OpenAIEmbeddings
+from langchain_ollama import ChatOllama, OllamaEmbeddings
 from langchain.chains.combine_documents import create_stuff_documents_chain
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain.chains import create_retrieval_chain
@@ -16,7 +16,7 @@ from typing import List, Dict, AsyncGenerator,Any
 from langchain_core.messages import AIMessage, HumanMessage
 from langchain_mongodb import MongoDBAtlasVectorSearch
 from langchain_community.document_loaders import PyPDFLoader,Docx2txtLoader,UnstructuredExcelLoader
-from langchain_ollama import ChatOllama
+# from langchain_ollama import ChatOllama
 from pymongo import MongoClient
 import httpx
 import uuid
@@ -253,8 +253,33 @@ except LookupError:
 
 
 # --- Global Clients and Models (Initialized once to be efficient) ---
-llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.2, streaming=True)
-embeddings = OpenAIEmbeddings(model="text-embedding-3-small")
+custom_api_key = os.getenv("INTERNAL_API_KEY")
+custom_api_base = os.getenv("CUSTOM_API_BASE_URL")
+custom_llm_model = os.getenv("CUSTOM_LLM_MODEL", "llama3.3:70b") # Default to your Ollama model
+custom_embedding_model = os.getenv("CUSTOM_EMBEDDING_MODEL", "bge-m3")
+
+custom_headers = {
+    "X-Internal-API-Key": custom_api_key,
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
+}
+
+def get_local_llm(temperature=0.2, streaming=False):
+    """Helper function to cleanly initialize the local GPU LLM."""
+    return ChatOllama(
+        model=custom_llm_model,
+        temperature=temperature,
+        streaming=streaming,
+        base_url=custom_api_base,
+        client_kwargs={"headers": custom_headers}
+    )
+
+# Replace the hardcoded OpenAI models with the local GPU router
+llm = get_local_llm(temperature=0.2, streaming=True)
+embeddings = OllamaEmbeddings(
+    model=custom_embedding_model,
+    base_url=custom_api_base,
+    client_kwargs={"headers": custom_headers}
+)
 
 # --- Database Connection ---
 MONGO_URI = os.getenv("MONGO_URI")
@@ -354,7 +379,7 @@ def create_table_generation_chain():
     partialed_prompt = prompt.partial(format_instructions=parser.get_format_instructions())
     
     # Use a non-streaming model for this chain as we need the full JSON object at once
-    json_llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+    json_llm = get_local_llm(temperature=0.0)
     
     return partialed_prompt | json_llm | parser
 
@@ -370,7 +395,7 @@ async def detect_if_table_is_requested(input_text: str) -> bool:
     """
     try:
         prompt = ChatPromptTemplate.from_messages([("system", system_prompt), ("human", "{input}")])
-        chain = prompt | ChatOpenAI(model="gpt-4o-mini", temperature=0) | StrOutputParser()
+        chain = prompt | get_local_llm(temperature=0.0) | StrOutputParser()
         response = await chain.ainvoke({"input": input_text})
         return response.strip().lower() == 'yes'
     except Exception as e:
@@ -439,7 +464,15 @@ async def stream_llm_response(input_text: str, chat_history: List[dict], user_id
         )
         
         # We check for documents regardless of intent to be more robust
-        relevant_docs = await retriever.ainvoke(input_text)
+        relevant_docs = []
+        try:
+            relevant_docs = await retriever.ainvoke(input_text)
+            if relevant_docs:
+                print(f"INFO: Found {len(relevant_docs)} relevant documents. Using RAG chain.")
+            elif user_intent == "document_question":
+                print("INFO: Intent is 'document_question', but no docs found. Proceeding with RAG chain anyway.")
+        except Exception as e:
+            print(f"⚠️ Vector search / Embedding failed: {e}. Falling back to general chat.")
         
         # Use RAG if:
         # 1. We explicitly detected the user wants to ask about a document.
@@ -485,7 +518,7 @@ Respond with only the category name and nothing else."""
     
     try:
         prompt = ChatPromptTemplate.from_messages([("system", system_prompt), ("human", "{input}")])
-        chain = prompt | ChatOpenAI(model="gpt-4o-mini", temperature=0) | StrOutputParser()
+        chain = prompt | get_local_llm(temperature=0.0) | StrOutputParser()
         intent = await chain.ainvoke({"input": input_text})
         
         intent_clean = intent.strip().lower()
@@ -504,20 +537,35 @@ async def handle_image_generation(input_text: str, chat_history: List, chat_id: 
     """Handles the full process of generating, uploading, and returning an image URL."""
     try:
         from openai import AsyncOpenAI
-        client = AsyncOpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+        import base64
+        api_base_v1 = custom_api_base.rstrip('/')
+        if not api_base_v1.endswith("v1"):
+            api_base_v1 = f"{api_base_v1}/v1"
+
+        client = AsyncOpenAI(
+            api_key=custom_api_key,
+            base_url=api_base_v1, # <--- Use the patched URL here
+            default_headers=custom_headers
+        )
         
         # Refine the prompt based on conversation 
         dalle_prompt = await _generate_dalle_prompt_with_history(input_text, chat_history)
         
         # Generate the image
-        response = await client.images.generate(model="dall-e-3", prompt=dalle_prompt, n=1, size="1024x1024")
-        image_url = response.data[0].url
+        response = await client.images.generate(
+            model="sdxl-turbo", # Matches what you setup in your proxy
+            prompt=dalle_prompt, 
+            n=1, 
+            size="1024x1024",
+            response_format="b64_json"
+        )
+        image_data = base64.b64decode(response.data[0].b64_json)
 
-        # Download the image data
-        async with httpx.AsyncClient() as http_client:
-            image_response = await http_client.get(image_url)
-            image_response.raise_for_status()
-            image_data = image_response.content
+        # # Download the image data
+        # async with httpx.AsyncClient() as http_client:
+        #     image_response = await http_client.get(image_url)
+        #     image_response.raise_for_status()
+        #     image_data = image_response.content
 
         # Upload to Google Cloud Storage
         bucket_name = os.getenv("GCS_IMAGES_GEN_BUCKET")
@@ -545,7 +593,7 @@ async def handle_image_generation(input_text: str, chat_history: List, chat_id: 
 
 async def _generate_dalle_prompt_with_history(input_text: str, chat_history: List) -> str:
     """Uses an LLM to generate a self-contained DALL-E prompt from conversation history."""
-    prompt_generation_llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.3)
+    prompt_generation_llm = get_local_llm(temperature=0.3)
     system_prompt = """
          You are an expert creative assistant that expands user requests into vivid, detailed, and artistic prompts for the DALL-E 3 image generation AI. Your goal is to create a prompt that results in a high-quality, accurate image.
 
@@ -599,7 +647,7 @@ async def generate_title(chat_history: List[Dict[str, str]]) -> str:
             ("system", "You are an expert at creating concise chat titles. Analyze the conversation and generate a short title (max 5 words) that summarizes the main topic. Do not use quotation marks or punctuation."),
             ("human", "Here is the conversation:\n\n{history}\n\nWhat is the best title?")
         ])
-        chain = prompt | ChatOpenAI(model="gpt-4o-mini", temperature=0.2) | StrOutputParser()
+        chain = prompt | get_local_llm(temperature=0.2) | StrOutputParser()
         title = await chain.ainvoke({"history": formatted_history})
         return title.strip().replace('"', '')
     except Exception as e:
