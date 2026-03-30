@@ -46,6 +46,13 @@ from urllib.parse import quote
 from fastapi.responses import JSONResponse
 from services.ocr import extract_text
 
+#Grammar Imports
+from services.grammar_service import analyze_grammar_stream, close_language_tool
+
+#Plagiarism imports
+from models import PlagiarismRequest, PlagiarismResponse
+from services.plagiarism_service import run_plagiarism_scan
+
 load_dotenv()
 
 # Load environment variables
@@ -161,6 +168,8 @@ async def lifespan(app: FastAPI):
         #     print("✅ OpenAI Async  client initialized.")    
         # else:
         #     print("⚠️ OpenAI API key is not set. LLM features will be disabled.")
+        
+    
     except Exception as e:
         print(f"❌ Error initializing Google Cloud clients: {e}")
 
@@ -175,10 +184,18 @@ async def lifespan(app: FastAPI):
         print("✅ OpenAI Async client initialized (Routed to Local GPU).")    
     else:
         print("⚠️ Custom API key or Base URL is not set. LLM features will be disabled.")
+    
+    print("🔄 Initializing Plagiarism & AI Engine...")
+    app.state.http_client = httpx.AsyncClient(limits=httpx.Limits(max_connections=100))
+   
     yield
 
     print("🛑 Shutting down FastAPI application...")
     await db.close_db_connection()
+    print("🧹 Shutting down LanguageTool Java process...")
+    close_language_tool()
+    print("🧹 Shutting down Plagiarism Engine...")
+    await app.state.http_client.aclose()
 
 # Initialize the FastAPI app with the lifespan
 app = FastAPI(
@@ -2859,5 +2876,73 @@ async def get_participated_quizzes(current_user: UserInDB = Depends(get_current_
         print(f"❌ Error fetching participated quizzes: {e}")
         raise HTTPException(status_code=500, detail="Could not retrieve participated quizzes.")
 
+
+# Grammar Check Endpoints
+
+
+#  Add the WebSocket Endpoint ---
+@app.websocket("/ws/grammar")
+async def websocket_grammar(
+    websocket: WebSocket,
+    user: UserInDB = Depends(get_current_user_from_token) 
+):
+    """
+    Handles real-time grammar checking for text editors.
+    Expects JSON: {"text_id": "uuid", "text": "...", "audience": "General", "tone": "Professional"}
+    """
+    await websocket.accept()
+    
+    try:
+        while True:
+            payload = await websocket.receive_json()
+            text = payload.get("text", "")
+            text_id = payload.get("text_id") 
+            
+            # --- NEW: Extract Goals ---
+            audience = payload.get("audience", "General")
+            tone = payload.get("tone", "Neutral")
+
+            if not text:
+                continue
+
+            # Pass goals to the analyzer
+            async for update in analyze_grammar_stream(text, audience, tone):
+                update["text_id"] = text_id
+                await websocket.send_json(update)
+
+    except WebSocketDisconnect:
+        print(f"🔌 Grammar WS client disconnected for user {user.id}")
+    except Exception as e:
+        print(f"❌ Grammar WS Error: {e}")
+        try:
+            await websocket.send_json({"status": "error", "message": "Connection error."})
+        except:
+            pass
+
+
+@app.post("/api/grammar/plagiarism-check", response_model=PlagiarismResponse)
+async def check_plagiarism_and_ai(
+    request: PlagiarismRequest,
+    # current_user: UserInDB = Depends(get_current_user) # Add your auth dependency here
+):
+    """
+    Scans text for AI authorship (via GPU server) and exact-match plagiarism.
+    """
+    if not db.db_connected:
+        raise HTTPException(status_code=503, detail="Database not connected.")
+        
+    try:
+        http_client = app.state.http_client
+        results = await run_plagiarism_scan(request.text, http_client)
+        
+        return PlagiarismResponse(
+            ai_probability=results["ai_probability"],
+            plagiarism_score=results["plagiarism_score"],
+            matched_sources=results["matched_sources"]
+        )
+        
+    except Exception as e:
+        print(f"❌ Plagiarism Scan Error: {e}")
+        raise HTTPException(status_code=500, detail="An error occurred during the scan.")
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=8000)

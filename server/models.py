@@ -1,5 +1,5 @@
 from pydantic import BaseModel,EmailStr, Field
-from typing import  Optional, List,Union,Dict
+from typing import  Optional, List,Union,Dict , Literal
 from datetime import datetime
 
 
@@ -142,3 +142,41 @@ class QuestionItem(BaseModel):
 class QuizEditRequest(BaseModel):
     questions: List[QuestionItem]
     questionTimer: Optional[int] = None
+
+
+# Grammar Models
+
+class GrammarSuggestion(BaseModel):
+    original_text: str = Field(..., description="The specific exact line, phrase, or sentence containing the error.")
+    suggestion: str = Field(..., description="The corrected version of the text.")
+    explanation: str = Field(..., description="A short, clear explanation of why this change is suggested.")
+    line_type: Literal["red", "blue", "green", "purple"] = Field(
+        ..., 
+        description="'red' (grammar), 'blue' (clarity/conciseness), 'green' (vocabulary/engagement), 'purple' (tone/delivery)."
+    )
+
+class GrammarResponse(BaseModel):
+    suggestions: List[GrammarSuggestion] = Field(
+        default_factory=list, 
+        description="A list of identified grammar errors and their corrections."
+    )
+
+class GrammarRequest(BaseModel):
+    text: str = Field(..., description="The block of text to be analyzed.")
+
+
+class StyleResponse(BaseModel):
+    suggestions: List[GrammarSuggestion] = Field(description="List of stylistic improvements. MUST strictly use line_type 'blue', 'green', or 'purple'.")
+
+# --- Plagiarism & AI Detection Models ---
+class PlagiarismRequest(BaseModel):
+    text: str = Field(..., description="The document text to scan for plagiarism and AI authorship.")
+
+class PlagiarizedSource(BaseModel):
+    url: str
+    matched_text: str
+
+class PlagiarismResponse(BaseModel):
+    ai_probability: float = Field(..., description="Percentage probability (0-100) that the text is AI-generated.")
+    plagiarism_score: float = Field(..., description="Percentage of the text found on the internet.")
+    matched_sources: List[PlagiarizedSource] = Field(default_factory=list, description="List of URLs and the text found on them.")
