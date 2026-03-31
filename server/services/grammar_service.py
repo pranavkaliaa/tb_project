@@ -48,7 +48,7 @@ def _run_language_tool_sync(text: str) -> List[dict]:
     red_lines = []
     for match in matches:
         if match.replacements:
-            bad_text = text[match.offset : match.offset + match.error_Length]
+            bad_text = text[match.offset : match.offset + match.error_length]
             suggestion = GrammarSuggestion(
                 original_text=bad_text,
                 suggestion=match.replacements[0],

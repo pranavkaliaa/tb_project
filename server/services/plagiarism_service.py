@@ -4,8 +4,10 @@ import hashlib
 import unicodedata
 import asyncio
 import httpx
-from typing import List, Dict, Any
+from collections import deque
+from typing import Deque, List, Dict, Any, Optional
 from langdetect import detect, DetectorFactory
+import urllib.parse
 
 import db
 
@@ -15,6 +17,48 @@ DetectorFactory.seed = 0
 # Retrieve environment variables for the GPU Server
 GPU_SERVER_URL = os.getenv("CUSTOM_API_BASE_URL", "http://localhost:8001")
 INTERNAL_API_KEY = os.getenv("INTERNAL_API_KEY", "")
+
+# # Serper rate-limit controls
+# SERPER_MAX_REQUESTS_PER_SECOND = 5
+# SERPER_RATE_PERIOD_SECONDS = 1.0
+# SERPER_MAX_CONCURRENT_REQUESTS = 5
+# SERPER_MAX_RETRIES = 3
+# SERPER_BACKOFF_BASE_SECONDS = 0.5
+
+# Search rate-limit controls
+SEARCH_MAX_REQUESTS_PER_SECOND = 1
+SEARCH_RATE_PERIOD_SECONDS = 1.0
+SEARCH_MAX_CONCURRENT_REQUESTS = 5
+SEARCH_MAX_RETRIES = 3
+SEARCH_BACKOFF_BASE_SECONDS = 0.5
+
+class AsyncRateLimiter:
+    """Simple in-process async rate limiter (N calls per period)."""
+
+    def __init__(self, max_calls: int, period_seconds: float) -> None:
+        self.max_calls = max_calls
+        self.period_seconds = period_seconds
+        self._call_timestamps: Deque[float] = deque()
+        self._lock = asyncio.Lock()
+
+    async def acquire(self) -> None:
+        while True:
+            sleep_for: Optional[float] = None
+            async with self._lock:
+                now = asyncio.get_running_loop().time()
+                while self._call_timestamps and (now - self._call_timestamps[0]) >= self.period_seconds:
+                    self._call_timestamps.popleft()
+
+                if len(self._call_timestamps) < self.max_calls:
+                    self._call_timestamps.append(now)
+                    return
+
+                sleep_for = self.period_seconds - (now - self._call_timestamps[0])
+
+            if sleep_for is not None and sleep_for > 0:
+                await asyncio.sleep(sleep_for)
+            else:
+                await asyncio.sleep(0)
 
 # --- 1. Phase A: Multilingual Sanitization & Detection ---
 
@@ -89,52 +133,147 @@ def hash_shingle(shingle: str) -> str:
     return hashlib.sha256(shingle.encode('utf-8')).hexdigest()
 
 # --- 3. Phase C: Asynchronous SERP Scraping ---
+# async def scrape_serp_for_shingle(shingle: str, lang_code: str, http_client: httpx.AsyncClient) -> List[str]:
+#     """
+#     Fires off an exact-match query to Serper.dev, injecting the detected language.
+#     """
+#     api_key = os.getenv("SERPER_API_KEY")
+#     if not api_key:
+#         print("⚠️ SERPER_API_KEY not found in .env. Skipping live web search.")
+#         return []
+
+#     exact_match_query = f'"{shingle}"'
+#     api_url = "https://google.serper.dev/search"
+    
+#     headers = {
+#         'X-API-KEY': api_key,
+#         'Content-Type': 'application/json'
+#     }
+    
+#     payload = {
+#         "q": exact_match_query,
+#         "hl": lang_code, # Injects the detected language
+#         "gl": "us",
+#         "num": 3 
+#     }
+
+#     for attempt in range(SERPER_MAX_RETRIES):
+#         try:
+#             response = await http_client.post(
+#                 api_url,
+#                 headers=headers,
+#                 json=payload,
+#                 timeout=10.0
+#             )
+
+#             if response.status_code == 200:
+#                 data = response.json()
+#                 organic_results = data.get('organic', [])
+#                 return [result.get('link') for result in organic_results if 'link' in result]
+
+#             if response.status_code == 429:
+#                 retry_after_header = response.headers.get("Retry-After")
+#                 retry_after_seconds: Optional[float] = None
+#                 if retry_after_header:
+#                     try:
+#                         retry_after_seconds = float(retry_after_header)
+#                     except ValueError:
+#                         retry_after_seconds = None
+
+#                 backoff_seconds = retry_after_seconds if retry_after_seconds is not None else SERPER_BACKOFF_BASE_SECONDS * (2 ** attempt)
+#                 print(f"⚠️ SERP API Error (429): {response.text}. Retrying in {backoff_seconds:.2f}s...")
+#                 await asyncio.sleep(backoff_seconds)
+#                 continue
+
+#             print(f"⚠️ SERP API Error ({response.status_code}): {response.text}")
+#             return []
+
+#         except httpx.TimeoutException:
+#             if attempt == SERPER_MAX_RETRIES - 1:
+#                 print(f"⚠️ SERP API Timeout for shingle: {shingle}")
+#                 return []
+#             await asyncio.sleep(SERPER_BACKOFF_BASE_SECONDS * (2 ** attempt))
+#         except Exception as e:
+#             print(f"⚠️ SERP API Unexpected Error: {e}")
+#             return []
+
+#     return []
+
+# Rapid API 
+
 async def scrape_serp_for_shingle(shingle: str, lang_code: str, http_client: httpx.AsyncClient) -> List[str]:
     """
-    Fires off an exact-match query to Serper.dev, injecting the detected language.
+    Fires off an exact-match query to RapidAPI Google Search, injecting the detected language.
     """
-    api_key = os.getenv("SERPER_API_KEY")
-    if not api_key:
-        print("⚠️ SERPER_API_KEY not found in .env. Skipping live web search.")
-        return []
-
+    api_key = os.getenv("RAPIDAPI_KEY")
+    
     exact_match_query = f'"{shingle}"'
-    api_url = "https://google.serper.dev/search"
+    encoded_query = urllib.parse.quote(exact_match_query)
+    
+    # Passing the encoded query and limiting results (most search APIs use limit, hl, gl for filters)
+    api_url = f"https://google-search116.p.rapidapi.com/?query={encoded_query}&hl={lang_code}&gl=us&limit=3"
     
     headers = {
-        'X-API-KEY': api_key,
-        'Content-Type': 'application/json'
-    }
-    
-    payload = {
-        "q": exact_match_query,
-        "hl": lang_code, # Injects the detected language
-        "gl": "us",
-        "num": 3 
+        'x-rapidapi-key': api_key,
+        'x-rapidapi-host': "google-search116.p.rapidapi.com",
+        'Content-Type': "application/json"
     }
 
-    try:
-        response = await http_client.post(
-            api_url, 
-            headers=headers, 
-            json=payload, 
-            timeout=10.0 
-        )
-        
-        if response.status_code == 200:
-            data = response.json()
-            organic_results = data.get('organic', [])
-            return [result.get('link') for result in organic_results if 'link' in result]
-        else:
-            print(f"⚠️ SERP API Error ({response.status_code}): {response.text}")
+    for attempt in range(SEARCH_MAX_RETRIES):
+        try:
+            # Note: RapidAPI endpoint requires a GET request instead of POST
+            response = await http_client.get(
+                api_url,
+                headers=headers,
+                timeout=10.0
+            )
+
+            if response.status_code == 200:
+                data = response.json()
+                
+                # RapidAPI search results often return an array of items or an 'organic'/'results' key
+                # We check the most common JSON structures across different Google RapidAPI wrappers
+                results_list = data.get('results', data.get('organic', data.get('items', [])))
+                if isinstance(data, list):
+                    results_list = data
+                
+                links = []
+                for result in results_list:
+                    # Depending on the specific API provider, the URL might be keyed as 'link' or 'url'
+                    url = result.get('link') or result.get('url')
+                    if url:
+                        links.append(url)
+                        
+                return links
+
+            if response.status_code == 429:
+                retry_after_header = response.headers.get("Retry-After")
+                retry_after_seconds: Optional[float] = None
+                if retry_after_header:
+                    try:
+                        retry_after_seconds = float(retry_after_header)
+                    except ValueError:
+                        retry_after_seconds = None
+
+                backoff_seconds = retry_after_seconds if retry_after_seconds is not None else SEARCH_BACKOFF_BASE_SECONDS * (2 ** attempt)
+                print(f"⚠️ RapidAPI Error (429): Rate Limit Hit. Retrying in {backoff_seconds:.2f}s...")
+                await asyncio.sleep(backoff_seconds)
+                continue
+
+            print(f"⚠️ RapidAPI Error ({response.status_code}): {response.text}")
             return []
-            
-    except httpx.TimeoutException:
-        print(f"⚠️ SERP API Timeout for shingle: {shingle}")
-        return []
-    except Exception as e:
-        print(f"⚠️ SERP API Unexpected Error: {e}")
-        return []
+
+        except httpx.TimeoutException:
+            if attempt == SEARCH_MAX_RETRIES - 1:
+                print(f"⚠️ RapidAPI Timeout for shingle: {shingle}")
+                return []
+            await asyncio.sleep(SEARCH_BACKOFF_BASE_SECONDS * (2 ** attempt))
+        except Exception as e:
+            print(f"⚠️ RapidAPI Unexpected Error: {e}")
+            return []
+
+    return []
+
 
 async def run_plagiarism_scan(raw_text: str, http_client: httpx.AsyncClient) -> Dict[str, Any]:
     """Executes the full Hybrid Engine pipeline concurrently with safety batching."""
@@ -181,12 +320,24 @@ async def run_plagiarism_scan(raw_text: str, http_client: httpx.AsyncClient) -> 
     # 5. Scrape the Unknowns via SERP API (With Batching)
     unknown_hashes = [h for h in hashes_to_check if h not in found_hashes]
     
+    # if unknown_hashes:
+    #     # Keep concurrency bounded and enforce max 5 requests/second for Serper.
+    #     semaphore = asyncio.Semaphore(SERPER_MAX_CONCURRENT_REQUESTS)
+    #     rate_limiter = AsyncRateLimiter(
+    #         max_calls=SERPER_MAX_REQUESTS_PER_SECOND,
+    #         period_seconds=SERPER_RATE_PERIOD_SECONDS
+    #     )
+
     if unknown_hashes:
-        # BATCHING: Limit to 20 concurrent requests to prevent rate limiting
-        semaphore = asyncio.Semaphore(20)
-        
+        semaphore = asyncio.Semaphore(SEARCH_MAX_CONCURRENT_REQUESTS)
+        rate_limiter = AsyncRateLimiter(
+            max_calls=SEARCH_MAX_REQUESTS_PER_SECOND,
+            period_seconds=SEARCH_RATE_PERIOD_SECONDS
+        )
+
         async def bounded_scrape(shingle: str, lang: str):
             async with semaphore:
+                await rate_limiter.acquire()
                 return await scrape_serp_for_shingle(shingle, lang, http_client)
 
         tasks = [bounded_scrape(all_shingles_map[h], detected_lang) for h in unknown_hashes]
