@@ -155,15 +155,6 @@ class GrammarSuggestion(BaseModel):
         description="'red' (grammar), 'blue' (clarity/conciseness), 'green' (vocabulary/engagement), 'purple' (tone/delivery)."
     )
 
-class GrammarResponse(BaseModel):
-    suggestions: List[GrammarSuggestion] = Field(
-        default_factory=list, 
-        description="A list of identified grammar errors and their corrections."
-    )
-
-class GrammarRequest(BaseModel):
-    text: str = Field(..., description="The block of text to be analyzed.")
-
 
 class StyleResponse(BaseModel):
     suggestions: List[GrammarSuggestion] = Field(description="List of stylistic improvements. MUST strictly use line_type 'blue', 'green', or 'purple'.")
@@ -174,7 +165,7 @@ class PlagiarismRequest(BaseModel):
 
 class PlagiarizedSource(BaseModel):
     url: str
-    matched_text: str
+    matched_segments: List[str]
 
 class PlagiarismResponse(BaseModel):
     ai_probability: float = Field(..., description="Percentage probability (0-100) that the text is AI-generated.")

@@ -866,6 +866,19 @@ def serialize_user_for_admin_list(user_doc):
         "status": user_doc.get("status", "active") # Assuming all registered users are active
     }
 
+
+
+#Plagiarism 
+
+async def cancel_on_disconnect(request: Request, task: asyncio.Task):
+    """Monitors the connection and cancels the task if the client disconnects."""
+    while True:
+        if await request.is_disconnected():
+            print("🔌 Client disconnected! Aborting plagiarism scan...")
+            task.cancel() # Instantly kills the scan and all its child API requests
+            break
+        await asyncio.sleep(0.5) # Check every half second
+
 #superadmin api endpoints
 @app.get("/api/superadmin/dashboard-stats")
 async def get_superadmin_dashboard_stats(
@@ -2925,18 +2938,28 @@ async def websocket_grammar(
 
 @app.post("/api/grammar/plagiarism-check", response_model=PlagiarismResponse)
 async def check_plagiarism_and_ai(
-    request: PlagiarismRequest,
-    # current_user: UserInDB = Depends(get_current_user) # Add your auth dependency here
+    payload: PlagiarismRequest, # <-- Renamed to 'payload'
+    request: Request,           # <-- Injected FastAPI Request object
+    # current_user: UserInDB = Depends(get_current_user) 
 ):
     """
     Scans text for AI authorship (via GPU server) and exact-match plagiarism.
+    Aborts immediately if the client disconnects.
     """
     if not db.db_connected:
         raise HTTPException(status_code=503, detail="Database not connected.")
         
+    http_client = app.state.http_client
+    
+    # Start the heavy lifting in an isolated task
+    scan_task = asyncio.create_task(run_plagiarism_scan(payload.text, http_client))
+    
+    # Start the disconnect monitor alongside it
+    monitor_task = asyncio.create_task(cancel_on_disconnect(request, scan_task))
+    
     try:
-        http_client = app.state.http_client
-        results = await run_plagiarism_scan(request.text, http_client)
+        # Wait for the scan to finish
+        results = await scan_task
         
         return PlagiarismResponse(
             ai_probability=results["ai_probability"],
@@ -2944,8 +2967,21 @@ async def check_plagiarism_and_ai(
             matched_sources=results["matched_sources"]
         )
         
+    except asyncio.CancelledError:
+        # This triggers if the user closes the tab and monitor_task fires task.cancel()
+        print("🛑 Plagiarism check was aborted successfully.")
+        # 499 Client Closed Request is the standard code here
+        raise HTTPException(status_code=499, detail="Client disconnected.") 
+        
     except Exception as e:
         print(f"❌ Plagiarism Scan Error: {e}")
         raise HTTPException(status_code=500, detail="An error occurred during the scan.")
+        
+    finally:
+        # Always clean up the monitor task when the request finishes normally or errors out
+        if not monitor_task.done():
+            monitor_task.cancel()
+
+            
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=8000)
