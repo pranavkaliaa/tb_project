@@ -1,272 +1,237 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import ReactDOM from "react-dom";
-
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { DraggableBlockPlugin_EXPERIMENTAL } from "@lexical/react/LexicalDraggableBlockPlugin";
-
+import {
+  INSERT_ORDERED_LIST_COMMAND,
+  INSERT_UNORDERED_LIST_COMMAND,
+} from "@lexical/list";
+import { $createHeadingNode, $createQuoteNode } from "@lexical/rich-text";
+import { $setBlocksType } from "@lexical/selection";
 import {
   $createParagraphNode,
-  $createTextNode,
   $getNearestNodeFromDOMNode,
   $getNodeByKey,
-  $isParagraphNode,
-  $isTextNode,
+  $getSelection,
+  $isRangeSelection,
 } from "lexical";
-
-import useModal from "../../hooks/useModal";
-import {
-  ComponentPickerMenuItem,
-  getBaseOptions,
-  getDynamicOptions,
-} from "../ComponentPickerPlugin";
 
 import "./index.css";
 
 const DRAGGABLE_BLOCK_MENU_CLASSNAME = "draggable-block-menu";
+const DRAGGABLE_BLOCK_POPOVER_CLASSNAME = "draggable-block-popover";
 
 function isOnMenu(element) {
-  return !!element.closest(`.${DRAGGABLE_BLOCK_MENU_CLASSNAME}`);
+  return Boolean(
+    element.closest(
+      `.${DRAGGABLE_BLOCK_MENU_CLASSNAME}, .${DRAGGABLE_BLOCK_POPOVER_CLASSNAME}`
+    )
+  );
+}
+
+function buildOptions(editor) {
+  return [
+    {
+      key: "paragraph",
+      label: "Paragraph",
+      onSelect: () => {
+        const selection = $getSelection();
+
+        if ($isRangeSelection(selection)) {
+          $setBlocksType(selection, () => $createParagraphNode());
+        }
+      },
+    },
+    {
+      key: "heading-1",
+      label: "Heading 1",
+      onSelect: () => {
+        const selection = $getSelection();
+
+        if ($isRangeSelection(selection)) {
+          $setBlocksType(selection, () => $createHeadingNode("h1"));
+        }
+      },
+    },
+    {
+      key: "quote",
+      label: "Quote",
+      onSelect: () => {
+        const selection = $getSelection();
+
+        if ($isRangeSelection(selection)) {
+          $setBlocksType(selection, () => $createQuoteNode());
+        }
+      },
+    },
+    {
+      key: "bullet-list",
+      label: "Bulleted List",
+      onSelect: () => {
+        editor.dispatchCommand(INSERT_UNORDERED_LIST_COMMAND, undefined);
+      },
+    },
+    {
+      key: "numbered-list",
+      label: "Numbered List",
+      onSelect: () => {
+        editor.dispatchCommand(INSERT_ORDERED_LIST_COMMAND, undefined);
+      },
+    },
+  ];
 }
 
 export default function DraggableBlockPlugin({ anchorElem = document.body }) {
   const [editor] = useLexicalComposerContext();
-  const [modal, showModal] = useModal();
-
   const menuRef = useRef(null);
-  const pickerRef = useRef(null);
-  const searchInputRef = useRef(null);
   const targetLineRef = useRef(null);
+  const popupRef = useRef(null);
+  const targetNodeKeyRef = useRef(null);
+  const [menuPosition, setMenuPosition] = useState(null);
+  const [isInsertMenuOpen, setIsInsertMenuOpen] = useState(false);
+  const [targetNodeKey, setTargetNodeKey] = useState(null);
+  const options = useMemo(() => buildOptions(editor), [editor]);
 
-  const [draggableElement, setDraggableElement] = useState(null);
-  const [pickerState, setPickerState] = useState(null);
-  const [isPickerOpen, setIsPickerOpen] = useState(false);
-  const [queryString, setQueryString] = useState("");
-  const [highlightedIndex, setHighlightedIndex] = useState(0);
-  const [pickerPosition, setPickerPosition] = useState(null);
-
-  // 🔥 Options
-  const options = useMemo(() => {
-    const baseOptions = getBaseOptions(editor, showModal);
-
-    if (!queryString) return baseOptions;
-
-    const regex = new RegExp(queryString, "i");
-
-    return [
-      ...getDynamicOptions(editor, queryString),
-      ...baseOptions.filter(
-        (option) =>
-          regex.test(option.title) ||
-          option.keywords.some((k) => regex.test(k))
-      ),
-    ];
-  }, [editor, queryString, showModal]);
-
-  // 🔥 Focus input
   useEffect(() => {
-    if (isPickerOpen && searchInputRef.current) {
-      searchInputRef.current.focus();
+    if (!isInsertMenuOpen) {
+      return undefined;
     }
-  }, [isPickerOpen]);
 
-  // 🔥 Fix index overflow
-  useEffect(() => {
-    if (!isPickerOpen || !options.length) return;
-
-    setHighlightedIndex((i) =>
-      Math.min(i, Math.max(options.length - 1, 0))
-    );
-  }, [isPickerOpen, options.length]);
-
-  // 🔥 Close on outside click
-  useEffect(() => {
-    if (!isPickerOpen) return;
-
-    const handleClickOutside = (e) => {
+    const handleOutsideClick = (event) => {
       if (
-        (pickerRef.current && pickerRef.current.contains(e.target)) ||
-        (menuRef.current && menuRef.current.contains(e.target))
+        popupRef.current?.contains(event.target) ||
+        menuRef.current?.contains(event.target)
       ) {
         return;
       }
-      setIsPickerOpen(false);
-      setPickerState(null);
+
+      setIsInsertMenuOpen(false);
     };
 
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [isPickerOpen]);
+    document.addEventListener("mousedown", handleOutsideClick);
 
-  // 🔥 Select option
-  const selectOption = useCallback(
-    (option) => {
-      if (!pickerState) {
-        setIsPickerOpen(false);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+    };
+  }, [isInsertMenuOpen]);
+
+  const openInsertMenu = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+
+    const rect = menuRef.current?.getBoundingClientRect();
+    const activeTargetNodeKey = targetNodeKeyRef.current;
+
+    if (!rect || !activeTargetNodeKey) {
+      return;
+    }
+
+    setMenuPosition({
+      top: rect.top + window.scrollY + rect.height + 8,
+      left: rect.left + window.scrollX,
+    });
+    setTargetNodeKey(activeTargetNodeKey);
+    setIsInsertMenuOpen(true);
+  };
+
+  const selectOption = (option) => {
+    editor.update(() => {
+      if (!targetNodeKey) {
         return;
       }
 
-      setIsPickerOpen(false);
+      const targetNode = $getNodeByKey(targetNodeKey);
 
-      editor.update(() => {
-        const node = $getNodeByKey(pickerState.targetNodeKey);
-        if (!node) return;
-
-        const paragraph = $createParagraphNode();
-        const textNode = $createTextNode("");
-
-        paragraph.append(textNode);
-
-        if (pickerState.insertBefore) {
-          node.insertBefore(paragraph);
-        } else {
-          node.insertAfter(paragraph);
-        }
-
-        textNode.select();
-        option.onSelect(queryString);
-
-        const latest = paragraph.getLatest();
-        if ($isParagraphNode(latest)) {
-          const child = latest.getFirstChild();
-          if (
-            $isTextNode(child) &&
-            child.getTextContent() === "" &&
-            latest.getChildrenSize() === 1
-          ) {
-            latest.remove();
-          }
-        }
-      });
-    },
-    [editor, pickerState, queryString]
-  );
-
-  // 🔥 Keyboard navigation
-  useEffect(() => {
-    if (!isPickerOpen) return;
-
-    const handleKey = (e) => {
-      if (!options.length) return;
-
-      if (e.key === "ArrowDown") {
-        e.preventDefault();
-        setHighlightedIndex((i) => (i + 1) % options.length);
-      } else if (e.key === "ArrowUp") {
-        e.preventDefault();
-        setHighlightedIndex((i) =>
-          i - 1 < 0 ? options.length - 1 : i - 1
-        );
-      } else if (e.key === "Enter") {
-        e.preventDefault();
-        selectOption(options[highlightedIndex]);
-      } else if (e.key === "Escape") {
-        setIsPickerOpen(false);
-        setPickerState(null);
+      if (!targetNode) {
+        return;
       }
-    };
 
-    window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
-  }, [highlightedIndex, isPickerOpen, options, selectOption]);
-
-  // 🔥 Open picker
-  function openComponentPicker(e) {
-    if (!draggableElement) return;
-
-    let targetNodeKey = null;
-
-    editor.read(() => {
-      const node = $getNearestNodeFromDOMNode(draggableElement);
-      if (node) targetNodeKey = node.getKey();
+      targetNode.select(0, 0);
+      option.onSelect();
     });
 
-    if (!targetNodeKey) return;
-
-    const rect = menuRef.current?.getBoundingClientRect();
-
-    setPickerPosition(
-      rect
-        ? {
-            left: rect.left + rect.width + window.scrollX + 8,
-            top: rect.top + window.scrollY,
-          }
-        : null
-    );
-
-    setPickerState({
-      insertBefore: e.altKey || e.ctrlKey,
-      targetNodeKey,
-    });
-
-    setQueryString("");
-    setHighlightedIndex(0);
-    setIsPickerOpen(true);
-  }
+    setIsInsertMenuOpen(false);
+    editor.focus();
+  };
 
   return (
     <>
-      {modal}
-
-      {/* 🔥 Picker UI */}
-      {isPickerOpen && pickerPosition &&
-        ReactDOM.createPortal(
-          <div
-            ref={pickerRef}
-            className="typeahead-popover draggable-block-component-picker"
-            style={{
-              position: "absolute",
-              top: pickerPosition.top,
-              left: pickerPosition.left,
-              zIndex: 10,
-            }}
-          >
-            <input
-              ref={searchInputRef}
-              value={queryString}
-              onChange={(e) => setQueryString(e.target.value)}
-              placeholder="Filter blocks..."
-              className="border p-2 w-full"
-            />
-
-            <ul>
-              {options.map((option, i) => (
-                <ComponentPickerMenuItem
+      {isInsertMenuOpen && menuPosition
+        ? ReactDOM.createPortal(
+            <div
+              ref={popupRef}
+              className={DRAGGABLE_BLOCK_POPOVER_CLASSNAME}
+              style={{
+                position: "absolute",
+                top: menuPosition.top,
+                left: menuPosition.left,
+                zIndex: 30,
+              }}
+            >
+              {options.map((option) => (
+                <button
                   key={option.key}
-                  index={i}
-                  option={option}
-                  isSelected={highlightedIndex === i}
-                  onClick={() => {
-                    setHighlightedIndex(i);
+                  type="button"
+                  className="draggable-block-popover-item"
+                  onMouseDown={(event) => {
+                    event.preventDefault();
                     selectOption(option);
                   }}
-                  onMouseEnter={() => setHighlightedIndex(i)}
-                />
+                >
+                  {option.label}
+                </button>
               ))}
-            </ul>
-          </div>,
-          document.body
-        )}
+            </div>,
+            document.body
+          )
+        : null}
 
-      {/* 🔥 MAIN DRAGGABLE BLOCK */}
       <DraggableBlockPlugin_EXPERIMENTAL
         anchorElem={anchorElem}
         menuRef={menuRef}
         targetLineRef={targetLineRef}
         isOnMenu={isOnMenu}
-        onElementChanged={setDraggableElement}
+        onElementChanged={(element) => {
+          if (element) {
+            editor.getEditorState().read(() => {
+              const node = $getNearestNodeFromDOMNode(element);
+              const nextKey = node?.getKey() ?? null;
+              targetNodeKeyRef.current = nextKey;
+              setTargetNodeKey(nextKey);
+            });
+          }
+
+          if (!element) {
+            setIsInsertMenuOpen(false);
+            targetNodeKeyRef.current = null;
+            setTargetNodeKey(null);
+          }
+        }}
         menuComponent={
-          <div ref={menuRef} className="draggable-block-menu flex gap-2">
+          <div
+            ref={menuRef}
+            className={`${DRAGGABLE_BLOCK_MENU_CLASSNAME} flex items-center gap-1`}
+          >
             <button
-              className="bg-gray-200 px-2 rounded"
-              onClick={openComponentPicker}
+              type="button"
+              className="draggable-block-action-button"
+              aria-label="Insert block"
+              onMouseDown={openInsertMenu}
             >
               +
             </button>
-            <div className="cursor-grab">⋮⋮</div>
+            <button
+              type="button"
+              className="draggable-block-drag-handle"
+              aria-label="Drag block"
+            >
+              <span />
+              <span />
+            </button>
           </div>
         }
         targetLineComponent={
-          <div ref={targetLineRef} className="h-[2px] bg-blue-400" />
+          <div ref={targetLineRef} className="draggable-block-target-line" />
         }
       />
     </>

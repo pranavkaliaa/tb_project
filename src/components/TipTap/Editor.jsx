@@ -1,16 +1,19 @@
-import {
-  LexicalComposer,
-} from "@lexical/react/LexicalComposer";
-
+import { useState } from "react";
+import { LexicalComposer } from "@lexical/react/LexicalComposer";
 import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
 import { ContentEditable } from "@lexical/react/LexicalContentEditable";
 import { HistoryPlugin } from "@lexical/react/LexicalHistoryPlugin";
+import { LinkPlugin } from "@lexical/react/LexicalLinkPlugin";
 import { HeadingNode, QuoteNode } from "@lexical/rich-text";
 import { ListNode, ListItemNode } from "@lexical/list";
+import { LinkNode } from "@lexical/link";
 
-import Toolbar from "./Toolbar";
 import GrammarPlugin from "./GrammarPlugin";
 import LoadContentPlugin from "./LoadContentPlugin";
+import FloatingTextToolbarPlugin from "./FloatingTextToolbarPlugin";
+import PlagiarismHighlightPlugin from "./PlagiarismHighlightPlugin";
+import AiHighlightPlugin from "./AiHighlightPlugin";
+import DraggableBlockPlugin from "./plugins/DraggableBlockPlugin";
 
 const theme = {
   text: {
@@ -18,6 +21,7 @@ const theme = {
     italic: "italic",
     underline: "underline",
   },
+  link: "text-sky-600 underline underline-offset-2",
 };
 
 export default function Editor({
@@ -27,47 +31,48 @@ export default function Editor({
   tone,
   onGrammarUpdate,
   onGrammarStatusChange,
-   onTextChange,
+  onTextChange,
+  plagiarismSources = [],
+  activeMatchedSegment = "",
+  onMatchedSegmentSelect,
+  aiSentences = [],
+  activeAiSentence = "",
+  onAiSentenceSelect,
 }) {
+  const [anchorElem, setAnchorElem] = useState(null);
+
   const initialConfig = {
     namespace: "MyEditor",
     theme,
     onError(error) {
       console.error(error);
     },
-    nodes: [
-      HeadingNode,
-      QuoteNode,
-      ListNode,
-      ListItemNode,
-    ],
+    nodes: [HeadingNode, QuoteNode, ListNode, ListItemNode, LinkNode],
   };
 
   return (
     <LexicalComposer initialConfig={initialConfig}>
-      <div className="min-h-screen bg-gray-100 py-10 oveflow-auto">
-
-        <div className="w-[816px] min-h-[1056px] overflow-auto mx-auto bg-white shadow-sm rounded-sm px-[72px] py-[96px]">
-
-          <div className="mb-6">
-            <Toolbar />
-          </div>
-
+      <div className="min-h-screen bg-gray-100 py-10 oveflow-auto scrollbar-hide">
+        <div
+          ref={setAnchorElem}
+          className="relative mx-auto min-h-[1056px] w-[816px] overflow-auto scrollbar-hide rounded-sm bg-white px-[72px] py-[24px] shadow-sm"
+        >
           <RichTextPlugin
             contentEditable={
-              <ContentEditable
-                className="prose prose-lg max-w-none outline-none font-sans leading-7"
-              />
+              <ContentEditable className="ContentEditable__root prose prose-lg max-w-none outline-none font-sans leading-7" />
             }
             placeholder={
-              <div className="text-gray-400 max-w-[680px] mx-auto">
+              <div className="mx-auto max-w-[680px] text-gray-400">
                 Start typing...
               </div>
             }
           />
 
           <HistoryPlugin />
+          <LinkPlugin />
           <LoadContentPlugin html={html} />
+          <FloatingTextToolbarPlugin />
+          {anchorElem ? <DraggableBlockPlugin anchorElem={anchorElem} /> : null}
           <GrammarPlugin
             textId={textId}
             audience={audience}
@@ -76,9 +81,16 @@ export default function Editor({
             onGrammarStatusChange={onGrammarStatusChange}
             onTextChange={onTextChange}
           />
-
-          {/* 🔥 THIS ADDS + and ⋮⋮ */}
-
+          <PlagiarismHighlightPlugin
+            matchedSources={plagiarismSources}
+            activeMatchedSegment={activeMatchedSegment}
+            onMatchedSegmentSelect={onMatchedSegmentSelect}
+          />
+          <AiHighlightPlugin
+            sentences={aiSentences}
+            activeSentence={activeAiSentence}
+            onSentenceSelect={onAiSentenceSelect}
+          />
         </div>
       </div>
     </LexicalComposer>

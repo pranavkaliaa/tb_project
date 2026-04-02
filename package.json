@@ -55,6 +55,7 @@
         "react-dom": "^19.1.0",
         "react-dropzone": "^14.3.8",
         "react-easy-crop": "^5.5.6",
+        "react-gauge-chart": "^0.5.1",
         "react-hot-toast": "^2.6.0",
         "react-icons": "^5.5.0",
         "react-layout-masonry": "^1.2.0",
@@ -71,6 +72,7 @@
         "styled-components": "^6.1.19",
         "swiper": "^11.2.6",
         "tailwind-merge": "^3.3.0",
+        "tailwind-scrollbar-hide": "^4.0.0",
         "typewriter-effect": "^2.22.0"
     },
     "devDependencies": {

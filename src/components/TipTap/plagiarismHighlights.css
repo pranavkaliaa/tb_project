@@ -1,0 +1,27 @@
+.ContentEditable__root::highlight(plagiarism-match) {
+  background: rgba(247, 83, 132, 0.18);
+  border-radius: 4px;
+}
+
+.ContentEditable__root::highlight(plagiarism-match-active) {
+  background: rgba(247, 83, 132, 0.38);
+  color: #7a153d;
+}
+
+.ContentEditable__root::highlight(ai-text-match) {
+  background: rgba(239, 68, 68, 0.18);
+}
+
+.ContentEditable__root::highlight(ai-text-match-active) {
+  background: rgba(239, 68, 68, 0.34);
+  color: #991b1b;
+}
+
+.ContentEditable__root::highlight(human-text-match) {
+  background: rgba(34, 197, 94, 0.18);
+}
+
+.ContentEditable__root::highlight(human-text-match-active) {
+  background: rgba(34, 197, 94, 0.32);
+  color: #166534;
+}

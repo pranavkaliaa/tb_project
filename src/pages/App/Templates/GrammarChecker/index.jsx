@@ -31,13 +31,17 @@ function GrammarChecker() {
   const [grammarResults, setGrammarResults] = useState([]);
   const [grammarStatus, setGrammarStatus] = useState("idle");
   const [editorText, setEditorText] = useState("");
+  const [plagiarismResult, setPlagiarismResult] = useState(null);
+  const [activeMatchedSegment, setActiveMatchedSegment] = useState("");
+  const [aiDetectionResult, setAiDetectionResult] = useState(null);
+  const [activeAiSentence, setActiveAiSentence] = useState("");
 
 
   return (
     <Layout title="Translator">
       <Section className="relative overflow-x-hidden pt-2">
         <div className="flex w-full items-start overflow-hidden">
-          <div className="h-[calc(100vh-120px)] flex-1 overflow-auto">
+          <div className="h-[calc(100vh-120px)] flex-1 overflow-auto scrollbar-hide">
             <Editor
               html={html}
               textId={textId}
@@ -45,7 +49,13 @@ function GrammarChecker() {
               tone={selectedTone.value}
               onGrammarUpdate={setGrammarResults}
               onGrammarStatusChange={setGrammarStatus}
-               onTextChange={setEditorText}
+              onTextChange={setEditorText}
+              plagiarismSources={plagiarismResult?.matched_sources || []}
+              activeMatchedSegment={activeMatchedSegment}
+              onMatchedSegmentSelect={setActiveMatchedSegment}
+              aiSentences={aiDetectionResult?.sentences || []}
+              activeAiSentence={activeAiSentence}
+              onAiSentenceSelect={setActiveAiSentence}
             />
           </div>
 
@@ -59,6 +69,14 @@ function GrammarChecker() {
             selectedTone={selectedTone}
             setSelectedTone={setSelectedTone}
             editorText={editorText}
+            plagiarismResult={plagiarismResult}
+            onPlagiarismResultChange={setPlagiarismResult}
+            activeMatchedSegment={activeMatchedSegment}
+            onMatchedSegmentSelect={setActiveMatchedSegment}
+            aiDetectionResult={aiDetectionResult}
+            onAiDetectionResultChange={setAiDetectionResult}
+            activeAiSentence={activeAiSentence}
+            onActiveAiSentenceChange={setActiveAiSentence}
           />
         </div>
       </Section>

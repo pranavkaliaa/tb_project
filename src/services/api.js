@@ -808,6 +808,10 @@ export const checkPlagiarism = async (text) => {
   return api.post("/api/grammar/plagiarism-check", { text });
 };
 
+export const checkAiContent = async (text) => {
+  return api.post("api/grammar/ai-detection",{text});
+}
+
 
 export default api;
 
