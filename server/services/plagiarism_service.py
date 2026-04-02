@@ -234,11 +234,8 @@ async def run_plagiarism_scan(raw_text: str, http_client: httpx.AsyncClient) -> 
     # 1. Init
     detected_lang = detect_text_language(raw_text)
     total_words = len(raw_text.split())
-    ai_task = asyncio.create_task(get_ai_authorship_probability(raw_text, http_client))
-    # ai_task = "N/A" # Temporarily disable AI detection to focus on plagiarism logic
     if total_words < 10:
-        # return {"ai_probability": await ai_task, "plagiarism_score": 0.0, "sources": []}
-        return {"ai_probability": await ai_task, "plagiarism_score": 0.0, "sources": []}
+        return {"plagiarism_score": 0.0, "sources": []}
 
     # 2. Chunking
     chunks = generate_smart_sentence_chunks(raw_text)
@@ -246,8 +243,7 @@ async def run_plagiarism_scan(raw_text: str, http_client: httpx.AsyncClient) -> 
     hashes_to_check = list(chunk_map.keys())
 
     if not hashes_to_check:
-        # return {"ai_probability": await ai_task, "plagiarism_score": 0.0, "sources": []}
-        return {"ai_probability": await ai_task, "plagiarism_score": 0.0, "sources": []}
+        return {"plagiarism_score": 0.0, "sources": []}
 
     # 3. DB Vault Lookup
     found_in_db = await db.plagiarism_hashes_collection.find({"_id": {"$in": hashes_to_check}}).to_list(length=None)
@@ -327,7 +323,6 @@ async def run_plagiarism_scan(raw_text: str, http_client: httpx.AsyncClient) -> 
 
     return {
         # Safely output 0.0 as a float to satisfy Pydantic instead of "N/A"
-        "ai_probability": await ai_task,
         "plagiarism_score": round(plag_score, 2),
         "matched_sources": sorted(final_sources, key=lambda x: len(x["matched_segments"]), reverse=True)
     }

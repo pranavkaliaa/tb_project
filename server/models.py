@@ -168,6 +168,18 @@ class PlagiarizedSource(BaseModel):
     matched_segments: List[str]
 
 class PlagiarismResponse(BaseModel):
-    ai_probability: float = Field(..., description="Percentage probability (0-100) that the text is AI-generated.")
     plagiarism_score: float = Field(..., description="Percentage of the text found on the internet.")
     matched_sources: List[PlagiarizedSource] = Field(default_factory=list, description="List of URLs and the text found on them.")
+
+#AI Detection 
+class AIDetectionRequest(BaseModel):
+    text: str = Field(..., description="The document text to scan for AI authorship.")
+
+class AISentenceResult(BaseModel):
+    sentence: str = Field(..., description="The exact sentence text.")
+    label: str = Field(..., description="'AI' or 'Human'")
+    ai_probability: float = Field(..., description="Percentage probability (0-100) that the sentence is AI-generated.")
+
+class AIDetectionResponse(BaseModel):
+    overall_ai_probability: float = Field(..., description="Average AI probability across the entire text.")
+    sentences: List[AISentenceResult] = Field(..., description="Granular breakdown of each sentence.")

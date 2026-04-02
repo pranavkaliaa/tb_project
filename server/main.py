@@ -53,6 +53,10 @@ from services.grammar_service import analyze_grammar_stream,init_language_tool, 
 from models import PlagiarismRequest, PlagiarismResponse
 from services.plagiarism_service import run_plagiarism_scan
 
+#AI Detection imports
+from models import AIDetectionRequest, AIDetectionResponse
+from services.ai_service import run_ai_sentence_detection
+
 load_dotenv()
 
 # Load environment variables
@@ -2937,13 +2941,13 @@ async def websocket_grammar(
 
 
 @app.post("/api/grammar/plagiarism-check", response_model=PlagiarismResponse)
-async def check_plagiarism_and_ai(
+async def check_plagiarism(
     payload: PlagiarismRequest, # <-- Renamed to 'payload'
     request: Request,           # <-- Injected FastAPI Request object
-    # current_user: UserInDB = Depends(get_current_user) 
+    current_user: UserInDB = Depends(get_current_user) 
 ):
     """
-    Scans text for AI authorship (via GPU server) and exact-match plagiarism.
+    Scans text for exact-match plagiarism.
     Aborts immediately if the client disconnects.
     """
     if not db.db_connected:
@@ -2962,7 +2966,6 @@ async def check_plagiarism_and_ai(
         results = await scan_task
         
         return PlagiarismResponse(
-            ai_probability=results["ai_probability"],
             plagiarism_score=results["plagiarism_score"],
             matched_sources=results["matched_sources"]
         )
@@ -2982,6 +2985,33 @@ async def check_plagiarism_and_ai(
         if not monitor_task.done():
             monitor_task.cancel()
 
-            
+@app.post("/api/grammar/ai-detection", response_model=AIDetectionResponse)
+async def check_ai_authorship(
+    payload: AIDetectionRequest,
+    request: Request,
+    current_user: UserInDB = Depends(get_current_user)
+):
+    """
+    Scans text sentence-by-sentence to determine AI authorship.
+    """
+    http_client = app.state.http_client
+    detection_task = asyncio.create_task(run_ai_sentence_detection(payload.text, http_client))
+    monitor_task = asyncio.create_task(cancel_on_disconnect(request, detection_task))
+    
+    try:
+        results = await detection_task
+        return AIDetectionResponse(
+            overall_ai_probability=results["overall_ai_probability"],
+            sentences=results["sentences"]
+        )
+    except asyncio.CancelledError:
+        raise HTTPException(status_code=499, detail="Client disconnected.")
+    except Exception as e:
+        print(f"❌ AI Detection Error: {e}")
+        raise HTTPException(status_code=500, detail="An error occurred during AI detection.")
+    finally:
+        if not monitor_task.done():
+            monitor_task.cancel()
+
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=8000)
