@@ -6,56 +6,56 @@
 .ContentEditable__root::highlight(grammar-match-red) {
   text-decoration: underline;
   text-decoration-color: #ef4444;
-  text-decoration-style: wavy;
+  text-decoration-style: solid;
   text-decoration-thickness: 2px;
 }
 
 .ContentEditable__root::highlight(grammar-match-blue) {
   text-decoration: underline;
   text-decoration-color: #3b82f6;
-  text-decoration-style: wavy;
+  text-decoration-style: solid;
   text-decoration-thickness: 2px;
 }
 
 .ContentEditable__root::highlight(grammar-match-green) {
   text-decoration: underline;
   text-decoration-color: #22c55e;
-  text-decoration-style: wavy;
+  text-decoration-style: solid;
   text-decoration-thickness: 2px;
 }
 
 .ContentEditable__root::highlight(grammar-match-purple) {
   text-decoration: underline;
   text-decoration-color: #a855f7;
-  text-decoration-style: wavy;
+  text-decoration-style: solid;
   text-decoration-thickness: 2px;
 }
 
 .ContentEditable__root::highlight(grammar-match-red-active) {
   text-decoration: underline;
   text-decoration-color: #dc2626;
-  text-decoration-style: wavy;
+  text-decoration-style: solid;
   text-decoration-thickness: 3px;
 }
 
 .ContentEditable__root::highlight(grammar-match-blue-active) {
   text-decoration: underline;
   text-decoration-color: #2563eb;
-  text-decoration-style: wavy;
+  text-decoration-style: solid;
   text-decoration-thickness: 3px;
 }
 
 .ContentEditable__root::highlight(grammar-match-green-active) {
   text-decoration: underline;
   text-decoration-color: #16a34a;
-  text-decoration-style: wavy;
+  text-decoration-style: solid;
   text-decoration-thickness: 3px;
 }
 
 .ContentEditable__root::highlight(grammar-match-purple-active) {
   text-decoration: underline;
   text-decoration-color: #9333ea;
-  text-decoration-style: wavy;
+  text-decoration-style: solid;
   text-decoration-thickness: 3px;
 }
 

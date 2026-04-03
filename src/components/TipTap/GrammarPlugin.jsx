@@ -5,6 +5,17 @@ import { startGrammarStream } from "@/services/api";
 
 const RECONNECT_DELAY_MS = 1500;
 
+function buildSuggestionKey(item = {}) {
+  return [
+    item?.id || "",
+    item?.original_text || item?.original || item?.text || "",
+    item?.suggestion || item?.replacement || "",
+    item?.line_type || "",
+    item?.offset ?? item?.start ?? "",
+    item?.length ?? "",
+  ].join("::");
+}
+
 export default function GrammarPlugin({
   textId,
   audience = "General",
@@ -23,6 +34,8 @@ export default function GrammarPlugin({
   const textChangeRef = useRef(onTextChange);
   const reconnectTimeoutRef = useRef(null);
   const shouldReconnectRef = useRef(true);
+  const accumulatedSuggestionsRef = useRef([]);
+  const activeTextRef = useRef("");
 
   useEffect(() => {
     grammarUpdateRef.current = onGrammarUpdate;
@@ -35,6 +48,12 @@ export default function GrammarPlugin({
   useEffect(() => {
     textChangeRef.current = onTextChange;
   }, [onTextChange]);
+
+  const resetGrammarState = () => {
+    accumulatedSuggestionsRef.current = [];
+    lastSentPayloadRef.current = "";
+    grammarUpdateRef.current?.([]);
+  };
 
   useEffect(() => {
     shouldReconnectRef.current = true;
@@ -61,18 +80,36 @@ export default function GrammarPlugin({
           ws.send(serializedPayload);
           lastSentPayloadRef.current = serializedPayload;
         },
-      onMessage: (data) => {
-        const rawSuggestions = data.suggestions || data.matches || [];
-        const suggestionsWithLineType = Array.isArray(rawSuggestions)
-          ? rawSuggestions.map((item) => ({
-              ...item,
-              line_type: item?.line_type || data.line_type || "red",
-            }))
-          : [];
+        onMessage: (data) => {
+          const rawSuggestions = data.suggestions || data.matches || [];
+          const suggestionsWithLineType = Array.isArray(rawSuggestions)
+            ? rawSuggestions.map((item) => ({
+                ...item,
+                line_type: item?.line_type || data.line_type || "red",
+              }))
+            : [];
+          const nextSuggestions = [...accumulatedSuggestionsRef.current];
+          const seenKeys = new Set(
+            accumulatedSuggestionsRef.current.map((item) =>
+              buildSuggestionKey(item)
+            )
+          );
 
-        grammarStatusChangeRef.current?.(data.status || "updated");
-        grammarUpdateRef.current?.(suggestionsWithLineType);
-      },
+          suggestionsWithLineType.forEach((item) => {
+            const key = buildSuggestionKey(item);
+
+            if (seenKeys.has(key)) {
+              return;
+            }
+
+            seenKeys.add(key);
+            nextSuggestions.push(item);
+          });
+
+          accumulatedSuggestionsRef.current = nextSuggestions;
+          grammarStatusChangeRef.current?.(data.status || "updated");
+          grammarUpdateRef.current?.(nextSuggestions);
+        },
         onError: (message) => {
           console.error(message);
           grammarStatusChangeRef.current?.("error");
@@ -107,6 +144,8 @@ export default function GrammarPlugin({
       }
 
       clearReconnectTimeout();
+      accumulatedSuggestionsRef.current = [];
+      activeTextRef.current = "";
 
       const currentSocket = socketRef.current;
 
@@ -132,10 +171,15 @@ export default function GrammarPlugin({
 
         if (!normalizedText) {
           latestPayloadRef.current = null;
-          lastSentPayloadRef.current = "";
-          grammarUpdateRef.current?.([]);
+          activeTextRef.current = "";
+          resetGrammarState();
           grammarStatusChangeRef.current?.("idle");
           return;
+        }
+
+        if (activeTextRef.current !== text) {
+          activeTextRef.current = text;
+          resetGrammarState();
         }
 
         const nextPayload = {
