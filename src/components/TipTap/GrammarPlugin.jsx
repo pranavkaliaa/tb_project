@@ -61,10 +61,18 @@ export default function GrammarPlugin({
           ws.send(serializedPayload);
           lastSentPayloadRef.current = serializedPayload;
         },
-        onMessage: (data) => {
-          grammarStatusChangeRef.current?.(data.status || "updated");
-          grammarUpdateRef.current?.(data.suggestions || data.matches || []);
-        },
+      onMessage: (data) => {
+        const rawSuggestions = data.suggestions || data.matches || [];
+        const suggestionsWithLineType = Array.isArray(rawSuggestions)
+          ? rawSuggestions.map((item) => ({
+              ...item,
+              line_type: item?.line_type || data.line_type || "red",
+            }))
+          : [];
+
+        grammarStatusChangeRef.current?.(data.status || "updated");
+        grammarUpdateRef.current?.(suggestionsWithLineType);
+      },
         onError: (message) => {
           console.error(message);
           grammarStatusChangeRef.current?.("error");
