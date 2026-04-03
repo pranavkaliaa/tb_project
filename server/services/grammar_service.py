@@ -61,11 +61,12 @@ def _run_language_tool_sync(text: str) -> List[dict]:
 # Retrieve environment variables
 GPU_SERVER_URL = os.getenv("CUSTOM_API_BASE_URL", "http://localhost:8001")
 INTERNAL_API_KEY = os.getenv("INTERNAL_API_KEY", "")
+CUSTOM_LLM_MODEL = os.getenv("CUSTOM_LLM_MODEL", "qwen2.5:14b")
 
 # Initialize the native Ollama LLM
 llm = ChatOllama(
     base_url=GPU_SERVER_URL,
-    model="llama3.3:70b",
+    model=CUSTOM_LLM_MODEL,
     temperature=0.0, # Strict 0.0 for analytical tasks
     # Inject the required custom headers for your GPU server's Security dependency
     client_kwargs={
