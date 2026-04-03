@@ -3,6 +3,7 @@ import Plagiarism from "./Plagiarism";
 import AiDetector from "./AiDetector";
 import { ChevronRight } from "lucide-react";
 import { Tab, TabGroup, TabList, TabPanel, TabPanels } from "@headlessui/react";
+import ReviewSuggest from "./ReviewSuggest";
 
 function classNames(...classes) {
   return classes.filter(Boolean).join(" ");
@@ -10,6 +11,10 @@ function classNames(...classes) {
 
 function GrammarCheckerSideBar({
   grammarResults = [],
+  grammarStatus = "idle",
+  activeGrammarSuggestionId = "",
+  onActiveGrammarSuggestionChange,
+  onApplyGrammarSuggestion,
   editorText = "",
   plagiarismResult = null,
   onPlagiarismResultChange,
@@ -40,24 +45,34 @@ function GrammarCheckerSideBar({
 
         <p>
           <span className="font-base rounded-full bg-[#F75384] px-2 py-0.5 text-white">
-            12
+            {grammarResults.length}
           </span>{" "}
           Critical
         </p>
         <p>
           <span className="font-base rounded-full bg-[#fa9a92] px-2 py-0.5 text-white">
-            1
+            {grammarStatus}
           </span>{" "}
-          Advanced
+          Status
         </p>
 
-        {grammarResults.map((item, index) => (
-          <div key={index} className="border-b py-3">
+        {grammarResults.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => {
+              onActiveGrammarSuggestionChange?.(item.id);
+              setOpen(true);
+            }}
+            className={`block w-full border-b py-3 text-left ${
+              item.id === activeGrammarSuggestionId ? "bg-rose-50" : ""
+            }`}
+          >
             <p className="font-medium">{item.message}</p>
             <p className="text-sm text-gray-500">
               {item.original} &gt; {item.suggestion}
             </p>
-          </div>
+          </button>
         ))}
       </div>
       </div>
@@ -124,7 +139,12 @@ function GrammarCheckerSideBar({
             <div className="container min-w-full flex-1 overflow-auto rounded-lg px-6 min-h-[calc(95vh-theme(space.52))] max-h-[calc(95vh-theme(space.52))] max-xl:min-h-[calc(100vh-theme(space.40)-theme(space.2))] max-xl:max-h-[calc(100vh-theme(space.40)-theme(space.2))]">
               <TabPanels>
                 <TabPanel>
-                  <h1>Hello</h1>
+                  <ReviewSuggest
+                    suggestions={grammarResults}
+                    activeSuggestionId={activeGrammarSuggestionId}
+                    onSuggestionSelect={onActiveGrammarSuggestionChange}
+                    onSuggestionApply={onApplyGrammarSuggestion}
+                  />
                 </TabPanel>
                 <TabPanel>
                   <AiDetector

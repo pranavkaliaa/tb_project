@@ -1,6 +1,7 @@
 import Layout from "@/layout/app";
 import Section from "@/layout/global/Section";
-import React, { useState } from "react";
+import { normalizeGrammarSuggestions } from "@/components/TipTap/grammarUtils";
+import React, { useMemo, useState } from "react";
 import { useLocation, useParams } from "react-router";
 import Editor from "../../../../components/TipTap/Editor";
 import GrammarCheckerSideBar from "./GrammarCheckerSideBar";
@@ -30,11 +31,55 @@ function GrammarChecker() {
   const [selectedTone, setSelectedTone] = useState(toneOptions[1]);
   const [grammarResults, setGrammarResults] = useState([]);
   const [grammarStatus, setGrammarStatus] = useState("idle");
+  const [activeGrammarSuggestionId, setActiveGrammarSuggestionId] = useState("");
+  const [pendingGrammarReplacement, setPendingGrammarReplacement] = useState(null);
   const [editorText, setEditorText] = useState("");
   const [plagiarismResult, setPlagiarismResult] = useState(null);
   const [activeMatchedSegment, setActiveMatchedSegment] = useState("");
   const [aiDetectionResult, setAiDetectionResult] = useState(null);
   const [activeAiSentence, setActiveAiSentence] = useState("");
+  const normalizedGrammarResults = useMemo(
+    () => normalizeGrammarSuggestions(grammarResults),
+    [grammarResults]
+  );
+
+  const handleGrammarUpdate = (nextResults) => {
+    setGrammarResults(nextResults);
+
+    const normalizedResults = normalizeGrammarSuggestions(nextResults);
+
+    setActiveGrammarSuggestionId((currentId) => {
+      if (normalizedResults.some((item) => item.id === currentId)) {
+        return currentId;
+      }
+
+      return normalizedResults[0]?.id || "";
+    });
+  };
+
+  const handleApplyGrammarSuggestion = (suggestion) => {
+    if (!suggestion?.id) {
+      return;
+    }
+
+    setActiveGrammarSuggestionId(suggestion.id);
+    setPendingGrammarReplacement({
+      requestId: `${suggestion.id}-${Date.now()}`,
+      suggestionId: suggestion.id,
+    });
+  };
+
+  const handleGrammarReplacementApplied = (requestId, wasApplied) => {
+    setPendingGrammarReplacement((currentRequest) =>
+      currentRequest?.requestId === requestId ? null : currentRequest
+    );
+
+    if (!wasApplied) {
+      return;
+    }
+
+    setActiveGrammarSuggestionId("");
+  };
 
 
   return (
@@ -47,9 +92,14 @@ function GrammarChecker() {
               textId={textId}
               audience={selectedAudience.value}
               tone={selectedTone.value}
-              onGrammarUpdate={setGrammarResults}
+              onGrammarUpdate={handleGrammarUpdate}
               onGrammarStatusChange={setGrammarStatus}
               onTextChange={setEditorText}
+              grammarSuggestions={normalizedGrammarResults}
+              activeGrammarSuggestionId={activeGrammarSuggestionId}
+              onActiveGrammarSuggestionChange={setActiveGrammarSuggestionId}
+              pendingGrammarReplacement={pendingGrammarReplacement}
+              onGrammarReplacementApplied={handleGrammarReplacementApplied}
               plagiarismSources={plagiarismResult?.matched_sources || []}
               activeMatchedSegment={activeMatchedSegment}
               onMatchedSegmentSelect={setActiveMatchedSegment}
@@ -60,8 +110,11 @@ function GrammarChecker() {
           </div>
 
           <GrammarCheckerSideBar
-            grammarResults={grammarResults}
+            grammarResults={normalizedGrammarResults}
             grammarStatus={grammarStatus}
+            activeGrammarSuggestionId={activeGrammarSuggestionId}
+            onActiveGrammarSuggestionChange={setActiveGrammarSuggestionId}
+            onApplyGrammarSuggestion={handleApplyGrammarSuggestion}
             audienceOptions={audienceOptions}
             selectedAudience={selectedAudience}
             setSelectedAudience={setSelectedAudience}

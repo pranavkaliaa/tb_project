@@ -1,0 +1,467 @@
+import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
+import {
+  $getRoot,
+  $isElementNode,
+  $isLineBreakNode,
+  $isTextNode,
+} from "lexical";
+import { useEffect, useRef, useState } from "react";
+
+import "./plagiarismHighlights.css";
+
+function normalizeValue(value = "") {
+  return String(value).trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+function buildDomTextIndex(rootElement) {
+  const mappings = [];
+  let text = "";
+
+  const appendText = (node, value) => {
+    if (!value) {
+      return;
+    }
+
+    mappings.push({
+      node,
+      start: text.length,
+      end: text.length + value.length,
+    });
+    text += value;
+  };
+
+  const appendBreak = () => {
+    if (!text || text.endsWith("\n")) {
+      return;
+    }
+
+    text += "\n";
+  };
+
+  const walk = (node) => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      appendText(node, node.textContent || "");
+      return;
+    }
+
+    if (node.nodeType !== Node.ELEMENT_NODE) {
+      return;
+    }
+
+    if (node.nodeName === "BR") {
+      appendBreak();
+      return;
+    }
+
+    const isBlockElement = /^(P|DIV|LI|H1|H2|H3|H4|H5|H6|BLOCKQUOTE|PRE)$/.test(
+      node.nodeName
+    );
+
+    node.childNodes.forEach(walk);
+
+    if (isBlockElement) {
+      appendBreak();
+    }
+  };
+
+  walk(rootElement);
+
+  return { text, mappings };
+}
+
+function createRangeFromOffsets(mappings, start, end) {
+  let startPoint = null;
+  let endPoint = null;
+
+  for (const mapping of mappings) {
+    if (!startPoint && start >= mapping.start && start <= mapping.end) {
+      startPoint = {
+        node: mapping.node,
+        offset: Math.min(start - mapping.start, mapping.node.textContent.length),
+      };
+    }
+
+    if (!endPoint && end >= mapping.start && end <= mapping.end) {
+      endPoint = {
+        node: mapping.node,
+        offset: Math.min(end - mapping.start, mapping.node.textContent.length),
+      };
+    }
+
+    if (startPoint && endPoint) {
+      break;
+    }
+  }
+
+  if (!startPoint || !endPoint) {
+    return null;
+  }
+
+  const range = document.createRange();
+  range.setStart(startPoint.node, startPoint.offset);
+  range.setEnd(endPoint.node, endPoint.offset);
+  return range;
+}
+
+function findAllMatches(text, target) {
+  if (!text || !target) {
+    return [];
+  }
+
+  const matches = [];
+  const lowerText = text.toLowerCase();
+  const lowerTarget = target.toLowerCase();
+  let startIndex = 0;
+
+  while (startIndex < lowerText.length) {
+    const nextIndex = lowerText.indexOf(lowerTarget, startIndex);
+
+    if (nextIndex === -1) {
+      break;
+    }
+
+    matches.push({
+      start: nextIndex,
+      end: nextIndex + lowerTarget.length,
+    });
+    startIndex = nextIndex + lowerTarget.length;
+  }
+
+  return matches;
+}
+
+function resolveSuggestionMatches(text, suggestion) {
+  if (suggestion.start !== null && suggestion.end !== null) {
+    return [
+      {
+        start: suggestion.start,
+        end: suggestion.end,
+      },
+    ];
+  }
+
+  return findAllMatches(text, suggestion.original);
+}
+
+function getHighlightName(lineType = "red", isActive = false) {
+  const safeLineType = ["red", "blue", "green", "purple"].includes(lineType)
+    ? lineType
+    : "red";
+
+  return isActive
+    ? `grammar-match-${safeLineType}-active`
+    : `grammar-match-${safeLineType}`;
+}
+
+function buildLexicalTextIndex(root) {
+  const mappings = [];
+  let text = "";
+
+  const appendText = (node, value) => {
+    if (!value) {
+      return;
+    }
+
+    mappings.push({
+      node,
+      start: text.length,
+      end: text.length + value.length,
+    });
+    text += value;
+  };
+
+  const appendBreak = () => {
+    if (!text || text.endsWith("\n")) {
+      return;
+    }
+
+    text += "\n";
+  };
+
+  const walk = (node) => {
+    if ($isTextNode(node)) {
+      appendText(node, node.getTextContent());
+      return;
+    }
+
+    if ($isLineBreakNode(node)) {
+      appendBreak();
+      return;
+    }
+
+    if (!$isElementNode(node)) {
+      return;
+    }
+
+    const children = node.getChildren();
+
+    children.forEach((child) => walk(child));
+
+    if (node.getParent() === root && children.length > 0) {
+      appendBreak();
+    }
+  };
+
+  root.getChildren().forEach((child) => walk(child));
+
+  return { text, mappings };
+}
+
+function replaceTextInEditor(editor, suggestion) {
+  let didReplace = false;
+
+  editor.update(() => {
+    const root = $getRoot();
+    const { text, mappings } = buildLexicalTextIndex(root);
+    let start = suggestion.start;
+    let end = suggestion.end;
+
+    if (start === null || end === null) {
+      const normalizedOriginal = normalizeValue(suggestion.original);
+      const matchedRecord = mappings.length
+        ? findAllMatches(text, suggestion.original).find(
+            ({ start: matchStart, end: matchEnd }) =>
+              normalizeValue(text.slice(matchStart, matchEnd)) ===
+              normalizedOriginal
+          )
+        : null;
+
+      if (!matchedRecord) {
+        return;
+      }
+
+      start = matchedRecord.start;
+      end = matchedRecord.end;
+    }
+
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
+      return;
+    }
+
+    const overlappingMappings = mappings.filter(
+      (mapping) => mapping.end > start && mapping.start < end
+    );
+
+    if (!overlappingMappings.length) {
+      return;
+    }
+
+    const firstMapping = overlappingMappings[0];
+    const lastMapping = overlappingMappings[overlappingMappings.length - 1];
+    const startOffset = Math.max(0, start - firstMapping.start);
+    const endOffset = Math.max(0, end - lastMapping.start);
+
+    if (firstMapping.node === lastMapping.node) {
+      firstMapping.node.spliceText(
+        startOffset,
+        end - start,
+        suggestion.suggestion,
+        true
+      );
+      didReplace = true;
+      return;
+    }
+
+    firstMapping.node.spliceText(
+      startOffset,
+      firstMapping.end - start,
+      suggestion.suggestion,
+      true
+    );
+
+    overlappingMappings.slice(1, -1).forEach(({ node }) => {
+      node.remove();
+    });
+
+    lastMapping.node.spliceText(0, endOffset, "", true);
+
+    if (!lastMapping.node.getTextContent()) {
+      lastMapping.node.remove();
+    }
+
+    didReplace = true;
+  });
+
+  return didReplace;
+}
+
+export default function GrammarHighlightPlugin({
+  suggestions = [],
+  activeSuggestionId = "",
+  onSuggestionSelect,
+  replacementRequest,
+  onReplacementApplied,
+}) {
+  const [editor] = useLexicalComposerContext();
+  const [editorVersion, setEditorVersion] = useState(0);
+  const matchRecordsRef = useRef([]);
+  const lastAppliedRequestRef = useRef(null);
+
+  useEffect(() => {
+    return editor.registerUpdateListener(() => {
+      setEditorVersion((value) => value + 1);
+    });
+  }, [editor]);
+
+  useEffect(() => {
+    const rootElement = editor.getRootElement();
+
+    if (!rootElement || typeof CSS === "undefined" || !CSS.highlights) {
+      matchRecordsRef.current = [];
+      return undefined;
+    }
+
+    const { text, mappings } = buildDomTextIndex(rootElement);
+    const rangesByHighlight = new Map();
+    const nextMatchRecords = [];
+
+    suggestions.forEach((suggestion) => {
+      const matches = resolveSuggestionMatches(text, suggestion);
+      const ranges = matches
+        .map((match) => createRangeFromOffsets(mappings, match.start, match.end))
+        .filter(Boolean);
+
+      if (!ranges.length) {
+        return;
+      }
+
+      nextMatchRecords.push({
+        ...suggestion,
+        matches,
+      });
+
+      const defaultHighlightName = getHighlightName(suggestion.lineType, false);
+      const activeHighlightName = getHighlightName(suggestion.lineType, true);
+
+      if (!rangesByHighlight.has(defaultHighlightName)) {
+        rangesByHighlight.set(defaultHighlightName, []);
+      }
+
+      rangesByHighlight.get(defaultHighlightName).push(...ranges);
+
+      if (suggestion.id === activeSuggestionId) {
+        if (!rangesByHighlight.has(activeHighlightName)) {
+          rangesByHighlight.set(activeHighlightName, []);
+        }
+
+        rangesByHighlight.get(activeHighlightName).push(...ranges);
+      }
+    });
+
+    matchRecordsRef.current = nextMatchRecords;
+    [
+      "grammar-match-red",
+      "grammar-match-blue",
+      "grammar-match-green",
+      "grammar-match-purple",
+      "grammar-match-red-active",
+      "grammar-match-blue-active",
+      "grammar-match-green-active",
+      "grammar-match-purple-active",
+    ].forEach((highlightName) => {
+      CSS.highlights.delete(highlightName);
+
+      const ranges = rangesByHighlight.get(highlightName) || [];
+
+      if (ranges.length) {
+        CSS.highlights.set(highlightName, new Highlight(...ranges));
+      }
+    });
+
+    const activeRange =
+      rangesByHighlight.get("grammar-match-red-active")?.[0] ||
+      rangesByHighlight.get("grammar-match-blue-active")?.[0] ||
+      rangesByHighlight.get("grammar-match-green-active")?.[0] ||
+      rangesByHighlight.get("grammar-match-purple-active")?.[0];
+
+    if (activeRange) {
+      activeRange.startContainer.parentElement?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+    }
+
+    return () => {
+      [
+        "grammar-match-red",
+        "grammar-match-blue",
+        "grammar-match-green",
+        "grammar-match-purple",
+        "grammar-match-red-active",
+        "grammar-match-blue-active",
+        "grammar-match-green-active",
+        "grammar-match-purple-active",
+      ].forEach((highlightName) => {
+        CSS.highlights.delete(highlightName);
+      });
+    };
+  }, [activeSuggestionId, editor, editorVersion, suggestions]);
+
+  useEffect(() => {
+    const rootElement = editor.getRootElement();
+
+    if (!rootElement) {
+      return undefined;
+    }
+
+    const handleClick = (event) => {
+      const range =
+        document.caretRangeFromPoint?.(event.clientX, event.clientY) || null;
+      const textNode = range?.startContainer;
+
+      if (!textNode || textNode.nodeType !== Node.TEXT_NODE) {
+        return;
+      }
+
+      const { mappings } = buildDomTextIndex(rootElement);
+      const mapping = mappings.find((item) => item.node === textNode);
+
+      if (!mapping) {
+        return;
+      }
+
+      const offset =
+        mapping.start + Math.min(range.startOffset, textNode.textContent.length);
+
+      const clickedMatch = matchRecordsRef.current.find((record) =>
+        record.matches.some(
+          (match) => offset >= match.start && offset <= match.end
+        )
+      );
+
+      onSuggestionSelect?.(clickedMatch?.id || "");
+    };
+
+    rootElement.addEventListener("click", handleClick);
+
+    return () => {
+      rootElement.removeEventListener("click", handleClick);
+    };
+  }, [editor, onSuggestionSelect]);
+
+  useEffect(() => {
+    if (!replacementRequest?.requestId) {
+      return;
+    }
+
+    if (lastAppliedRequestRef.current === replacementRequest.requestId) {
+      return;
+    }
+
+    const suggestion = suggestions.find(
+      (item) => item.id === replacementRequest.suggestionId
+    );
+
+    if (!suggestion?.suggestion) {
+      onReplacementApplied?.(replacementRequest.requestId, false);
+      lastAppliedRequestRef.current = replacementRequest.requestId;
+      return;
+    }
+
+    const didReplace = replaceTextInEditor(editor, suggestion);
+    onReplacementApplied?.(replacementRequest.requestId, didReplace);
+    lastAppliedRequestRef.current = replacementRequest.requestId;
+  }, [editor, onReplacementApplied, replacementRequest, suggestions]);
+
+  return null;
+}

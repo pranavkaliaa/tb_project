@@ -3,6 +3,8 @@ import { useEffect, useRef } from "react";
 import { $getRoot } from "lexical";
 import { startGrammarStream } from "@/services/api";
 
+const RECONNECT_DELAY_MS = 1500;
+
 export default function GrammarPlugin({
   textId,
   audience = "General",
@@ -16,58 +18,115 @@ export default function GrammarPlugin({
   const debounceRef = useRef(null);
   const latestPayloadRef = useRef(null);
   const lastSentPayloadRef = useRef("");
+  const grammarUpdateRef = useRef(onGrammarUpdate);
+  const grammarStatusChangeRef = useRef(onGrammarStatusChange);
+  const textChangeRef = useRef(onTextChange);
+  const reconnectTimeoutRef = useRef(null);
+  const shouldReconnectRef = useRef(true);
 
   useEffect(() => {
-    const ws = startGrammarStream({
-      onOpen: () => {
-        onGrammarStatusChange?.("connected");
+    grammarUpdateRef.current = onGrammarUpdate;
+  }, [onGrammarUpdate]);
 
-        if (!latestPayloadRef.current) {
-          return;
-        }
+  useEffect(() => {
+    grammarStatusChangeRef.current = onGrammarStatusChange;
+  }, [onGrammarStatusChange]);
 
-        const serializedPayload = JSON.stringify(latestPayloadRef.current);
-        ws.send(serializedPayload);
-        lastSentPayloadRef.current = serializedPayload;
-      },
-      onMessage: (data) => {
-        onGrammarStatusChange?.(data.status || "updated");
-        onGrammarUpdate?.(data.suggestions || data.matches || []);
-      },
-      onError: (message) => {
-        console.error(message);
-        onGrammarStatusChange?.("error");
-      },
-      onClose: () => {
-        onGrammarStatusChange?.("closed");
-      },
-    });
+  useEffect(() => {
+    textChangeRef.current = onTextChange;
+  }, [onTextChange]);
 
-    socketRef.current = ws;
+  useEffect(() => {
+    shouldReconnectRef.current = true;
+
+    const clearReconnectTimeout = () => {
+      if (reconnectTimeoutRef.current) {
+        window.clearTimeout(reconnectTimeoutRef.current);
+        reconnectTimeoutRef.current = null;
+      }
+    };
+
+    const connect = () => {
+      clearReconnectTimeout();
+
+      const ws = startGrammarStream({
+        onOpen: () => {
+          grammarStatusChangeRef.current?.("connected");
+
+          if (!latestPayloadRef.current) {
+            return;
+          }
+
+          const serializedPayload = JSON.stringify(latestPayloadRef.current);
+          ws.send(serializedPayload);
+          lastSentPayloadRef.current = serializedPayload;
+        },
+        onMessage: (data) => {
+          grammarStatusChangeRef.current?.(data.status || "updated");
+          grammarUpdateRef.current?.(data.suggestions || data.matches || []);
+        },
+        onError: (message) => {
+          console.error(message);
+          grammarStatusChangeRef.current?.("error");
+        },
+        onClose: () => {
+          if (socketRef.current === ws) {
+            socketRef.current = null;
+          }
+
+          if (!shouldReconnectRef.current) {
+            grammarStatusChangeRef.current?.("closed");
+            return;
+          }
+
+          grammarStatusChangeRef.current?.("reconnecting");
+          reconnectTimeoutRef.current = window.setTimeout(() => {
+            connect();
+          }, RECONNECT_DELAY_MS);
+        },
+      });
+
+      socketRef.current = ws;
+    };
+
+    connect();
 
     return () => {
+      shouldReconnectRef.current = false;
+
       if (debounceRef.current) {
         window.clearTimeout(debounceRef.current);
       }
 
-      if (ws && ws.readyState === WebSocket.OPEN) {
-        ws.close();
+      clearReconnectTimeout();
+
+      const currentSocket = socketRef.current;
+
+      if (
+        currentSocket &&
+        (currentSocket.readyState === WebSocket.OPEN ||
+          currentSocket.readyState === WebSocket.CONNECTING)
+      ) {
+        currentSocket.close();
       }
+
+      socketRef.current = null;
     };
-  }, [onGrammarStatusChange, onGrammarUpdate, textId]);
+  }, [textId]);
 
   useEffect(() => {
     return editor.registerUpdateListener(({ editorState }) => {
       editorState.read(() => {
         const root = $getRoot();
-        const text = root.getTextContent().trim();
-        onTextChange?.(text);
+        const text = root.getTextContent();
+        const normalizedText = text.trim();
+        textChangeRef.current?.(text);
 
-        if (!text) {
+        if (!normalizedText) {
           latestPayloadRef.current = null;
           lastSentPayloadRef.current = "";
-          onGrammarUpdate?.([]);
-          onGrammarStatusChange?.("idle");
+          grammarUpdateRef.current?.([]);
+          grammarStatusChangeRef.current?.("idle");
           return;
         }
 
@@ -101,9 +160,6 @@ export default function GrammarPlugin({
   }, [
     audience,
     editor,
-    onGrammarStatusChange,
-    onGrammarUpdate,
-    onTextChange,
     textId,
     tone,
   ]);

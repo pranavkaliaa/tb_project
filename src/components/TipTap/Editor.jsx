@@ -13,6 +13,7 @@ import LoadContentPlugin from "./LoadContentPlugin";
 import FloatingTextToolbarPlugin from "./FloatingTextToolbarPlugin";
 import PlagiarismHighlightPlugin from "./PlagiarismHighlightPlugin";
 import AiHighlightPlugin from "./AiHighlightPlugin";
+import GrammarHighlightPlugin from "./GrammarHighlightPlugin";
 import DraggableBlockPlugin from "./plugins/DraggableBlockPlugin";
 
 const theme = {
@@ -32,6 +33,11 @@ export default function Editor({
   onGrammarUpdate,
   onGrammarStatusChange,
   onTextChange,
+  grammarSuggestions = [],
+  activeGrammarSuggestionId = "",
+  onActiveGrammarSuggestionChange,
+  pendingGrammarReplacement = null,
+  onGrammarReplacementApplied,
   plagiarismSources = [],
   activeMatchedSegment = "",
   onMatchedSegmentSelect,
@@ -80,6 +86,13 @@ export default function Editor({
             onGrammarUpdate={onGrammarUpdate}
             onGrammarStatusChange={onGrammarStatusChange}
             onTextChange={onTextChange}
+          />
+          <GrammarHighlightPlugin
+            suggestions={grammarSuggestions}
+            activeSuggestionId={activeGrammarSuggestionId}
+            onSuggestionSelect={onActiveGrammarSuggestionChange}
+            replacementRequest={pendingGrammarReplacement}
+            onReplacementApplied={onGrammarReplacementApplied}
           />
           <PlagiarismHighlightPlugin
             matchedSources={plagiarismSources}
