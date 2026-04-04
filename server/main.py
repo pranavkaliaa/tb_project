@@ -2966,7 +2966,7 @@ async def create_document(doc_data: DocumentCreate, current_user: UserInDB = Dep
         "updated_at": now
     }
     
-    result = await db.documents_collection.insert_one(doc_dict)
+    result = await db.grammar_documents_collection.insert_one(doc_dict)
     
     return DocumentResponse(
         id=str(result.inserted_id),
@@ -2982,7 +2982,7 @@ async def get_user_documents(current_user: UserInDB = Depends(get_current_user))
     if not db.db_connected:
         raise HTTPException(status_code=503, detail="Database not connected.")
         
-    cursor = db.documents_collection.find({"user_id": ObjectId(current_user.id)}).sort("updated_at", -1)
+    cursor = db.grammar_documents_collection.find({"user_id": ObjectId(current_user.id)}).sort("updated_at", -1)
     
     documents = []
     async for doc in cursor:
@@ -3006,7 +3006,7 @@ async def update_document(document_id: str, doc_data: DocumentUpdate, current_us
     update_fields = {k: v for k, v in doc_data.model_dump().items() if v is not None}
     update_fields["updated_at"] = datetime.utcnow()
     
-    result = await db.documents_collection.find_one_and_update(
+    result = await db.grammar_documents_collection.find_one_and_update(
         {"_id": doc_oid, "user_id": ObjectId(current_user.id)},
         {"$set": update_fields},
         return_document=True
@@ -3029,7 +3029,7 @@ async def delete_document(document_id: str, current_user: UserInDB = Depends(get
         raise HTTPException(status_code=400, detail="Invalid Document ID format.")
         
     # 1. Delete the actual document
-    result = await db.documents_collection.delete_one({"_id": doc_oid, "user_id": ObjectId(current_user.id)})
+    result = await db.grammar_documents_collection.delete_one({"_id": doc_oid, "user_id": ObjectId(current_user.id)})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Document not found.")
         
