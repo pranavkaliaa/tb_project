@@ -183,3 +183,20 @@ class AISentenceResult(BaseModel):
 class AIDetectionResponse(BaseModel):
     overall_ai_probability: float = Field(..., description="Average AI probability across the entire text.")
     sentences: List[AISentenceResult] = Field(..., description="Granular breakdown of each sentence.")
+
+##Grammarly presistant document 
+# --- Document Models ---
+class DocumentCreate(BaseModel):
+    title: str = Field(..., description="The name of the document shown on the dashboard")
+    content: str = Field(default="", description="The initial text content")
+
+class DocumentResponse(BaseModel):
+    id: str
+    title: str
+    content: str
+    created_at: datetime
+    updated_at: datetime
+
+class DocumentUpdate(BaseModel):
+    title: Optional[str] = None
+    content: Optional[str] = None
