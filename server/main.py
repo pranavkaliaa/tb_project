@@ -49,6 +49,7 @@ from services.ocr import extract_text
 #Grammar Imports
 from services.grammar_service import analyze_grammar_stream,init_language_tool, close_language_tool
 import nltk
+from models import DocumentResponse,DocumentCreate,DocumentUpdate
 
 #Plagiarism imports
 from models import PlagiarismRequest, PlagiarismResponse
@@ -2911,8 +2912,6 @@ async def get_participated_quizzes(current_user: UserInDB = Depends(get_current_
 
 # Grammar Check Endpoints
 
-
-#  Add the WebSocket Endpoint ---
 @app.websocket("/ws/grammar")
 async def websocket_grammar(
     websocket: WebSocket,
@@ -2927,19 +2926,19 @@ async def websocket_grammar(
     try:
         while True:
             payload = await websocket.receive_json()
-            text = payload.get("text", "")
-            text_id = payload.get("text_id") 
+            document_id = payload.get("document_id")
+            text = payload.get("text", "") 
             
             # --- NEW: Extract Goals ---
             audience = payload.get("audience", "General")
             tone = payload.get("tone", "Neutral")
 
-            if not text:
+            if not document_id or not text:
                 continue
 
             # Pass goals to the analyzer
-            async for update in analyze_grammar_stream(text, audience, tone):
-                update["text_id"] = text_id
+            async for update in analyze_grammar_stream(document_id, text, audience, tone):
+                update["document_id"] = document_id
                 await websocket.send_json(update)
 
     except WebSocketDisconnect:
@@ -2951,6 +2950,93 @@ async def websocket_grammar(
         except:
             pass
 
+
+@app.post("/api/grammar-documents", response_model=DocumentResponse)
+async def create_document(doc_data: DocumentCreate, current_user: UserInDB = Depends(get_current_user)):
+    """Creates a new empty document for the user."""
+    if not db.db_connected:
+        raise HTTPException(status_code=503, detail="Database not connected.")
+        
+    now = datetime.utcnow()
+    doc_dict = {
+        "user_id": ObjectId(current_user.id),
+        "title": doc_data.title,
+        "content": doc_data.content,
+        "created_at": now,
+        "updated_at": now
+    }
+    
+    result = await db.documents_collection.insert_one(doc_dict)
+    
+    return DocumentResponse(
+        id=str(result.inserted_id),
+        title=doc_dict["title"],
+        content=doc_dict["content"],
+        created_at=doc_dict["created_at"],
+        updated_at=doc_dict["updated_at"]
+    )
+
+@app.get("/api/grammar-documents", response_model=List[DocumentResponse])
+async def get_user_documents(current_user: UserInDB = Depends(get_current_user)):
+    """Fetches all documents for the dashboard, sorted by newest first."""
+    if not db.db_connected:
+        raise HTTPException(status_code=503, detail="Database not connected.")
+        
+    cursor = db.documents_collection.find({"user_id": ObjectId(current_user.id)}).sort("updated_at", -1)
+    
+    documents = []
+    async for doc in cursor:
+        documents.append(DocumentResponse(
+            id=str(doc["_id"]),
+            title=doc.get("title", "Untitled"),
+            content=doc.get("content", ""),
+            created_at=doc["created_at"],
+            updated_at=doc["updated_at"]
+        ))
+    return documents
+
+@app.put("/api/grammar-documents/{document_id}", response_model=DocumentResponse)
+async def update_document(document_id: str, doc_data: DocumentUpdate, current_user: UserInDB = Depends(get_current_user)):
+    """Updates the document title or auto-saves the text content."""
+    try:
+        doc_oid = ObjectId(document_id)
+    except:
+        raise HTTPException(status_code=400, detail="Invalid Document ID format.")
+        
+    update_fields = {k: v for k, v in doc_data.model_dump().items() if v is not None}
+    update_fields["updated_at"] = datetime.utcnow()
+    
+    result = await db.documents_collection.find_one_and_update(
+        {"_id": doc_oid, "user_id": ObjectId(current_user.id)},
+        {"$set": update_fields},
+        return_document=True
+    )
+    
+    if not result:
+        raise HTTPException(status_code=404, detail="Document not found.")
+        
+    return DocumentResponse(
+        id=str(result["_id"]), title=result["title"], content=result["content"],
+        created_at=result["created_at"], updated_at=result["updated_at"]
+    )
+
+@app.delete("/api/documents/{document_id}")
+async def delete_document(document_id: str, current_user: UserInDB = Depends(get_current_user)):
+    """Deletes the document AND completely wipes its cached grammar suggestions."""
+    try:
+        doc_oid = ObjectId(document_id)
+    except:
+        raise HTTPException(status_code=400, detail="Invalid Document ID format.")
+        
+    # 1. Delete the actual document
+    result = await db.documents_collection.delete_one({"_id": doc_oid, "user_id": ObjectId(current_user.id)})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Document not found.")
+        
+    # 2. Delete ALL cached grammar suggestions tied to this document
+    await db.grammar_cache_collection.delete_many({"document_id": document_id})
+    
+    return {"message": "Document and associated grammar cache deleted successfully."}
 
 @app.post("/api/grammar/plagiarism-check", response_model=PlagiarismResponse)
 async def check_plagiarism(

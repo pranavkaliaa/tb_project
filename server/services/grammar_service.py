@@ -65,36 +65,25 @@ def _run_language_tool_sync(text: str) -> List[dict]:
 GPU_SERVER_URL = os.getenv("CUSTOM_API_BASE_URL")
 INTERNAL_API_KEY = os.getenv("INTERNAL_API_KEY", "")
 
-def _get_cache_key(sentence: str, task: str) -> str:
-    """Generates a unique hash string for a specific sentence and task."""
-    unique_string = f"{task}::{sentence.strip()}"
+def _get_cache_key(document_id: str, sentence: str, task: str) -> str:
+    """Generates a unique hash string specific to THIS document, sentence, and task."""
+    unique_string = f"{document_id}::{task}::{sentence.strip()}"
     return hashlib.md5(unique_string.encode('utf-8')).hexdigest()
 
-async def _call_coedit(sentence: str, task: str, explanation: str, line_type: str, client: httpx.AsyncClient) -> dict:
-    """Hits the CoEdit GPU endpoint, utilizing MongoDB for distributed caching."""
+async def _call_coedit(sentence: str, task: str, explanation: str, line_type: str, client: httpx.AsyncClient, document_id: str) -> dict:
     
-    cache_key = _get_cache_key(sentence, task)
+    # 1. Check MongoDB for this specific document's cache
+    cache_key = _get_cache_key(document_id, sentence, task)
     
-    # 1. Check MongoDB First
     if db.db_connected:
         cached_doc = await db.grammar_cache_collection.find_one({"_id": cache_key})
         if cached_doc:
             edited_text = cached_doc.get("edited_text")
-            
-            # If the cached result means "no change needed"
             if not edited_text or edited_text.strip().lower() == sentence.strip().lower():
                 return None
-                
-            # Otherwise, yield the cached suggestion instantly
-            suggestion = GrammarSuggestion(
-                original_text=sentence,
-                suggestion=edited_text,
-                explanation=explanation,
-                line_type=line_type
-            )
-            return suggestion.model_dump()
+            return GrammarSuggestion(original_text=sentence, suggestion=edited_text, explanation=explanation, line_type=line_type).model_dump()
 
-    # 2. If not in Mongo (or Mongo is down), call the GPU
+    # 2. Call the GPU if not cached
     try:
         response = await client.post(
             f"{GPU_SERVER_URL}/v1/grammar/edit",
@@ -105,13 +94,14 @@ async def _call_coedit(sentence: str, task: str, explanation: str, line_type: st
         response.raise_for_status()
         edited_text = response.json()["edited_text"]
         
-        # 3. Save the raw result to MongoDB using an Upsert
-        # The TTL index we created will automatically delete this after 1 hour
+        # 3. Save to MongoDB permanently, tied to the document_id
         if db.db_connected:
             await db.grammar_cache_collection.update_one(
                 {"_id": cache_key},
                 {
                     "$set": {
+                        "document_id": document_id, # <--- We save the doc ID here!
+                        "sentence": sentence,
                         "edited_text": edited_text,
                         "created_at": datetime.utcnow()
                     }
@@ -119,24 +109,14 @@ async def _call_coedit(sentence: str, task: str, explanation: str, line_type: st
                 upsert=True
             )
         
-        # 4. Return the suggestion if a change was actually made
         if edited_text and edited_text.strip().lower() != sentence.strip().lower():
-            suggestion = GrammarSuggestion(
-                original_text=sentence,
-                suggestion=edited_text,
-                explanation=explanation,
-                line_type=line_type
-            )
-            return suggestion.model_dump()
+            return GrammarSuggestion(original_text=sentence, suggestion=edited_text, explanation=explanation, line_type=line_type).model_dump()
             
         return None
-        
     except Exception as e:
-        print(f"⚠️ CoEdit Failed ({line_type}) for '{sentence[:20]}...': {repr(e)}")
         return None
-
 # --- Combined Orchestration ---
-async def analyze_grammar_stream(text: str, audience: str = "General", tone: str = "Neutral") -> AsyncGenerator[dict, None]:
+async def analyze_grammar_stream(document_id: str,text: str, audience: str = "General", tone: str = "Neutral") -> AsyncGenerator[dict, None]:
     if not text or not text.strip():
         yield {"status": "done", "line_type": "all", "suggestions": []}
         return
@@ -158,7 +138,7 @@ async def analyze_grammar_stream(text: str, audience: str = "General", tone: str
 
     async def bounded_coedit_call(sentence: str, task: str, explanation: str, line_type: str, client: httpx.AsyncClient):
         async with semaphore:
-            return await _call_coedit(sentence, task, explanation, line_type, client)
+            return await _call_coedit(sentence, task, explanation, line_type, client,document_id)
 
     # 4. Stream results
     async with httpx.AsyncClient(limits=httpx.Limits(max_connections=50)) as client:
