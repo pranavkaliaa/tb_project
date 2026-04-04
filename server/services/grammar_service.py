@@ -1,13 +1,16 @@
 import os
+import httpx
 import asyncio
 import language_tool_python
 from typing import List,AsyncGenerator
-from fastapi import status
-from langchain_core.messages import SystemMessage, HumanMessage
-from langchain_ollama import ChatOllama
+import nltk
+import hashlib
+from datetime import datetime
+
 
 # Import the strict schemas from your models domain (created in the previous step)
 from models import GrammarSuggestion,StyleResponse
+import db
 
 
 # --- 1. LanguageTool Setup (Red Lines) ---
@@ -59,85 +62,134 @@ def _run_language_tool_sync(text: str) -> List[dict]:
     return red_lines
 
 # Retrieve environment variables
-GPU_SERVER_URL = os.getenv("CUSTOM_API_BASE_URL", "http://localhost:8001")
+GPU_SERVER_URL = os.getenv("CUSTOM_API_BASE_URL")
 INTERNAL_API_KEY = os.getenv("INTERNAL_API_KEY", "")
-CUSTOM_LLM_MODEL = os.getenv("CUSTOM_LLM_MODEL", "qwen2.5:14b")
 
-# Initialize the native Ollama LLM
-llm = ChatOllama(
-    base_url=GPU_SERVER_URL,
-    model=CUSTOM_LLM_MODEL,
-    temperature=0.0, # Strict 0.0 for analytical tasks
-    # Inject the required custom headers for your GPU server's Security dependency
-    client_kwargs={
-        "headers": {
-            "X-Internal-API-Key": INTERNAL_API_KEY,
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
-        }
-    }
-)
+def _get_cache_key(sentence: str, task: str) -> str:
+    """Generates a unique hash string for a specific sentence and task."""
+    unique_string = f"{task}::{sentence.strip()}"
+    return hashlib.md5(unique_string.encode('utf-8')).hexdigest()
 
-# Bind the Pydantic schema directly to the model. 
-# Ollama natively supports this via JSON schema enforcement.
-structured_llm = llm.with_structured_output(StyleResponse)
+async def _call_coedit(sentence: str, task: str, explanation: str, line_type: str, client: httpx.AsyncClient) -> dict:
+    """Hits the CoEdit GPU endpoint, utilizing MongoDB for distributed caching."""
+    
+    cache_key = _get_cache_key(sentence, task)
+    
+    # 1. Check MongoDB First
+    if db.db_connected:
+        cached_doc = await db.grammar_cache_collection.find_one({"_id": cache_key})
+        if cached_doc:
+            edited_text = cached_doc.get("edited_text")
+            
+            # If the cached result means "no change needed"
+            if not edited_text or edited_text.strip().lower() == sentence.strip().lower():
+                return None
+                
+            # Otherwise, yield the cached suggestion instantly
+            suggestion = GrammarSuggestion(
+                original_text=sentence,
+                suggestion=edited_text,
+                explanation=explanation,
+                line_type=line_type
+            )
+            return suggestion.model_dump()
 
-# --- 3. Combined Orchestration ---
+    # 2. If not in Mongo (or Mongo is down), call the GPU
+    try:
+        response = await client.post(
+            f"{GPU_SERVER_URL}/v1/grammar/edit",
+            json={"text": sentence, "task": task},
+            headers={"X-Internal-API-Key": INTERNAL_API_KEY},
+            timeout=20.0 
+        )
+        response.raise_for_status()
+        edited_text = response.json()["edited_text"]
+        
+        # 3. Save the raw result to MongoDB using an Upsert
+        # The TTL index we created will automatically delete this after 1 hour
+        if db.db_connected:
+            await db.grammar_cache_collection.update_one(
+                {"_id": cache_key},
+                {
+                    "$set": {
+                        "edited_text": edited_text,
+                        "created_at": datetime.utcnow()
+                    }
+                },
+                upsert=True
+            )
+        
+        # 4. Return the suggestion if a change was actually made
+        if edited_text and edited_text.strip().lower() != sentence.strip().lower():
+            suggestion = GrammarSuggestion(
+                original_text=sentence,
+                suggestion=edited_text,
+                explanation=explanation,
+                line_type=line_type
+            )
+            return suggestion.model_dump()
+            
+        return None
+        
+    except Exception as e:
+        print(f"⚠️ CoEdit Failed ({line_type}) for '{sentence[:20]}...': {repr(e)}")
+        return None
+
+# --- Combined Orchestration ---
 async def analyze_grammar_stream(text: str, audience: str = "General", tone: str = "Neutral") -> AsyncGenerator[dict, None]:
-    """
-    Yields 'red' (LanguageTool), then 'blue', 'green', and 'purple' (LLM) suggestions.
-    """
     if not text or not text.strip():
         yield {"status": "done", "line_type": "all", "suggestions": []}
         return
 
-    # 1. Fire off both tasks simultaneously
+    # 1. Fire off LanguageTool immediately
     red_task = asyncio.create_task(asyncio.to_thread(_run_language_tool_sync, text))
 
-    # 2. Fire off the heavy LLM stylistic task using Classic Grammarly logic
-    system_prompt = f"""You are an expert copyeditor mimicking the 'Grammarly Classic' experience.
-The user has set their writing goals:
-- Target Audience: {audience}
-- Desired Tone: {tone}
+    # 2. Break the massive text into manageable sentences
+    sentences: List[str] = []
+    for paragraph in text.split('\n'):
+        if paragraph.strip():
+            sentences.extend(nltk.sent_tokenize(paragraph))
 
-Analyze the text and provide suggestions categorizing them STRICTLY into these three types:
-1. 'blue' (Clarity): Fix wordy, awkward, or confusing phrasing. Make it concise and direct.
-2. 'green' (Engagement): Enhance vocabulary. Replace bland, overused words (like 'very', 'good', 'bad') with compelling alternatives.
-3. 'purple' (Delivery): Adjust the phrasing so it perfectly matches the requested tone ({tone}) and audience ({audience}). Fix anything that sounds off-target.
-
-Rules:
-- DO NOT check for basic spelling or simple punctuation errors (another tool handles that).
-- Extract the exact original text segment, provide a better suggestion, and briefly explain why.
-"""
+    tone_instruction = f"Rewrite to make this {tone.lower()}" if tone.lower() != "neutral" else "Make this text neutral"
     
-    messages = [
-        SystemMessage(
-            content=system_prompt
-        ),
-        HumanMessage(content=f"Text to analyze:\n\n{text}")
-    ]
-    llm_task = asyncio.create_task(structured_llm.ainvoke(messages))
+    # 3. Use a Semaphore to prevent DDoS-ing your own GPU server
+    # This allows max 15 concurrent sentence requests at a time
+    semaphore = asyncio.Semaphore(15)
 
-    # 2. Wait for the fast task (LanguageTool) and yield immediately
-    try:
-        red_results = await red_task
-        yield {"status": "partial", "line_type": "red", "suggestions": red_results}
-    except Exception as e:
-        print(f"⚠️ LanguageTool Error: {e}")
-        yield {"status": "partial", "line_type": "red", "suggestions": [], "error": str(e)}
+    async def bounded_coedit_call(sentence: str, task: str, explanation: str, line_type: str, client: httpx.AsyncClient):
+        async with semaphore:
+            return await _call_coedit(sentence, task, explanation, line_type, client)
 
-    # 3. Wait for the heavy LLM task and yield when ready
-    try:
-        llm_response = await llm_task
-        llm_results = [s.model_dump() for s in llm_response.suggestions] if (llm_response and llm_response.suggestions) else []
-        
-        # Stream each category separately so the frontend can animate them in one by one
-        for color in ["blue", "green", "purple"]:
-            color_results = [s for s in llm_results if s["line_type"] == color]
-            if color_results:
-                yield {"status": "partial", "line_type": color, "suggestions": color_results}
+    # 4. Stream results
+    async with httpx.AsyncClient(limits=httpx.Limits(max_connections=50)) as client:
+        llm_tasks = []
+        for sentence in sentences:
+            # Skip tiny fragments that don't need stylistic editing
+            if len(sentence.strip()) < 5:
+                continue
+                
+            llm_tasks.append(bounded_coedit_call(
+                sentence, "Rewrite to make this easier to understand", "Rewritten for better clarity and flow.", "blue", client
+            ))
+            llm_tasks.append(bounded_coedit_call(
+                sentence, "Paraphrase this", "Alternative phrasing for better engagement.", "green", client
+            ))
+            llm_tasks.append(bounded_coedit_call(
+                sentence, tone_instruction, f"Adjusted to match a {tone} tone.", "purple", client
+            ))
 
-    except Exception as e:
-        print(f"⚠️ LLM Style Error: {e}")
-        yield {"status": "partial", "line_type": "llm_features", "suggestions": [], "error": "Style engine failed."}
-    # 4. Signal completion so the frontend knows to stop showing loading states
+        # Yield Red instantly
+        try:
+            red_results = await red_task
+            yield {"status": "partial", "line_type": "red", "suggestions": red_results}
+        except Exception as e:
+            yield {"status": "partial", "line_type": "red", "suggestions": [], "error": str(e)}
+
+        # Yield Blue, Green, Purple instantly as each individual sentence finishes!
+        for completed_task in asyncio.as_completed(llm_tasks):
+            result = await completed_task
+            if result:
+                 yield {"status": "partial", "line_type": result["line_type"], "suggestions": [result]}
+
+    # 5. Signal completion
     yield {"status": "done"}

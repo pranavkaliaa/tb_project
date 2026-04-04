@@ -48,6 +48,7 @@ from services.ocr import extract_text
 
 #Grammar Imports
 from services.grammar_service import analyze_grammar_stream,init_language_tool, close_language_tool
+import nltk
 
 #Plagiarism imports
 from models import PlagiarismRequest, PlagiarismResponse
@@ -115,6 +116,17 @@ async def lifespan(app: FastAPI):
     global gcs_quiz_source_docs_client,gcs_quiz_source_docs_bucket_name
 
     print("🔄 Starting FastAPI application...")
+    try:
+        print("🔄 Checking NLTK 'punkt_tab' tokenizer...")
+        await asyncio.to_thread(nltk.data.find, 'tokenizers/punkt_tab')
+        print("✅ NLTK 'punkt_tab' tokenizer found.")
+    except LookupError:
+        print("🔄 Downloading NLTK 'punkt_tab' tokenizer...")
+        await asyncio.to_thread(nltk.download, 'punkt_tab')
+        print("✅ NLTK 'punkt_tab' tokenizer downloaded successfully.")
+   
+   
+   
     #initalizing database
     try:
         await db.init_db()
