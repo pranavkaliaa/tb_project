@@ -31,7 +31,9 @@ function GrammarChecker() {
   const [selectedTone, setSelectedTone] = useState(toneOptions[1]);
   const [grammarResults, setGrammarResults] = useState([]);
   const [grammarStatus, setGrammarStatus] = useState("idle");
+  const [activeSidebarTab, setActiveSidebarTab] = useState(0);
   const [activeGrammarSuggestionId, setActiveGrammarSuggestionId] = useState("");
+  const [activeGrammarFilter, setActiveGrammarFilter] = useState("red");
   const [pendingGrammarReplacement, setPendingGrammarReplacement] = useState(null);
   const [editorText, setEditorText] = useState("");
   const [plagiarismResult, setPlagiarismResult] = useState(null);
@@ -49,11 +51,15 @@ function GrammarChecker() {
     const normalizedResults = normalizeGrammarSuggestions(nextResults);
 
     setActiveGrammarSuggestionId((currentId) => {
+      if (!currentId) {
+        return "";
+      }
+
       if (normalizedResults.some((item) => item.id === currentId)) {
         return currentId;
       }
 
-      return normalizedResults[0]?.id || "";
+      return "";
     });
   };
 
@@ -69,7 +75,11 @@ function GrammarChecker() {
     });
   };
 
-  const handleGrammarReplacementApplied = (requestId, wasApplied) => {
+  const handleGrammarReplacementApplied = (
+    requestId,
+    wasApplied,
+    suggestionId
+  ) => {
     setPendingGrammarReplacement((currentRequest) =>
       currentRequest?.requestId === requestId ? null : currentRequest
     );
@@ -78,7 +88,13 @@ function GrammarChecker() {
       return;
     }
 
-    setActiveGrammarSuggestionId("");
+    setGrammarResults((currentResults) =>
+      currentResults.filter((item) => item.id !== suggestionId)
+    );
+
+    setActiveGrammarSuggestionId((currentId) =>
+      currentId === suggestionId ? "" : currentId
+    );
   };
 
 
@@ -95,15 +111,24 @@ function GrammarChecker() {
               onGrammarUpdate={handleGrammarUpdate}
               onGrammarStatusChange={setGrammarStatus}
               onTextChange={setEditorText}
-              grammarSuggestions={normalizedGrammarResults}
+              grammarSuggestions={
+                activeSidebarTab === 0 ? normalizedGrammarResults : []
+              }
+              visibleGrammarFilter={activeGrammarFilter}
               activeGrammarSuggestionId={activeGrammarSuggestionId}
               onActiveGrammarSuggestionChange={setActiveGrammarSuggestionId}
               pendingGrammarReplacement={pendingGrammarReplacement}
               onGrammarReplacementApplied={handleGrammarReplacementApplied}
-              plagiarismSources={plagiarismResult?.matched_sources || []}
+              plagiarismSources={
+                activeSidebarTab === 2
+                  ? plagiarismResult?.matched_sources || []
+                  : []
+              }
               activeMatchedSegment={activeMatchedSegment}
               onMatchedSegmentSelect={setActiveMatchedSegment}
-              aiSentences={aiDetectionResult?.sentences || []}
+              aiSentences={
+                activeSidebarTab === 1 ? aiDetectionResult?.sentences || [] : []
+              }
               activeAiSentence={activeAiSentence}
               onAiSentenceSelect={setActiveAiSentence}
             />
@@ -112,9 +137,13 @@ function GrammarChecker() {
           <GrammarCheckerSideBar
             grammarResults={normalizedGrammarResults}
             grammarStatus={grammarStatus}
+            activeSidebarTab={activeSidebarTab}
+            onActiveSidebarTabChange={setActiveSidebarTab}
             activeGrammarSuggestionId={activeGrammarSuggestionId}
             onActiveGrammarSuggestionChange={setActiveGrammarSuggestionId}
             onApplyGrammarSuggestion={handleApplyGrammarSuggestion}
+            activeGrammarFilter={activeGrammarFilter}
+            onActiveGrammarFilterChange={setActiveGrammarFilter}
             audienceOptions={audienceOptions}
             selectedAudience={selectedAudience}
             setSelectedAudience={setSelectedAudience}

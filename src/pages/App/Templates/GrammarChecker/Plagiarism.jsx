@@ -2,8 +2,9 @@ import { ExternalLink } from "lucide-react";
 import { useState } from "react";
 import Skeleton from "@mui/material/Skeleton";
 import { checkPlagiarism } from "../../../../services/api";
-import plagiarismImage from "../../../../assets/magnifier.jpg";
 import GaugeChart from 'react-gauge-chart'
+import { GCLoader } from "../../../../components";
+
 
 function Plagiarism({
   text,
@@ -44,17 +45,14 @@ function Plagiarism({
     <div className="h-[520px] space-y-4 overflow-auto">
       <div className="flex flex-row items-center justify-center">
         <div className="flex-1 space-y-3">
-          <p className="text-xl font-bold">Checking for plagiarism and AI text...</p>
+          <p className="text-xl font-bold">{loading ? "Checking for plagiarism .." : "Plagiarism Checker"} </p>
           <p className="text-slate-400">
-            We're comparing your document to billions of web pages and academic
-            papers, and detecting patterns often used by AI.
+            {loading ? " We're comparing your document to billions of web pages and academic papers, and detecting patterns often used by AI."
+            : "  Discover if your content is unique or matches existing sources online."}
+           
           </p>
         </div>
-        <img
-          src={plagiarismImage}
-          alt="Plagiarism Check"
-          className="h-24 w-24 shrink-0 rounded-lg object-contain"
-        />
+
       </div>
 
       <button
@@ -67,23 +65,14 @@ function Plagiarism({
 
       {error && <p className="text-sm text-red-500">{error}</p>}
 
-      {loading && (
-        <div className="space-y-3 rounded-xl border border-slate-200 p-4">
-          <Skeleton variant="text" width="45%" height={32} />
-          <Skeleton variant="text" width="40%" height={28} />
+         {loading &&   <div className="mt-10"><GCLoader/></div>}
 
-          <div className="space-y-2 pt-2">
-            <Skeleton variant="text" width="32%" height={28} />
-            <Skeleton variant="rounded" height={72} />
-            <Skeleton variant="rounded" height={72} />
-          </div>
-        </div>
-      )}
+      
 
       {!loading && result && (
         <div className="space-y-3 rounded-xl border border-slate-200 p-4">
         <p className="text-lg text-center"> Plagiarism Score</p>
-         <div style={{ width: "300px" }} className="text-center">
+         <div className="w-full px-10">
       <GaugeChart
         id="gauge-chart2"
         nrOfLevels={20}

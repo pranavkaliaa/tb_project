@@ -4,6 +4,7 @@ import { $getRoot } from "lexical";
 import { startGrammarStream } from "@/services/api";
 
 const RECONNECT_DELAY_MS = 1500;
+const SUGGESTION_EMIT_DELAY_MS = 120;
 
 function buildSuggestionKey(item = {}) {
   return [
@@ -23,6 +24,7 @@ export default function GrammarPlugin({
   onGrammarUpdate,
   onGrammarStatusChange,
   onTextChange,
+  replacementRequest,
 }) {
   const [editor] = useLexicalComposerContext();
   const socketRef = useRef(null);
@@ -35,7 +37,11 @@ export default function GrammarPlugin({
   const reconnectTimeoutRef = useRef(null);
   const shouldReconnectRef = useRef(true);
   const accumulatedSuggestionsRef = useRef([]);
+  const visibleSuggestionsRef = useRef([]);
   const activeTextRef = useRef("");
+  const preserveSuggestionsUntilRefreshRef = useRef(false);
+  const pendingFreshSuggestionsRef = useRef(false);
+  const emitSuggestionsTimeoutRef = useRef(null);
 
   useEffect(() => {
     grammarUpdateRef.current = onGrammarUpdate;
@@ -49,11 +55,44 @@ export default function GrammarPlugin({
     textChangeRef.current = onTextChange;
   }, [onTextChange]);
 
-  const resetGrammarState = () => {
+  const clearScheduledSuggestionEmit = () => {
+    if (emitSuggestionsTimeoutRef.current) {
+      window.clearTimeout(emitSuggestionsTimeoutRef.current);
+      emitSuggestionsTimeoutRef.current = null;
+    }
+  };
+
+  const emitSuggestions = (nextSuggestions) => {
+    clearScheduledSuggestionEmit();
+    visibleSuggestionsRef.current = nextSuggestions;
+    grammarUpdateRef.current?.(nextSuggestions);
+  };
+
+  const scheduleSuggestionsEmit = (nextSuggestions) => {
+    clearScheduledSuggestionEmit();
+    emitSuggestionsTimeoutRef.current = window.setTimeout(() => {
+      emitSuggestionsTimeoutRef.current = null;
+      visibleSuggestionsRef.current = nextSuggestions;
+      grammarUpdateRef.current?.(nextSuggestions);
+    }, SUGGESTION_EMIT_DELAY_MS);
+  };
+
+  const resetGrammarState = ({ preserveVisibleSuggestions = false } = {}) => {
     accumulatedSuggestionsRef.current = [];
     lastSentPayloadRef.current = "";
-    grammarUpdateRef.current?.([]);
+
+    if (!preserveVisibleSuggestions) {
+      emitSuggestions([]);
+    }
   };
+
+  useEffect(() => {
+    if (!replacementRequest?.requestId) {
+      return;
+    }
+
+    preserveSuggestionsUntilRefreshRef.current = true;
+  }, [replacementRequest]);
 
   useEffect(() => {
     shouldReconnectRef.current = true;
@@ -88,11 +127,12 @@ export default function GrammarPlugin({
                 line_type: item?.line_type || data.line_type || "red",
               }))
             : [];
-          const nextSuggestions = [...accumulatedSuggestionsRef.current];
+          const baseSuggestions = pendingFreshSuggestionsRef.current
+            ? []
+            : accumulatedSuggestionsRef.current;
+          const nextSuggestions = [...baseSuggestions];
           const seenKeys = new Set(
-            accumulatedSuggestionsRef.current.map((item) =>
-              buildSuggestionKey(item)
-            )
+            baseSuggestions.map((item) => buildSuggestionKey(item))
           );
 
           suggestionsWithLineType.forEach((item) => {
@@ -107,8 +147,10 @@ export default function GrammarPlugin({
           });
 
           accumulatedSuggestionsRef.current = nextSuggestions;
+          pendingFreshSuggestionsRef.current = false;
+          preserveSuggestionsUntilRefreshRef.current = false;
           grammarStatusChangeRef.current?.(data.status || "updated");
-          grammarUpdateRef.current?.(nextSuggestions);
+          scheduleSuggestionsEmit(nextSuggestions);
         },
         onError: (message) => {
           console.error(message);
@@ -143,9 +185,13 @@ export default function GrammarPlugin({
         window.clearTimeout(debounceRef.current);
       }
 
+      clearScheduledSuggestionEmit();
       clearReconnectTimeout();
       accumulatedSuggestionsRef.current = [];
+      visibleSuggestionsRef.current = [];
       activeTextRef.current = "";
+      pendingFreshSuggestionsRef.current = false;
+      preserveSuggestionsUntilRefreshRef.current = false;
 
       const currentSocket = socketRef.current;
 
@@ -172,14 +218,28 @@ export default function GrammarPlugin({
         if (!normalizedText) {
           latestPayloadRef.current = null;
           activeTextRef.current = "";
+          pendingFreshSuggestionsRef.current = false;
+          preserveSuggestionsUntilRefreshRef.current = false;
+          clearScheduledSuggestionEmit();
           resetGrammarState();
           grammarStatusChangeRef.current?.("idle");
           return;
         }
 
         if (activeTextRef.current !== text) {
+          const shouldPreserveVisibleSuggestions =
+            preserveSuggestionsUntilRefreshRef.current ||
+            visibleSuggestionsRef.current.length > 0;
+
           activeTextRef.current = text;
-          resetGrammarState();
+          pendingFreshSuggestionsRef.current = true;
+          resetGrammarState({
+            preserveVisibleSuggestions: shouldPreserveVisibleSuggestions,
+          });
+
+          if (shouldPreserveVisibleSuggestions) {
+            grammarStatusChangeRef.current?.("refreshing");
+          }
         }
 
         const nextPayload = {

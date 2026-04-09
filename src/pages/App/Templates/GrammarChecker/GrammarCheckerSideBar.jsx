@@ -12,9 +12,13 @@ function classNames(...classes) {
 function GrammarCheckerSideBar({
   grammarResults = [],
   grammarStatus = "idle",
+  activeSidebarTab = 0,
+  onActiveSidebarTabChange,
   activeGrammarSuggestionId = "",
   onActiveGrammarSuggestionChange,
   onApplyGrammarSuggestion,
+  activeGrammarFilter = "red",
+  onActiveGrammarFilterChange,
   editorText = "",
   plagiarismResult = null,
   onPlagiarismResultChange,
@@ -94,7 +98,10 @@ function GrammarCheckerSideBar({
             </button>
           </div>
 
-          <TabGroup defaultIndex={0}>
+          <TabGroup
+            selectedIndex={activeSidebarTab}
+            onChange={onActiveSidebarTabChange}
+          >
             <div className="mb-4 w-full rounded-lg bg-white px-2">
               <TabList className="flex space-x-1 rounded-xl bg-[#6A4262] p-1">
                 <Tab
@@ -144,6 +151,8 @@ function GrammarCheckerSideBar({
                     activeSuggestionId={activeGrammarSuggestionId}
                     onSuggestionSelect={onActiveGrammarSuggestionChange}
                     onSuggestionApply={onApplyGrammarSuggestion}
+                    activeFilter={activeGrammarFilter}
+                    onActiveFilterChange={onActiveGrammarFilterChange}
                   />
                 </TabPanel>
                 <TabPanel>

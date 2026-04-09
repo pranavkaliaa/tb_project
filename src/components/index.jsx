@@ -24,6 +24,8 @@ import Pagination from "./Pagination";
 import DataTable from "./Datatable";
 import DataCard from "./Datacard";
 import UploadZone2 from "./forms/UploadZone2";
+import GCLoader from "./ui/gcLoader";
+
 
 export {
     Input,
@@ -46,5 +48,6 @@ export {
     Tooltip,
     UploadZone2,
     Loader,
-    Loader2
+    Loader2,
+    GCLoader
 };

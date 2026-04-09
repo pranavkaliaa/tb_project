@@ -812,6 +812,14 @@ export const checkAiContent = async (text) => {
   return api.post("api/grammar/ai-detection",{text});
 }
 
+export const gcupload = async (payload)=>{
+  return api.post("/api/grammar-documents", payload);
+}
+
+export const docListing = ()=>{
+  return api.get("/api/grammar-documents");
+}
+
 
 export default api;
 

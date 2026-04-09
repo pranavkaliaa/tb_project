@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 
 const FILTERS = [
   {
@@ -45,8 +45,9 @@ function ReviewSuggest({
   activeSuggestionId = "",
   onSuggestionSelect,
   onSuggestionApply,
+  activeFilter = "red",
+  onActiveFilterChange,
 }) {
-  const [activeFilter, setActiveFilter] = useState("red");
   const categorizedSuggestions = useMemo(() => {
     return suggestions.reduce(
       (result, item) => {
@@ -96,7 +97,7 @@ function ReviewSuggest({
             <button
               key={filter.id}
               type="button"
-              onClick={() => setActiveFilter(filter.id)}
+              onClick={() => onActiveFilterChange?.(filter.id)}
               className={`border-r border-slate-200 px-3 py-4 text-left transition last:border-r-0 ${
                 isActive ? "bg-slate-50" : "bg-white hover:bg-slate-50/70"
               }`}

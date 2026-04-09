@@ -1,6 +1,9 @@
+
+
+import { GCLoader } from "../../../../components";
 import { checkAiContent } from "../../../../services/api";
 import { useState } from "react";
-import Skeleton from "@mui/material/Skeleton";
+import GaugeChart from 'react-gauge-chart'
 
 function AiDetector({
   text,
@@ -36,10 +39,10 @@ function AiDetector({
     <div className="h-[520px] space-y-4 overflow-auto">
       <div className="flex flex-row items-center justify-center">
         <div className="flex-1 space-y-3">
-          <p className="text-xl font-bold">Checking for AI text...</p>
+          <p className="text-xl font-bold"> {loading ? "Checking for AI text..." : "AI Detector"}</p>
           <p className="text-slate-400">
-            We're comparing your document to billions of web pages and academic
-            papers, and detecting patterns often used by AI.
+           {loading ? " We're comparing your document to billions of web pages and academic papers, and detecting patterns often used by AI." 
+           : "This tool analyzes writing patterns to determine if content is AI-generated or human-written."}
           </p>
         </div>
         {/* <img
@@ -59,34 +62,30 @@ function AiDetector({
 
       {error && <p className="text-sm text-red-500">{error}</p>}
 
-      {loading && (
-        <div className="space-y-3 rounded-xl border border-slate-200 p-4">
-          <Skeleton variant="text" width="50%" height={32} />
-          <Skeleton variant="rounded" height={96} />
-          <div className="space-y-3 pt-2">
-            <Skeleton variant="rounded" height={82} />
-            <Skeleton variant="rounded" height={82} />
-            <Skeleton variant="rounded" height={82} />
-          </div>
-        </div>
-      )}
+      {loading &&   <div className="mt-10"><GCLoader/></div>}
 
       {!loading && result && (
         <div className="space-y-3 rounded-xl border border-slate-200 p-4">
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-center">
-            <p className="text-sm font-medium uppercase tracking-wide text-slate-500">
-              Overall AI Probability
-            </p>
-            <p
-              className={`mt-2 text-3xl font-bold ${
-                (result?.overall_ai_probability ?? 0) >= 50
-                  ? "text-red-500"
-                  : "text-green-600"
-              }`}
-            >
-              {(result?.overall_ai_probability ?? 0).toFixed(2)}%
-            </p>
-          </div>
+           <p className="text-lg text-center"> Overall AI Probability</p>
+                   <div className="w-full px-10">
+                <GaugeChart
+                  id="gauge-chart2"
+                  nrOfLevels={20}
+                  percent={(result?.overall_ai_probability ?? 0) / 100}
+                />
+              </div>
+              <p
+            className={`font-bold text-center text-2xl ${
+              (result?.overall_ai_probability ?? 0) > 70
+                ? "text-red-500"
+                : (result?.overall_ai_probability ?? 0) > 40
+                ? "text-yellow-500"
+                : "text-green-500"
+            }`}
+          >
+           {result?.plagiarism_score ?? 0}%
+          </p>
+         
 
           <div>
             <div className="mb-3 flex items-center justify-between">

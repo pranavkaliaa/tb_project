@@ -153,6 +153,12 @@ function getHighlightName(lineType = "red", isActive = false) {
     : `grammar-match-${safeLineType}`;
 }
 
+function normalizeLineType(lineType = "") {
+  return ["red", "blue", "green", "purple"].includes(lineType)
+    ? lineType
+    : "gray";
+}
+
 function buildLexicalTextIndex(root) {
   const mappings = [];
   let text = "";
@@ -287,6 +293,7 @@ function replaceTextInEditor(editor, suggestion) {
 
 export default function GrammarHighlightPlugin({
   suggestions = [],
+  visibleLineType = "red",
   activeSuggestionId = "",
   onSuggestionSelect,
   replacementRequest,
@@ -296,6 +303,7 @@ export default function GrammarHighlightPlugin({
   const [editorVersion, setEditorVersion] = useState(0);
   const matchRecordsRef = useRef([]);
   const lastAppliedRequestRef = useRef(null);
+  const previousActiveSuggestionIdRef = useRef("");
 
   useEffect(() => {
     return editor.registerUpdateListener(() => {
@@ -316,6 +324,14 @@ export default function GrammarHighlightPlugin({
     const nextMatchRecords = [];
 
     suggestions.forEach((suggestion) => {
+      const suggestionLineType = normalizeLineType(
+        suggestion.lineType || suggestion.line_type
+      );
+
+      if (suggestionLineType !== visibleLineType) {
+        return;
+      }
+
       const matches = resolveSuggestionMatches(text, suggestion);
       const ranges = matches
         .map((match) => createRangeFromOffsets(mappings, match.start, match.end))
@@ -330,8 +346,8 @@ export default function GrammarHighlightPlugin({
         matches,
       });
 
-      const defaultHighlightName = getHighlightName(suggestion.lineType, false);
-      const activeHighlightName = getHighlightName(suggestion.lineType, true);
+      const defaultHighlightName = getHighlightName(suggestionLineType, false);
+      const activeHighlightName = getHighlightName(suggestionLineType, true);
 
       if (!rangesByHighlight.has(defaultHighlightName)) {
         rangesByHighlight.set(defaultHighlightName, []);
@@ -374,12 +390,18 @@ export default function GrammarHighlightPlugin({
       rangesByHighlight.get("grammar-match-green-active")?.[0] ||
       rangesByHighlight.get("grammar-match-purple-active")?.[0];
 
-    if (activeRange) {
+    const shouldScrollToActiveSuggestion =
+      activeSuggestionId &&
+      previousActiveSuggestionIdRef.current !== activeSuggestionId;
+
+    if (activeRange && shouldScrollToActiveSuggestion) {
       activeRange.startContainer.parentElement?.scrollIntoView({
         behavior: "smooth",
         block: "center",
       });
     }
+
+    previousActiveSuggestionIdRef.current = activeSuggestionId;
 
     return () => {
       [
@@ -395,7 +417,7 @@ export default function GrammarHighlightPlugin({
         CSS.highlights.delete(highlightName);
       });
     };
-  }, [activeSuggestionId, editor, editorVersion, suggestions]);
+  }, [activeSuggestionId, editor, editorVersion, suggestions, visibleLineType]);
 
   useEffect(() => {
     const rootElement = editor.getRootElement();
@@ -453,13 +475,21 @@ export default function GrammarHighlightPlugin({
     );
 
     if (!suggestion?.suggestion) {
-      onReplacementApplied?.(replacementRequest.requestId, false);
+      onReplacementApplied?.(
+        replacementRequest.requestId,
+        false,
+        replacementRequest.suggestionId
+      );
       lastAppliedRequestRef.current = replacementRequest.requestId;
       return;
     }
 
     const didReplace = replaceTextInEditor(editor, suggestion);
-    onReplacementApplied?.(replacementRequest.requestId, didReplace);
+    onReplacementApplied?.(
+      replacementRequest.requestId,
+      didReplace,
+      replacementRequest.suggestionId
+    );
     lastAppliedRequestRef.current = replacementRequest.requestId;
   }, [editor, onReplacementApplied, replacementRequest, suggestions]);
 

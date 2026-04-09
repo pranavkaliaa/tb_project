@@ -34,6 +34,7 @@ export default function Editor({
   onGrammarStatusChange,
   onTextChange,
   grammarSuggestions = [],
+  visibleGrammarFilter = "red",
   activeGrammarSuggestionId = "",
   onActiveGrammarSuggestionChange,
   pendingGrammarReplacement = null,
@@ -65,7 +66,10 @@ export default function Editor({
         >
           <RichTextPlugin
             contentEditable={
-              <ContentEditable className="ContentEditable__root prose prose-lg max-w-none outline-none font-sans leading-7" />
+              <ContentEditable
+                className="ContentEditable__root prose prose-lg max-w-none outline-none font-sans leading-7"
+                spellCheck={false}
+              />
             }
             placeholder={
               <div className="mx-auto max-w-[680px] text-gray-400">
@@ -86,9 +90,11 @@ export default function Editor({
             onGrammarUpdate={onGrammarUpdate}
             onGrammarStatusChange={onGrammarStatusChange}
             onTextChange={onTextChange}
+            replacementRequest={pendingGrammarReplacement}
           />
           <GrammarHighlightPlugin
             suggestions={grammarSuggestions}
+            visibleLineType={visibleGrammarFilter}
             activeSuggestionId={activeGrammarSuggestionId}
             onSuggestionSelect={onActiveGrammarSuggestionChange}
             replacementRequest={pendingGrammarReplacement}

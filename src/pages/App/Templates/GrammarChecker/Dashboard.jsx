@@ -5,7 +5,9 @@ import { CirclePlus,Upload,StickyNote,Ellipsis } from 'lucide-react';
 import { Label, Input } from "@/components";
 import { Link, useNavigate } from "react-router";
 import { importDocx } from "../../../../services/docxImport";
-
+import { gcupload,docListing} from "../../../../services/api";
+import { v4 as uuidv4 } from 'uuid';
+import { useEffect, useState } from "react";
 
 const data = [{
   name:"Untitled 1",
@@ -18,20 +20,62 @@ const data = [{
 
 
 function Dashboard(){
-const navigate = useNavigate();
+  const navigate = useNavigate();
+  const [docs,setDocs] = useState([]);
+  const [search,setSearch] = useState("");
+  const id = uuidv4();
 
+  useEffect(()=>{
+const getdoc = async()=>{
+  try{
+    const res = await docListing();
+    console.log(res.data);
+    setDocs(res?.data);
+  }
+  catch(err){
+    console.log(err);
+  }
+};getdoc()
+  },[])
+
+  const handleUpload = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const html  = await importDocx(file);
+    // console.log(html );
+    console.log(id, file.name , html);
   
-const handleUpload = async (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
+    const payload = {
+    id,
+    title: file.name,
+    content: html
+  }
 
-  const html  = await importDocx(file);
-  console.log(html );
 
-  navigate(`/app/templates/grammar-checker/doc`, {
+try{
+  const res = await gcupload(payload);
+  console.log(res.data);
+    navigate(`/app/templates/grammar-checker/doc/${id}`, {
     state: { html  },
   });
+}catch(err){
+  console.log(err, "error in api");
+}
+
+
 };
+
+const handleOpenDoc = (doc)=>{
+  const html = doc?.content;
+ navigate(`/app/templates/grammar-checker/doc/${doc?.id}`, {
+    state: { html  },
+  });
+}
+
+const filteredDocs = docs.filter((doc)=>
+ doc.title.toLowerCase().includes(search.toLowerCase())
+);
 
  
     return(
@@ -55,15 +99,15 @@ const handleUpload = async (e) => {
                     </label>
                     </div>
                     <Label htmlFor="search">
-                      <Input id="search" placeholder="🔍 Search docs" className="min-w-sm"/>
+                      <Input id="search" placeholder="🔍 Search docs" value={search} onChange={(e)=>setSearch(e.target.value)} className="min-w-sm"/>
                     </Label>
                                 </div>      
 
 <h6 className="text-xl font-bold text-gray-200">Recent Docs</h6>
 
 <div className="flex flex-wrap gap-7 mt-4">
-{data.map((d,index)=>
-  <div className="min-w-sm p-4 bg-[#321236] dark:bg-slate-950 rounded-md border border-[#F75384]  " key={index}>
+{filteredDocs.map((doc)=>
+  <div className="min-w-sm p-4 bg-[#321236] dark:bg-slate-950 rounded-md border border-[#F75384] hover:shadow-xl transition-all duration-300 hover:-translate-y-2" key={doc.created_at}>
     <div className="space-y-8">
     <div className="space-y-3">
 <div className="flex justify-between items-center">
@@ -71,10 +115,10 @@ const handleUpload = async (e) => {
     <span><Ellipsis color="white"/></span>
     </div>
     <div>
-    <p className="text-lg font-semibold text-white">{d.name}</p>
+    <button className="text-lg font-semibold text-white" onClick={()=>handleOpenDoc(doc)}>{doc.title.split(".")[0]}</button>
     </div>
     </div>
-    <p className="text-md font-medium text-gray-300">Edited {d.created}</p>
+    <p className="text-md font-medium text-gray-300">Edited  {doc?.created_at?.split("T")[0]}</p>
     </div>
   </div>
 )}
