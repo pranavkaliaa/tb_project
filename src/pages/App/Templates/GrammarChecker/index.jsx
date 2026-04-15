@@ -106,6 +106,7 @@ function GrammarChecker() {
             <Editor
               html={html}
               textId={textId}
+              docId={id}
               audience={selectedAudience.value}
               tone={selectedTone.value}
               onGrammarUpdate={handleGrammarUpdate}

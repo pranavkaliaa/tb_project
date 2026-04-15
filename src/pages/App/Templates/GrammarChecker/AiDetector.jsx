@@ -72,7 +72,8 @@ function AiDetector({
                   id="gauge-chart2"
                   nrOfLevels={20}
                   percent={(result?.overall_ai_probability ?? 0) / 100}
-                />
+                  hideText={true}       
+                  />
               </div>
               <p
             className={`font-bold text-center text-2xl ${
@@ -83,7 +84,7 @@ function AiDetector({
                 : "text-green-500"
             }`}
           >
-           {result?.plagiarism_score ?? 0}%
+           {result?.overall_ai_probability  ?? 0}%
           </p>
          
 

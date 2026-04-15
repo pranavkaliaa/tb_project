@@ -19,6 +19,7 @@ function buildSuggestionKey(item = {}) {
 
 export default function GrammarPlugin({
   textId,
+  docId,
   audience = "General",
   tone = "Neutral",
   onGrammarUpdate,
@@ -244,6 +245,7 @@ export default function GrammarPlugin({
 
         const nextPayload = {
           text_id: textId,
+          doc_id: docId,
           text,
           audience,
           tone,
@@ -271,6 +273,7 @@ export default function GrammarPlugin({
     });
   }, [
     audience,
+    docId,
     editor,
     textId,
     tone,
@@ -284,6 +287,7 @@ export default function GrammarPlugin({
     const refreshedPayload = {
       ...latestPayloadRef.current,
       text_id: textId,
+      document_id: docId,
       audience,
       tone,
     };
@@ -294,7 +298,7 @@ export default function GrammarPlugin({
       socketRef.current.send(serializedPayload);
       lastSentPayloadRef.current = serializedPayload;
     }
-  }, [audience, textId, tone]);
+  }, [audience, docId, textId, tone]);
 
   return null;
 }

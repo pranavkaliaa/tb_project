@@ -76,7 +76,7 @@ function ReviewSuggest({
   }
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+    <div className="overflow-hidden mb-6 rounded-2xl border border-slate-200 bg-white">
       <div className="border-b border-slate-200 px-5 py-4">
         <div className="flex items-center gap-2">
           <h2 className="text-2xl font-semibold text-slate-900">
@@ -103,14 +103,14 @@ function ReviewSuggest({
               }`}
             >
               <div className={`mb-2 h-1.5 w-12 rounded-full ${filter.accent}`} />
-              <p className="text-lg font-medium text-slate-700">{filter.label}</p>
+              <p className="text-md -ml-2 font-medium text-slate-700">{filter.label}</p>
               <p className="text-xs text-slate-400">{count} suggestions</p>
             </button>
           );
         })}
       </div>
 
-      <div className="max-h-[540px] space-y-3 overflow-auto px-5 py-4">
+      <div className=" space-y-3 overflow-auto px-5 py-4">
         {filteredSuggestions.length ? null : (
           <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-5 text-sm text-slate-500">
             No suggestions in this category for the current text.
@@ -148,15 +148,15 @@ function ReviewSuggest({
                 <p className="text-sm font-semibold text-slate-800">
                   {item.message}
                 </p>
-                <div className="flex flex-wrap items-center gap-2 text-lg">
+                <div className="flex flex-wrap items-center gap-2 text-sm">
                   {item.original ? (
                     <span className="rounded-full bg-red-100 px-3 py-1 text-red-700 line-through">
-                      {item.original}
+                      {item.original?.slice(0, 30)+"..."}
                     </span>
                   ) : null}
                   {item.suggestion ? (
                     <span className="rounded-full bg-emerald-100 px-3 py-1 font-medium text-emerald-700">
-                      {item.suggestion}
+                      {item.suggestion?.slice(0, 30)+"..."}
                     </span>
                   ) : null}
                 </div>

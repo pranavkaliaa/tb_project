@@ -77,6 +77,7 @@ function Plagiarism({
         id="gauge-chart2"
         nrOfLevels={20}
         percent={(result?.plagiarism_score ?? 0) / 100}
+        hideText={true}
       />
     </div>
     <p

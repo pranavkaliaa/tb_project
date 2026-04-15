@@ -742,6 +742,7 @@ export const startGrammarStream = (callbacks = {}) => {
   ws.onmessage = (event) => {
     try {
       const data = JSON.parse(event.data);
+      console.log("Grammar WebSocket Message:", data);
       callbacks.onMessage?.(data);
     } catch (err) {
       console.error("Failed to parse grammar WebSocket message:", event.data, err);

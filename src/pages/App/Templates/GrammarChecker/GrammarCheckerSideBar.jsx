@@ -29,7 +29,7 @@ function GrammarCheckerSideBar({
   activeAiSentence = "",
   onActiveAiSentenceChange,
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
 
   return (
     <div className="flex h-[calc(100vh-120px)] overflow-hidden bg-white">
@@ -47,37 +47,9 @@ function GrammarCheckerSideBar({
           CORRECT WITH ASSISTANT
         </button>
 
-        <p>
-          <span className="font-base rounded-full bg-[#F75384] px-2 py-0.5 text-white">
-            {grammarResults.length}
-          </span>{" "}
-          Critical
-        </p>
-        <p>
-          <span className="font-base rounded-full bg-[#fa9a92] px-2 py-0.5 text-white">
-            {grammarStatus}
-          </span>{" "}
-          Status
-        </p>
+       
 
-        {grammarResults.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => {
-              onActiveGrammarSuggestionChange?.(item.id);
-              setOpen(true);
-            }}
-            className={`block w-full border-b py-3 text-left ${
-              item.id === activeGrammarSuggestionId ? "bg-rose-50" : ""
-            }`}
-          >
-            <p className="font-medium">{item.message}</p>
-            <p className="text-sm text-gray-500">
-              {item.original} &gt; {item.suggestion}
-            </p>
-          </button>
-        ))}
+     
       </div>
       </div>
 

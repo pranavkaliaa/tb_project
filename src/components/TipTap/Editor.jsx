@@ -7,7 +7,6 @@ import { LinkPlugin } from "@lexical/react/LexicalLinkPlugin";
 import { HeadingNode, QuoteNode } from "@lexical/rich-text";
 import { ListNode, ListItemNode } from "@lexical/list";
 import { LinkNode } from "@lexical/link";
-
 import GrammarPlugin from "./GrammarPlugin";
 import LoadContentPlugin from "./LoadContentPlugin";
 import FloatingTextToolbarPlugin from "./FloatingTextToolbarPlugin";
@@ -15,6 +14,8 @@ import PlagiarismHighlightPlugin from "./PlagiarismHighlightPlugin";
 import AiHighlightPlugin from "./AiHighlightPlugin";
 import GrammarHighlightPlugin from "./GrammarHighlightPlugin";
 import DraggableBlockPlugin from "./plugins/DraggableBlockPlugin";
+import ActiveStatePlugin from "./ActiveStatePlugin";
+
 
 const theme = {
   text: {
@@ -28,6 +29,7 @@ const theme = {
 export default function Editor({
   html,
   textId,
+  docId,
   audience,
   tone,
   onGrammarUpdate,
@@ -57,6 +59,9 @@ export default function Editor({
     nodes: [HeadingNode, QuoteNode, ListNode, ListItemNode, LinkNode],
   };
 
+
+  console.log("html content in editor:", html);
+
   return (
     <LexicalComposer initialConfig={initialConfig}>
       <div className="min-h-screen bg-gray-100 py-10 oveflow-auto scrollbar-hide">
@@ -85,6 +90,7 @@ export default function Editor({
           {anchorElem ? <DraggableBlockPlugin anchorElem={anchorElem} /> : null}
           <GrammarPlugin
             textId={textId}
+            docId={docId}
             audience={audience}
             tone={tone}
             onGrammarUpdate={onGrammarUpdate}
@@ -110,6 +116,11 @@ export default function Editor({
             activeSentence={activeAiSentence}
             onSentenceSelect={onAiSentenceSelect}
           />
+          <ActiveStatePlugin
+  onChange={(state) => {
+    console.log("Active state:", state);
+  }}
+/>
         </div>
       </div>
     </LexicalComposer>
