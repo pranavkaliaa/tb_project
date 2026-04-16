@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useEffect, useRef } from "react";
+
 import { LexicalComposer } from "@lexical/react/LexicalComposer";
 import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
 import { ContentEditable } from "@lexical/react/LexicalContentEditable";
@@ -14,7 +16,9 @@ import PlagiarismHighlightPlugin from "./PlagiarismHighlightPlugin";
 import AiHighlightPlugin from "./AiHighlightPlugin";
 import GrammarHighlightPlugin from "./GrammarHighlightPlugin";
 import DraggableBlockPlugin from "./plugins/DraggableBlockPlugin";
-import ActiveStatePlugin from "./ActiveStatePlugin";
+import SaveHTMLPlugin from "./SaveHTMLPlugin";
+import { saveDoc } from "../../services/api";
+
 
 
 const theme = {
@@ -25,6 +29,8 @@ const theme = {
   },
   link: "text-sky-600 underline underline-offset-2",
 };
+
+
 
 export default function Editor({
   html,
@@ -49,7 +55,8 @@ export default function Editor({
   onAiSentenceSelect,
 }) {
   const [anchorElem, setAnchorElem] = useState(null);
-
+  const saveTimeoutRef = useRef(null);
+const [editorHtml, setEditorHtml] = useState("");
   const initialConfig = {
     namespace: "MyEditor",
     theme,
@@ -60,10 +67,42 @@ export default function Editor({
   };
 
 
-  console.log("html content in editor:", html);
+  useEffect(() => {
+  if (!editorHtml) return;
+
+  // Clear previous timer
+  if (saveTimeoutRef.current) {
+    clearTimeout(saveTimeoutRef.current);
+  }
+
+  // Set new timer (4 seconds)
+  saveTimeoutRef.current = setTimeout(async () => {
+    console.log("Auto-saving...", editorHtml);
+
+    await saveDoc({
+      doc_id: docId,
+      content: editorHtml,
+    });
+  }, 3000);
+
+  // Cleanup
+  return () => {
+    if (saveTimeoutRef.current) {
+      clearTimeout(saveTimeoutRef.current);
+    }
+  };
+}, [editorHtml]);
+
+
+  const handleSave = async () => {
+  console.log("Saving content:", editorHtml);
+
+};
 
   return (
     <LexicalComposer initialConfig={initialConfig}>
+
+            <button onClick={handleSave}>Save</button>
       <div className="min-h-screen bg-gray-100 py-10 oveflow-auto scrollbar-hide">
         <div
           ref={setAnchorElem}
@@ -116,9 +155,9 @@ export default function Editor({
             activeSentence={activeAiSentence}
             onSentenceSelect={onAiSentenceSelect}
           />
-          <ActiveStatePlugin
-  onChange={(state) => {
-    console.log("Active state:", state);
+         <SaveHTMLPlugin
+  onChange={(html) => {
+    setEditorHtml(html); // updated editor HTML
   }}
 />
         </div>

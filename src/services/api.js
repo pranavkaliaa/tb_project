@@ -821,6 +821,10 @@ export const docListing = ()=>{
   return api.get("/api/grammar-documents");
 }
 
+export const saveDoc = ({doc_id, content}) => {
+  return api.post(`/api/grammar-documents/${doc_id}`, { content: content });
+}
+
 
 export default api;
 
