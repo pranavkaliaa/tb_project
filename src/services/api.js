@@ -829,6 +829,9 @@ export const getDoc = (doc_id) => {
   return api.get(`/api/grammar-documents/${doc_id}`);
 }
 
+export const delDoc = (doc_id) => {
+  return api.delete(`/api/documents/${doc_id}`);
+}
 
 export default api;
 

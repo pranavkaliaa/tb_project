@@ -5,9 +5,11 @@ import { CirclePlus,Upload,StickyNote,Ellipsis } from 'lucide-react';
 import { Label, Input } from "@/components";
 import { Link, useNavigate } from "react-router";
 import { importDocx } from "../../../../services/docxImport";
-import { gcupload,docListing} from "../../../../services/api";
+import { gcupload,docListing, delDoc} from "../../../../services/api";
 import { v4 as uuidv4 } from 'uuid';
 import { useEffect, useState } from "react";
+import { Dialog,DialogActions,DialogContent,DialogContentText,DialogTitle} from "@mui/material";
+
 
 const data = [{
   name:"Untitled 1",
@@ -23,7 +25,19 @@ function Dashboard(){
   const navigate = useNavigate();
   const [docs,setDocs] = useState([]);
   const [search,setSearch] = useState("");
-  const id = uuidv4();
+  const [open, setOpen] = useState(false);
+const [delId,setDelId] = useState("");
+ const id = uuidv4();
+  const handleClickOpen = (id) => {
+    setOpen(true);
+    setDelId(id);
+  };
+
+  const handleClose = () => {
+    setOpen(false);
+    setDelId("");
+  };
+ 
 
   useEffect(()=>{
 const getdoc = async()=>{
@@ -56,9 +70,7 @@ const getdoc = async()=>{
 try{
   const res = await gcupload(payload);
   console.log(res.data);
-    navigate(`/app/templates/grammar-checker/doc/${id}`, {
-    state: { html  },
-  });
+    navigate(`/app/templates/grammar-checker/doc/${res?.data?.id}`);
 }catch(err){
   console.log(err, "error in api");
 }
@@ -76,8 +88,22 @@ const filteredDocs = docs.filter((doc)=>
  doc.title.toLowerCase().includes(search.toLowerCase())
 );
 
+const handledel = async()=>{
+  console.log(delId);
+  try{
+    await delDoc(delId);
+    setDelId("");
+    setDocs((prevDocs)=> prevDocs.filter((doc)=> doc.id !== delId));
+     setOpen(false);
+  }
+    catch(err){
+      console.log(err);
+    }
+  }
+
  
     return(
+        <>
            <Layout title="Translator">
                                  <Section className="relative px-3 py-6 overflow-hidden">
                                      <Container>
@@ -111,7 +137,7 @@ const filteredDocs = docs.filter((doc)=>
     <div className="space-y-3">
 <div className="flex justify-between items-center">
     <StickyNote width={30} height={30} color="#F75384"/>
-    <span><Ellipsis color="white"/></span>
+    <button onClick={()=>handleClickOpen(doc?.id)}>Delete</button>
     </div>
     <div>
     <button className="text-lg font-semibold text-white" onClick={()=>handleOpenDoc(doc)}>{doc.title.split(".")[0]}</button>
@@ -126,6 +152,30 @@ const filteredDocs = docs.filter((doc)=>
                                         </Container>
                                         </Section>
                                         </Layout>
+                                      
+                                         <Dialog
+        open={open}
+        onClose={handleClose}
+        aria-labelledby="alert-dialog-title"
+        aria-describedby="alert-dialog-description"
+        role="alertdialog"
+      >
+        <DialogTitle id="alert-dialog-title">
+          {"Use Google's location service?"}
+        </DialogTitle>
+        <DialogContent>
+          <DialogContentText id="alert-dialog-description">
+            Let Google help apps determine location. This means sending anonymous
+            location data to Google, even when no apps are running.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <button onClick={handleClose}>
+            Disagree
+          </button>
+          <button onClick={handledel}>Agree</button>
+        </DialogActions>
+      </Dialog></>
     )
 }
 
