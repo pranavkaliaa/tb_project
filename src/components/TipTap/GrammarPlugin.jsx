@@ -245,7 +245,7 @@ export default function GrammarPlugin({
 
         const nextPayload = {
           text_id: textId,
-          doc_id: docId,
+          document_id: docId,
           text,
           audience,
           tone,

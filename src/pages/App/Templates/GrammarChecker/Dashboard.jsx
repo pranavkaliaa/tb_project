@@ -68,9 +68,8 @@ try{
 
 const handleOpenDoc = (doc)=>{
   const html = doc?.content;
- navigate(`/app/templates/grammar-checker/doc/${doc?.id}`, {
-    state: { html  },
-  });
+ navigate(`/app/templates/grammar-checker/doc/${doc?.id}`
+  );
 }
 
 const filteredDocs = docs.filter((doc)=>

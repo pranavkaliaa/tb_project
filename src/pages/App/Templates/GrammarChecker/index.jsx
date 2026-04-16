@@ -1,10 +1,12 @@
 import Layout from "@/layout/app";
 import Section from "@/layout/global/Section";
 import { normalizeGrammarSuggestions } from "@/components/TipTap/grammarUtils";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useLocation, useParams } from "react-router";
 import Editor from "../../../../components/TipTap/Editor";
 import GrammarCheckerSideBar from "./GrammarCheckerSideBar";
+import { getDoc } from "../../../../services/api";
+
 
 const audienceOptions = [
   { name: "General", value: "General" },
@@ -25,7 +27,7 @@ const toneOptions = [
 function GrammarChecker() {
   const location = useLocation();
   const { id } = useParams();
-  const html = location.state?.html || "";
+  const [html,setHtml] = useState("");
   const [textId] = useState(() => id || crypto.randomUUID());
   const [selectedAudience, setSelectedAudience] = useState(audienceOptions[0]);
   const [selectedTone, setSelectedTone] = useState(toneOptions[1]);
@@ -40,6 +42,19 @@ function GrammarChecker() {
   const [activeMatchedSegment, setActiveMatchedSegment] = useState("");
   const [aiDetectionResult, setAiDetectionResult] = useState(null);
   const [activeAiSentence, setActiveAiSentence] = useState("");
+
+useEffect(()=>{
+const getDocContent = async()=>{
+  try{
+    const res = await getDoc(id);
+    setHtml(res.data.content);
+  }
+  catch(err){
+    console.log(err);
+  }
+};getDocContent()
+},[]);
+
   const normalizedGrammarResults = useMemo(
     () => normalizeGrammarSuggestions(grammarResults),
     [grammarResults]

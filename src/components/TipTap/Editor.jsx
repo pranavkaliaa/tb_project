@@ -56,7 +56,11 @@ export default function Editor({
 }) {
   const [anchorElem, setAnchorElem] = useState(null);
   const saveTimeoutRef = useRef(null);
+  const isFirstLoad = useRef(true);
 const [editorHtml, setEditorHtml] = useState("");
+const lastSavedHtmlRef = useRef("");
+const isInitializedRef = useRef(false);
+
   const initialConfig = {
     namespace: "MyEditor",
     theme,
@@ -66,33 +70,39 @@ const [editorHtml, setEditorHtml] = useState("");
     nodes: [HeadingNode, QuoteNode, ListNode, ListItemNode, LinkNode],
   };
 
-
-  useEffect(() => {
+useEffect(() => {
   if (!editorHtml) return;
 
-  // Clear previous timer
+  if(html !== editorHtml && isFirstLoad.current){
+    isFirstLoad.current = false;
+    return;
+  }
+
+  // ✅ First time: mark backend HTML as already saved
+  if (!isInitializedRef.current) {
+    lastSavedHtmlRef.current = editorHtml;
+    isInitializedRef.current = true;
+    return;
+  }
+
+  // ✅ Skip if no real change
+  if (editorHtml === lastSavedHtmlRef.current) return;
+
   if (saveTimeoutRef.current) {
     clearTimeout(saveTimeoutRef.current);
   }
 
-  // Set new timer (4 seconds)
   saveTimeoutRef.current = setTimeout(async () => {
-    console.log("Auto-saving...", editorHtml);
-
     await saveDoc({
       doc_id: docId,
       content: editorHtml,
     });
-  }, 3000);
 
-  // Cleanup
-  return () => {
-    if (saveTimeoutRef.current) {
-      clearTimeout(saveTimeoutRef.current);
-    }
-  };
+    lastSavedHtmlRef.current = editorHtml;
+  }, 4000);
+
+  return () => clearTimeout(saveTimeoutRef.current);
 }, [editorHtml]);
-
 
   const handleSave = async () => {
   console.log("Saving content:", editorHtml);
@@ -102,7 +112,6 @@ const [editorHtml, setEditorHtml] = useState("");
   return (
     <LexicalComposer initialConfig={initialConfig}>
 
-            <button onClick={handleSave}>Save</button>
       <div className="min-h-screen bg-gray-100 py-10 oveflow-auto scrollbar-hide">
         <div
           ref={setAnchorElem}

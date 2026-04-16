@@ -825,6 +825,10 @@ export const saveDoc = ({doc_id, content}) => {
   return api.put(`/api/grammar-documents/${doc_id}`, { content: content });
 }
 
+export const getDoc = (doc_id) => {
+  return api.get(`/api/grammar-documents/${doc_id}`);
+}
+
 
 export default api;
 
