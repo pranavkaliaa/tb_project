@@ -2976,20 +2976,54 @@ async def create_document(doc_data: DocumentCreate, current_user: UserInDB = Dep
         updated_at=doc_dict["updated_at"]
     )
 
+@app.get("/api/grammar-documents/{document_id}", response_model=DocumentResponse)
+async def get_single_document(document_id: str, current_user: UserInDB = Depends(get_current_user)):
+    """
+    Fetches a single grammar document by its ID.
+    Used when a user opens a specific document from the dashboard.
+    """
+    if not db.db_connected:
+        raise HTTPException(status_code=503, detail="Database not connected.")
+        
+    try:
+        doc_oid = ObjectId(document_id)
+    except InvalidId:
+        raise HTTPException(status_code=400, detail="Invalid Document ID format.")
+        
+    # Fetch the document and ensure it belongs to the logged-in user
+    doc = await db.grammar_documents_collection.find_one({
+        "_id": doc_oid, 
+        "user_id": ObjectId(current_user.id)
+    })
+    
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found or you do not have permission to view it.")
+        
+    return DocumentResponse(
+        id=str(doc["_id"]),
+        title=doc.get("title", "Untitled"),
+        content=doc.get("content", ""),
+        created_at=doc["created_at"],
+        updated_at=doc["updated_at"]
+    )
+
 @app.get("/api/grammar-documents", response_model=List[DocumentResponse])
 async def get_user_documents(current_user: UserInDB = Depends(get_current_user)):
     """Fetches all documents for the dashboard, sorted by newest first."""
     if not db.db_connected:
         raise HTTPException(status_code=503, detail="Database not connected.")
         
-    cursor = db.grammar_documents_collection.find({"user_id": ObjectId(current_user.id)}).sort("updated_at", -1)
+    cursor = db.grammar_documents_collection.find(
+        {"user_id": ObjectId(current_user.id)},
+        {"content": 0} 
+    ).sort("updated_at", -1)
     
     documents = []
     async for doc in cursor:
         documents.append(DocumentResponse(
             id=str(doc["_id"]),
             title=doc.get("title", "Untitled"),
-            content=doc.get("content", ""),
+            content="",
             created_at=doc["created_at"],
             updated_at=doc["updated_at"]
         ))

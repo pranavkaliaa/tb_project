@@ -822,7 +822,7 @@ export const docListing = ()=>{
 }
 
 export const saveDoc = ({doc_id, content}) => {
-  return api.post(`/api/grammar-documents/${doc_id}`, { content: content });
+  return api.put(`/api/grammar-documents/${doc_id}`, { content: content });
 }
 
 
