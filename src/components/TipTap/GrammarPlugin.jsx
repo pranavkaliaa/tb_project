@@ -6,6 +6,30 @@ import { startGrammarStream } from "@/services/api";
 const RECONNECT_DELAY_MS = 1500;
 const SUGGESTION_EMIT_DELAY_MS = 120;
 
+function buildSentenceId(baseId, index, sentence) {
+  const safeLabel = String(sentence || "")
+    .slice(0, 30)
+    .replace(/[^a-zA-Z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 30);
+  return `${baseId}-${index}-${safeLabel || "sentence"}`;
+}
+
+function buildParagraphs(text, textId, docId) {
+  const rawSentences = String(text || "")
+    .split(".")
+    .map((sentence) => sentence.trim())
+    .filter(Boolean);
+
+  const payloadBase = textId || docId || "grammar";
+
+  return rawSentences.map((sentence, index) => ({
+    id: buildSentenceId(payloadBase, index, sentence),
+    text: sentence,
+    locked: false,
+  }));
+}
+
 function buildSuggestionKey(item = {}) {
   return [
     item?.id || "",
@@ -246,7 +270,7 @@ export default function GrammarPlugin({
         const nextPayload = {
           text_id: textId,
           document_id: docId,
-          text,
+          paragraphs: buildParagraphs(text, textId, docId),
           audience,
           tone,
         };
