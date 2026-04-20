@@ -16,9 +16,11 @@ function buildSentenceId(baseId, index, sentence) {
 }
 
 function buildParagraphs(text, textId, docId) {
-  const rawSentences = String(text || "")
-    .split(".")
-    .map((sentence) => sentence.trim())
+  const segmenter = new Intl.Segmenter('en', { granularity: 'sentence' });
+
+// Inside your parsing logic:
+const rawSentences = Array.from(segmenter.segment(String(text || "")))
+    .map((segmentData) => segmentData.segment.trim())
     .filter(Boolean);
 
   const payloadBase = textId || docId || "grammar";

@@ -1,175 +1,156 @@
 import os
 import httpx
 import asyncio
-import language_tool_python
-from typing import List,AsyncGenerator
-import nltk
-import hashlib
-from datetime import datetime
+import difflib
+import string
+import traceback
+from typing import AsyncGenerator, List, Dict
 
-
-# Import the strict schemas from your models domain (created in the previous step)
-from models import GrammarSuggestion,StyleResponse
-import db
-
-
-# --- 1. LanguageTool Setup (Red Lines) ---
-# Lazy initialization to prevent blocking the app startup
-_lang_tool = None
-
-def init_language_tool():
-    """
-    Explicitly initializes LanguageTool. 
-    Intended to be called during server startup to pre-download dependencies.
-    """
-    global _lang_tool
-    if _lang_tool is None:
-        print("🔄 Initializing LanguageTool (this may download files on first run)...")
-        # This is a blocking synchronous call
-        _lang_tool = language_tool_python.LanguageTool('en-US')
-        print("✅ LanguageTool initialized successfully.")
-
-def get_language_tool():
-    global _lang_tool
-    if _lang_tool is None:
-        # Fallback just in case it wasn't initialized
-        init_language_tool()
-    return _lang_tool
-
-def close_language_tool():
-    """Call this on application shutdown to free up RAM."""
-    global _lang_tool
-    if _lang_tool is not None:
-        _lang_tool.close()
-        _lang_tool = None
-
-def _run_language_tool_sync(text: str) -> List[dict]:
-    """Synchronous wrapper. Returns raw dicts for easy JSON serialization."""
-    tool = get_language_tool()
-    matches = tool.check(text)
-    
-    red_lines = []
-    for match in matches:
-        if match.replacements:
-            bad_text = text[match.offset : match.offset + match.error_length]
-            suggestion = GrammarSuggestion(
-                original_text=bad_text,
-                suggestion=match.replacements[0],
-                explanation=match.message,
-                line_type="red"
-            )
-            red_lines.append(suggestion.model_dump())
-    return red_lines
-
-# Retrieve environment variables
-GPU_SERVER_URL = os.getenv("CUSTOM_API_BASE_URL")
+GPU_SERVER_URL = os.getenv("CUSTOM_API_BASE_URL", "http://localhost:8000")
 INTERNAL_API_KEY = os.getenv("INTERNAL_API_KEY", "")
 
-def _get_cache_key(document_id: str, sentence: str, task: str) -> str:
-    """Generates a unique hash string specific to THIS document, sentence, and task."""
-    unique_string = f"{document_id}::{task}::{sentence.strip()}"
-    return hashlib.md5(unique_string.encode('utf-8')).hexdigest()
+# Increased semaphore since we are running 3x the requests. The H200 can easily handle 15.
+gpu_semaphore = asyncio.Semaphore(5) 
 
-async def _call_coedit(sentence: str, task: str, explanation: str, line_type: str, client: httpx.AsyncClient, document_id: str) -> dict:
-    
-    # 1. Check MongoDB for this specific document's cache
-    cache_key = _get_cache_key(document_id, sentence, task)
-    
-    if db.db_connected:
-        cached_doc = await db.grammar_cache_collection.find_one({"_id": cache_key})
-        if cached_doc:
-            edited_text = cached_doc.get("edited_text")
-            if not edited_text or edited_text.strip().lower() == sentence.strip().lower():
-                return None
-            return GrammarSuggestion(original_text=sentence, suggestion=edited_text, explanation=explanation, line_type=line_type).model_dump()
-
-    # 2. Call the GPU if not cached
-    try:
+async def _call_gec_model(text: str, instruction: str) -> str:
+    """Hits the local CoEdit endpoint."""
+    async with httpx.AsyncClient(limits=httpx.Limits(max_connections=100)) as client:
         response = await client.post(
-            f"{GPU_SERVER_URL}/v1/grammar/edit",
-            json={"text": sentence, "task": task},
+            f"{GPU_SERVER_URL}/api/gec/correct",
+            json={"text": text, "instruction": instruction},
             headers={"X-Internal-API-Key": INTERNAL_API_KEY},
-            timeout=20.0 
+            timeout=120.0 
         )
         response.raise_for_status()
-        edited_text = response.json()["edited_text"]
         
-        # 3. Save to MongoDB permanently, tied to the document_id
-        if db.db_connected:
-            await db.grammar_cache_collection.update_one(
-                {"_id": cache_key},
-                {
-                    "$set": {
-                        "document_id": document_id, # <--- We save the doc ID here!
-                        "sentence": sentence,
-                        "edited_text": edited_text,
-                        "created_at": datetime.utcnow()
-                    }
-                },
-                upsert=True
-            )
-        
-        if edited_text and edited_text.strip().lower() != sentence.strip().lower():
-            return GrammarSuggestion(original_text=sentence, suggestion=edited_text, explanation=explanation, line_type=line_type).model_dump()
+        if "application/json" not in response.headers.get("content-type", ""):
+            return text
+
+        return response.json().get("corrected_text", "")
+
+def _build_json_from_diff(original: str, corrected: str, pass_intent: str, target_tone: str) -> list:
+    """
+    Generates UI-compliant JSON. 
+    Now strictly forces colors based on the `pass_intent` (correctness, clarity, tone).
+    """
+    if not original.strip().endswith(('.', '!', '?')) and corrected.strip().endswith('.'):
+        corrected = corrected.strip()[:-1]
+
+    if original.strip() == corrected.strip():
+        return []
+
+    orig_words, corr_words = original.split(), corrected.split()
+    matcher = difflib.SequenceMatcher(None, orig_words, corr_words)
+    suggestions = []
+
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        if tag != 'equal':
+            orig_snippet = " ".join(orig_words[i1:i2])
+            new_snippet = " ".join(corr_words[j1:j2])
             
-        return None
-    except Exception as e:
-        return None
-# --- Combined Orchestration ---
-async def analyze_grammar_stream(document_id: str,text: str, audience: str = "General", tone: str = "Neutral") -> AsyncGenerator[dict, None]:
-    if not text or not text.strip():
+            if not new_snippet.strip() and tag == 'delete':
+                start_orig, start_corr = max(0, i1 - 1), max(0, j1 - 1)
+                orig_snippet = " ".join(orig_words[start_orig:i2])
+                new_snippet = " ".join(corr_words[start_corr:j2])
+
+            # --- HARDCODED COLOR ROUTING BASED ON THE AI PASS ---
+            if pass_intent == "correctness":
+                line_type = "red"
+                explanation = "Grammar or spelling correction."
+            elif pass_intent == "tone":
+                line_type = "purple"
+                explanation = f"Adjusted for a {target_tone.lower()} tone."
+            else: # clarity pass
+                # Distinguish between Blue (Clarity) and Green (Vocab) based on word count
+                if len(orig_snippet.split()) == 1 and len(new_snippet.split()) == 1:
+                    line_type = "green"
+                    explanation = "Enhanced vocabulary choice."
+                else:
+                    line_type = "blue"
+                    explanation = "Rewritten for better clarity and flow."
+
+            suggestions.append({
+                "original_text": orig_snippet,
+                "suggestion": new_snippet,
+                "explanation": explanation, 
+                "line_type": line_type
+            })
+            
+    return suggestions
+
+def _deduplicate_suggestions(suggestions: list) -> list:
+    """Removes duplicate suggestions so the UI doesn't show the exact same fix twice."""
+    seen = set()
+    unique = []
+    for s in suggestions:
+        # Create a unique signature for the edit
+        sig = f"{s['original_text']}||{s['suggestion']}"
+        if sig not in seen:
+            seen.add(sig)
+            unique.append(s)
+    return unique
+
+async def analyze_grammar_stream(document_id: str, paragraphs: List[Dict], audience: str = "General", tone: str = "Neutral") -> AsyncGenerator[dict, None]:
+    if not paragraphs:
         yield {"status": "done", "line_type": "all", "suggestions": []}
         return
 
-    # 1. Fire off LanguageTool immediately
-    red_task = asyncio.create_task(asyncio.to_thread(_run_language_tool_sync, text))
+    active_paragraphs = [p for p in paragraphs if not p.get("locked", False)]
+    if not active_paragraphs:
+         yield {"status": "done"}
+         return
 
-    # 2. Break the massive text into manageable sentences
-    sentences: List[str] = []
-    for paragraph in text.split('\n'):
-        if paragraph.strip():
-            sentences.extend(nltk.sent_tokenize(paragraph))
-
-    tone_instruction = f"Rewrite to make this {tone.lower()}" if tone.lower() != "neutral" else "Make this text neutral"
-    
-    # 3. Use a Semaphore to prevent DDoS-ing your own GPU server
-    # This allows max 15 concurrent sentence requests at a time
-    semaphore = asyncio.Semaphore(15)
-
-    async def bounded_coedit_call(sentence: str, task: str, explanation: str, line_type: str, client: httpx.AsyncClient):
-        async with semaphore:
-            return await _call_coedit(sentence, task, explanation, line_type, client,document_id)
-
-    # 4. Stream results
-    async with httpx.AsyncClient(limits=httpx.Limits(max_connections=50)) as client:
-        llm_tasks = []
-        for sentence in sentences:
-            # Skip tiny fragments that don't need stylistic editing
-            if len(sentence.strip()) < 5:
-                continue
+    async def process_para(p_id: str, text: str):
+        async with gpu_semaphore:
+            try:
+                # 1. Define our concurrent passes
+                tasks = [
+                    # Pass 1: Strict Correctness (Red)
+                    _call_gec_model(text, "Fix grammatical errors in this sentence: "),
+                    # Pass 2: Clarity & Vocab (Blue/Green)
+                    _call_gec_model(text, "Make this sentence clearer: ") 
+                ]
                 
-            llm_tasks.append(bounded_coedit_call(
-                sentence, "Rewrite to make this easier to understand", "Rewritten for better clarity and flow.", "blue", client
-            ))
-            llm_tasks.append(bounded_coedit_call(
-                sentence, "Paraphrase this", "Alternative phrasing for better engagement.", "green", client
-            ))
-            llm_tasks.append(bounded_coedit_call(
-                sentence, tone_instruction, f"Adjusted to match a {tone} tone.", "purple", client
-            ))
+                # Pass 3: Tone (Purple) - Only run if they selected a specific tone
+                if tone.lower() not in ["neutral", "general", "none", ""]:
+                    tasks.append(_call_gec_model(text, f"Rewrite this sentence to make it more {tone.lower()}: "))
 
-        # Yield Red instantly
-        try:
-            red_results = await red_task
-            yield {"status": "partial", "line_type": "red", "suggestions": red_results}
-        except Exception as e:
-            yield {"status": "partial", "line_type": "red", "suggestions": [], "error": str(e)}
+                # 2. Execute all 2-3 passes simultaneously on the GPU!
+                results = await asyncio.gather(*tasks)
 
-        # Yield Blue, Green, Purple instantly as each individual sentence finishes!
-        for completed_task in asyncio.as_completed(llm_tasks):
-            result = await completed_task
-            if result:
-                 yield {"status": "partial", "line_type": result["line_type"], "suggestions": [result]}
+                # 3. Process the diffs and assign the explicit colors
+                all_suggestions = []
+                
+                # Correctness results
+                all_suggestions.extend(_build_json_from_diff(text, results[0], "correctness", tone))
+                # Clarity results
+                all_suggestions.extend(_build_json_from_diff(text, results[1], "clarity", tone))
+                # Tone results (if it was executed)
+                if len(results) > 2:
+                    all_suggestions.extend(_build_json_from_diff(text, results[2], "tone", tone))
 
-    # 5. Signal completion
+                # 4. Clean up overlaps (e.g. if Clarity and Correctness both fixed a missing comma)
+                final_suggestions = _deduplicate_suggestions(all_suggestions)
+                
+                return p_id, final_suggestions
+            except Exception as e:
+                print(f"⚠️ Error processing paragraph {p_id}: {repr(e)}")
+                traceback.print_exc()
+                return p_id, []
+
+    # Run the multi-pass logic for all active paragraphs concurrently
+    tasks = [process_para(p["id"], p["text"]) for p in active_paragraphs]
+
+    for completed_task in asyncio.as_completed(tasks):
+        p_id, suggestions = await completed_task
+        if suggestions:
+            # Stream the combined array of red, blue, green, and purple suggestions back
+            for suggestion in suggestions:
+                yield {
+                    "status": "partial",
+                    "paragraph_id": p_id, 
+                    "line_type": suggestion["line_type"],
+                    "suggestions": [suggestion] # Sending one at a time via stream
+                }
+
     yield {"status": "done"}

@@ -47,7 +47,7 @@ from fastapi.responses import JSONResponse
 from services.ocr import extract_text
 
 #Grammar Imports
-from services.grammar_service import analyze_grammar_stream,init_language_tool, close_language_tool
+from services.grammar_service import analyze_grammar_stream
 import nltk
 from models import DocumentResponse,DocumentCreate,DocumentUpdate
 
@@ -205,15 +205,10 @@ async def lifespan(app: FastAPI):
     print("🔄 Initializing Plagiarism & AI Engine...")
     app.state.http_client = httpx.AsyncClient(limits=httpx.Limits(max_connections=100))
     print("✅ Plagiarism & AI Engine initialized.") 
-    print("🔄 Warming Up Language Tool...")
-    await asyncio.to_thread(init_language_tool)
-    print("✅ Language Tool is warmed up and ready to go!")
     yield
 
     print("🛑 Shutting down FastAPI application...")
     await db.close_db_connection()
-    print("🧹 Shutting down LanguageTool Java process...")
-    close_language_tool()
     print("🧹 Shutting down Plagiarism Engine...")
     await app.state.http_client.aclose()
 
@@ -2913,42 +2908,51 @@ async def get_participated_quizzes(current_user: UserInDB = Depends(get_current_
 # Grammar Check Endpoints
 
 @app.websocket("/ws/grammar")
-async def websocket_grammar(
-    websocket: WebSocket,
-    user: UserInDB = Depends(get_current_user_from_token) 
-):
-    """
-    Handles real-time grammar checking for text editors.
-    Expects JSON: {"text_id": "uuid", "text": "...", "audience": "General", "tone": "Professional"}
-    """
+async def grammar_websocket(websocket: WebSocket):
     await websocket.accept()
+    print("✅ Client connected to Grammar WebSocket.")
     
     try:
         while True:
-            payload = await websocket.receive_json()
-            document_id = payload.get("document_id")
-            text = payload.get("text", "") 
-            
-            # --- NEW: Extract Goals ---
-            audience = payload.get("audience", "General")
-            tone = payload.get("tone", "Neutral")
-
-            if not document_id or not text:
+            # 1. Receive the structured JSON payload from the frontend
+            try:
+                payload = await websocket.receive_json()
+            except json.JSONDecodeError:
+                await websocket.send_json({"error": "Invalid JSON format."})
                 continue
 
-            # Pass goals to the analyzer
-            async for update in analyze_grammar_stream(document_id, text, audience, tone):
-                update["document_id"] = document_id
-                await websocket.send_json(update)
+            # 2. Extract the new structured data
+            document_id = payload.get("document_id", "temp_doc")
+            audience = payload.get("audience", "General")
+            tone = payload.get("tone", "Neutral")
+            paragraphs = payload.get("paragraphs", [])
+
+            # Basic Validation
+            if not isinstance(paragraphs, list):
+                await websocket.send_json({
+                    "status": "error", 
+                    "message": "The 'paragraphs' field must be an array of objects."
+                })
+                continue
+
+            # Pass the structured array exactly as the frontend sent it
+            async for result in analyze_grammar_stream(
+                document_id=document_id,
+                paragraphs=paragraphs,
+                audience=audience,
+                tone=tone
+            ):
+                await websocket.send_json(result)
 
     except WebSocketDisconnect:
-        print(f"🔌 Grammar WS client disconnected for user {user.id}")
+        print("🔌 Client disconnected from Grammar WebSocket.")
     except Exception as e:
-        print(f"❌ Grammar WS Error: {e}")
+        import traceback
+        print(f"❌ WebSocket Grammar Error: {traceback.format_exc()}")
         try:
-            await websocket.send_json({"status": "error", "message": "Connection error."})
+            await websocket.send_json({"status": "error", "message": "An internal error occurred."})
         except:
-            pass
+            pass # Socket might already be closed
 
 
 @app.post("/api/grammar-documents", response_model=DocumentResponse)
@@ -3015,7 +3019,7 @@ async def get_user_documents(current_user: UserInDB = Depends(get_current_user))
         
     cursor = db.grammar_documents_collection.find(
         {"user_id": ObjectId(current_user.id)},
-        {"content": 0} 
+        {"content": 0} # <--- THIS makes the dashboard blazing fast
     ).sort("updated_at", -1)
     
     documents = []
