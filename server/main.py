@@ -2908,9 +2908,13 @@ async def get_participated_quizzes(current_user: UserInDB = Depends(get_current_
 # Grammar Check Endpoints
 
 @app.websocket("/ws/grammar")
-async def grammar_websocket(websocket: WebSocket):
+async def grammar_websocket(
+    websocket: WebSocket,
+    user: UserInDB = Depends(get_current_user_from_token) 
+):
     await websocket.accept()
     print("✅ Client connected to Grammar WebSocket.")
+    
     
     try:
         while True:

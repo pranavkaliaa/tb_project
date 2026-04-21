@@ -4,29 +4,62 @@ import asyncio
 import difflib
 import string
 import traceback
+import string
 from typing import AsyncGenerator, List, Dict
 
 GPU_SERVER_URL = os.getenv("CUSTOM_API_BASE_URL", "http://localhost:8000")
 INTERNAL_API_KEY = os.getenv("INTERNAL_API_KEY", "")
 
-# Increased semaphore since we are running 3x the requests. The H200 can easily handle 15.
-gpu_semaphore = asyncio.Semaphore(5) 
+http_client = httpx.AsyncClient(
+    limits=httpx.Limits(max_connections=100, max_keepalive_connections=50),
+    timeout=httpx.Timeout(60.0)
+)
 
-async def _call_gec_model(text: str, instruction: str) -> str:
-    """Hits the local CoEdit endpoint."""
-    async with httpx.AsyncClient(limits=httpx.Limits(max_connections=100)) as client:
-        response = await client.post(
-            f"{GPU_SERVER_URL}/api/gec/correct",
-            json={"text": text, "instruction": instruction},
-            headers={"X-Internal-API-Key": INTERNAL_API_KEY},
-            timeout=120.0 
-        )
+# Increased semaphore since we are running 3x the requests. The H200 can easily handle 15.
+tunnel_semaphore = asyncio.Semaphore(10)
+
+async def _call_remote_endpoint(text: str, system_prompt: str, endpoint_path: str) -> str:
+    """Formats the prompt specifically for Qwen 2.5 (ChatML) and sends it to Linux."""
+    
+    # Fail-safe: Don't send empty strings to the GPU
+    if not text or not text.strip():
+        return text
+
+    endpoint = f"{GPU_SERVER_URL.rstrip('/')}{endpoint_path}"
+    
+    # 2. UNIFIED ARCHITECTURE: We route everything to Qwen 2.5 now using ChatML
+    final_prompt = (
+        f"<|im_start|>system\n{system_prompt}<|im_end|>\n"
+        f"<|im_start|>user\n{text}<|im_end|>\n"
+        f"<|im_start|>assistant\n"
+    )
+
+    payload = {"text": "", "instruction": final_prompt}
+    headers = {"X-Internal-API-Key": INTERNAL_API_KEY}
+
+    try:
+        # 3. FAST POST: Using the global Keep-Alive client
+        response = await http_client.post(endpoint, json=payload, headers=headers)
         response.raise_for_status()
         
-        if "application/json" not in response.headers.get("content-type", ""):
-            return text
+        output = response.json().get("corrected_text", "").strip()
+        
+        # 4. CLEANER STRIPPING: Safely remove rogue wrapping quotes
+        if output.startswith('"') and output.endswith('"'):
+            output = output[1:-1].strip()
+            
+        return output
 
-        return response.json().get("corrected_text", "")
+    # 5. GRANULAR ERROR HANDLING: Know exactly why it failed
+    except httpx.TimeoutException:
+        print(f"⏳ Timeout on {endpoint_path} for text: {text[:20]}...")
+        return text
+    except httpx.HTTPStatusError as e:
+        print(f"🛑 HTTP {e.response.status_code} Error on {endpoint_path}: {e.response.text[:100]}")
+        return text
+    except Exception as e:
+        print(f"⚠️ Remote Connection Error on {endpoint_path}: {repr(e)}")
+        return text
 
 def _build_json_from_diff(original: str, corrected: str, pass_intent: str, target_tone: str) -> list:
     """
@@ -100,57 +133,95 @@ async def analyze_grammar_stream(document_id: str, paragraphs: List[Dict], audie
          yield {"status": "done"}
          return
 
-    async def process_para(p_id: str, text: str):
-        async with gpu_semaphore:
-            try:
-                # 1. Define our concurrent passes
-                tasks = [
-                    # Pass 1: Strict Correctness (Red)
-                    _call_gec_model(text, "Fix grammatical errors in this sentence: "),
-                    # Pass 2: Clarity & Vocab (Blue/Green)
-                    _call_gec_model(text, "Make this sentence clearer: ") 
-                ]
+    # Task A: The Instant Red Pass (Spelling & Basic Grammar)
+    async def fetch_tier1(p_id: str, text: str):
+        if not text.strip(): return p_id, [] # Guard against blank frontend inputs
+        
+        # STRICT PROMPT: Only fix spelling.
+        sys_prompt = "You are a strict proofreader. Fix ONLY spelling and basic grammar errors. Do not alter the sentence structure, vocabulary, or tone. Do not add any new sentences or facts. Output ONLY the fixed text."
+        async with tunnel_semaphore:
+            result = await _call_remote_endpoint(text, sys_prompt, "/api/gec/correct")
+            return p_id, _build_json_from_diff(text, result, "correctness", tone)
+
+    # Task B: The Deep Clarity Pass (Blue Lines)
+    async def fetch_tier2_clarity(p_id: str, text: str):
+        if not text.strip(): return p_id, []
+        
+        # ANTI-HALLUCINATION PROMPT
+        sys_prompt = "You are a strict copyeditor. Rewrite the user's text to improve clarity and flow. DO NOT add new sentences, context, or facts that were not in the original text. Output ONLY the rewritten text."
+        async with tunnel_semaphore:
+            result = await _call_remote_endpoint(text, sys_prompt, "/api/gec/correct")
+            return p_id, _build_json_from_diff(text, result, "clarity", tone)
+
+    # Task C: The Deep Tone Pass (Purple/Green Lines)
+    async def fetch_tier2_tone(p_id: str, text: str):
+        if not text.strip(): return p_id, []
+        
+        # ANTI-HALLUCINATION PROMPT
+        sys_prompt = f"You are a strict copyeditor. Rewrite the user's text to perfectly match a {tone.lower()} tone. DO NOT add new sentences, context, or facts that were not in the original text. Output ONLY the rewritten text."
+        async with tunnel_semaphore:
+            result = await _call_remote_endpoint(text, sys_prompt, "/api/gec/correct")
+            return p_id, _build_json_from_diff(text, result, "tone", tone)
+
+    def _normalize_for_dedup(text: str) -> str:
+        """Strips punctuation, spaces, and casing to catch sneaky duplicates."""
+        if not text: return ""
+        return text.translate(str.maketrans('', '', string.punctuation)).strip().lower()
+    
+    # --- NEW: PRIORITY MERGE ENGINE ---
+    async def process_paragraph_with_priority(p_id: str, text: str):
+        # 1. Fire all passes for this paragraph simultaneously
+        tasks = [
+            fetch_tier1(p_id, text),          # Index 0: Red
+            fetch_tier2_clarity(p_id, text) ,  # Index 1: Blue
+            fetch_tier2_tone(p_id, text)     # Priority 3: GREEN (Vocabulary/Style/Etc)
+        ]
+        if tone.lower() not in ["neutral", "general", "none", ""]:
+            tasks.append(fetch_tier2_tone(p_id, text)) # Index 2: Purple
+
+        # 2. Wait for them all to finish (vLLM processes them in parallel instantly)
+        results = await asyncio.gather(*tasks)
+
+        seen_originals = set()
+        final_suggestions = []
+
+        # 3. Evaluate in strict priority order (Red -> Blue -> Green -> Purple)
+        for pass_result in results:
+            _, suggestions = pass_result
+            for sug in suggestions:
+                raw_original = sug.get("original_text", "")
                 
-                # Pass 3: Tone (Purple) - Only run if they selected a specific tone
-                if tone.lower() not in ["neutral", "general", "none", ""]:
-                    tasks.append(_call_gec_model(text, f"Rewrite this sentence to make it more {tone.lower()}: "))
-
-                # 2. Execute all 2-3 passes simultaneously on the GPU!
-                results = await asyncio.gather(*tasks)
-
-                # 3. Process the diffs and assign the explicit colors
-                all_suggestions = []
+                # Failsafe: Drop hallucinated blank originals immediately
+                if not raw_original.strip():
+                    continue
+                # Normalize the text so "Cows " and "Cows," are treated as duplicates
+                orig_key = _normalize_for_dedup(raw_original)
                 
-                # Correctness results
-                all_suggestions.extend(_build_json_from_diff(text, results[0], "correctness", tone))
-                # Clarity results
-                all_suggestions.extend(_build_json_from_diff(text, results[1], "clarity", tone))
-                # Tone results (if it was executed)
-                if len(results) > 2:
-                    all_suggestions.extend(_build_json_from_diff(text, results[2], "tone", tone))
+                # If a higher-priority pass already flagged this text, ignore the lower-priority one
+                if orig_key not in seen_originals:
+                    seen_originals.add(orig_key)
+                    final_suggestions.append(sug)
 
-                # 4. Clean up overlaps (e.g. if Clarity and Correctness both fixed a missing comma)
-                final_suggestions = _deduplicate_suggestions(all_suggestions)
-                
-                return p_id, final_suggestions
-            except Exception as e:
-                print(f"⚠️ Error processing paragraph {p_id}: {repr(e)}")
-                traceback.print_exc()
-                return p_id, []
+        return p_id, final_suggestions
 
-    # Run the multi-pass logic for all active paragraphs concurrently
-    tasks = [process_para(p["id"], p["text"]) for p in active_paragraphs]
 
-    for completed_task in asyncio.as_completed(tasks):
-        p_id, suggestions = await completed_task
-        if suggestions:
-            # Stream the combined array of red, blue, green, and purple suggestions back
-            for suggestion in suggestions:
-                yield {
-                    "status": "partial",
-                    "paragraph_id": p_id, 
-                    "line_type": suggestion["line_type"],
-                    "suggestions": [suggestion] # Sending one at a time via stream
-                }
+    # Run the Priority Merge concurrently across all paragraphs
+    para_tasks = [process_paragraph_with_priority(p["id"], p["text"]) for p in active_paragraphs]
+
+    for completed_para in asyncio.as_completed(para_tasks):
+        try:
+            p_id, unique_suggestions = await completed_para
+            
+            # Stream the deduplicated results to the frontend cleanly
+            if unique_suggestions:
+                for sug in unique_suggestions:
+                    yield {
+                        "status": "partial",
+                        "paragraph_id": p_id, 
+                        "line_type": sug["line_type"],
+                        "suggestions": [sug] 
+                    }
+        except Exception as e:
+            print(f"⚠️ Paragraph stream error: {e}")
 
     yield {"status": "done"}
