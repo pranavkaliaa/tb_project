@@ -1,14 +1,14 @@
 import Layout from "@/layout/app";
 import Section from "@/layout/global/Section";
 import Container from "@/layout/global/Container";
-import { CirclePlus,Upload,StickyNote,Ellipsis } from 'lucide-react';
+import { CirclePlus,Upload,StickyNote,Ellipsis,Trash2 } from 'lucide-react';
 import { Label, Input } from "@/components";
 import { Link, useNavigate } from "react-router";
 import { importDocx } from "../../../../services/docxImport";
 import { gcupload,docListing, delDoc} from "../../../../services/api";
 import { v4 as uuidv4 } from 'uuid';
 import { useEffect, useState } from "react";
-import { Dialog,DialogActions,DialogContent,DialogContentText,DialogTitle} from "@mui/material";
+import { Dialog,DialogActions,DialogContent,DialogContentText,DialogTitle, Snackbar, Alert} from "@mui/material";
 
 
 const data = [{
@@ -25,16 +25,17 @@ function Dashboard(){
   const navigate = useNavigate();
   const [docs,setDocs] = useState([]);
   const [search,setSearch] = useState("");
-  const [open, setOpen] = useState(false);
+  const [openDelMOdal, setOpenDelModal] = useState(false);
+  const [openSuccessAlert, setOpenSuccessAlert] = useState(false);
 const [delId,setDelId] = useState("");
  const id = uuidv4();
   const handleClickOpen = (id) => {
-    setOpen(true);
+    setOpenDelModal(true);
     setDelId(id);
   };
 
   const handleClose = () => {
-    setOpen(false);
+    setOpenDelModal(false);
     setDelId("");
   };
  
@@ -94,10 +95,13 @@ const handledel = async()=>{
     await delDoc(delId);
     setDelId("");
     setDocs((prevDocs)=> prevDocs.filter((doc)=> doc.id !== delId));
-     setOpen(false);
+    setOpenSuccessAlert(true);
   }
     catch(err){
       console.log(err);
+    }finally{
+      setDelId("");
+      setOpenDelModal(false);
     }
   }
 
@@ -137,7 +141,7 @@ const handledel = async()=>{
     <div className="space-y-3">
 <div className="flex justify-between items-center">
     <StickyNote width={30} height={30} color="#F75384"/>
-    <button onClick={()=>handleClickOpen(doc?.id)}>Delete</button>
+    <button className="p-2 bg-red-200 rounded-md text-red-500" onClick={()=>handleClickOpen(doc?.id)}><Trash2 /></button>
     </div>
     <div>
     <button className="text-lg font-semibold text-white" onClick={()=>handleOpenDoc(doc)}>{doc.title.split(".")[0]}</button>
@@ -152,30 +156,36 @@ const handledel = async()=>{
                                         </Container>
                                         </Section>
                                         </Layout>
-                                      
-                                         <Dialog
-        open={open}
-        onClose={handleClose}
-        aria-labelledby="alert-dialog-title"
-        aria-describedby="alert-dialog-description"
-        role="alertdialog"
-      >
-        <DialogTitle id="alert-dialog-title">
-          {"Use Google's location service?"}
-        </DialogTitle>
+
+                                 <Dialog open={openDelMOdal} onClose={handleClose}>
+        <DialogTitle className="text-lg font-semibold text-gray-900">
+            Are you sure to delete this doc ?
+            </DialogTitle>
         <DialogContent>
-          <DialogContentText id="alert-dialog-description">
-            Let Google help apps determine location. This means sending anonymous
-            location data to Google, even when no apps are running.
+          <DialogContentText className="text-sm text-gray-600">
+            Your current document will be permanently lost and cannot be
+                recovered.
           </DialogContentText>
+          
         </DialogContent>
         <DialogActions>
-          <button onClick={handleClose}>
-            Disagree
-          </button>
-          <button onClick={handledel}>Agree</button>
+          <button className="px-4 py-2 bg-gray-200 rounded-md text-gray-700" onClick={handleClose}>Cancel</button>
+          <button className="px-4 py-2 rounded-md bg-red-600 text-white hover:bg-red-700 transition" onClick={handledel}>Delete</button>
         </DialogActions>
-      </Dialog></>
+      </Dialog>
+      
+<Snackbar open={openSuccessAlert} autoHideDuration={6000} onClose={() => setOpenSuccessAlert(false)}  anchorOrigin={{ vertical: 'top', horizontal: 'right' }}>
+  <Alert
+    onClose={() => setOpenSuccessAlert(false)}
+    severity="success"
+    variant="filled"
+    sx={{ width: '100%' }}
+  >
+   Document deleted successfully
+  </Alert>
+</Snackbar>
+
+      </>
     )
 }
 

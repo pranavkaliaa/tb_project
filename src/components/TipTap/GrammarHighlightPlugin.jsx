@@ -143,7 +143,7 @@ function findAllMatches(text, target) {
     const lowerText = text.toLowerCase();
     const lowerTarget = target.trim().toLowerCase();
     let idx = lowerText.indexOf(lowerTarget);
-    
+
     while (idx !== -1) {
       matches.push({ start: idx, end: idx + lowerTarget.length });
       idx = lowerText.indexOf(lowerTarget, idx + lowerTarget.length);
@@ -197,11 +197,21 @@ function resolveSuggestionMatches(text, suggestion, textId, docId) {
     }
 
     if (sentenceText) {
-      const localMatches = findAllMatches(sentenceText, originalText);
-      matches = localMatches.map((match) => ({
-        start: sentenceOffset + match.start,
-        end: sentenceOffset + match.end,
-      }));
+      const localStart = suggestion.local_start ?? suggestion.offset;
+      const localEnd = suggestion.local_end ?? (suggestion.offset !== undefined && suggestion.length !== undefined ? suggestion.offset + suggestion.length : undefined);
+
+      if (typeof localStart === "number" && typeof localEnd === "number") {
+        matches = [{
+          start: sentenceOffset + localStart,
+          end: sentenceOffset + localEnd,
+        }];
+      } else {
+        const localMatches = findAllMatches(sentenceText, originalText);
+        matches = localMatches.map((match) => ({
+          start: sentenceOffset + match.start,
+          end: sentenceOffset + match.end,
+        }));
+      }
     }
   }
 
@@ -289,7 +299,7 @@ function replaceTextInEditor(editor, suggestion, textId, docId) {
 
   editor.update(() => {
     const root = $getRoot();
-    
+
     let customText = "";
     const nodeMap = [];
 
@@ -311,7 +321,7 @@ function replaceTextInEditor(editor, suggestion, textId, docId) {
           traverse(child);
         }
         // Add a space boundary for block elements so sentences don't fuse together
-        if (!node.isInline()) customText += " "; 
+        if (!node.isInline()) customText += " ";
       }
     };
 
@@ -320,39 +330,10 @@ function replaceTextInEditor(editor, suggestion, textId, docId) {
     let globalStart = -1;
     let globalEnd = -1;
 
-    // 2. Use the Backend's exact Local Coordinates to calculate the Global String offset
-    if (suggestion.paragraph_id && typeof suggestion.local_start === "number") {
-      const segmenter = new Intl.Segmenter("en", { granularity: "sentence" });
-      const segments = Array.from(segmenter.segment(customText));
-      const payloadBase = textId || docId || "grammar";
-
-      let index = 0;
-      for (const segmentData of segments) {
-        const sentence = segmentData.segment.trim();
-        if (!sentence) continue;
-
-        const safeLabel = String(sentence).slice(0, 30).replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 30);
-        const generatedId = `${payloadBase}-${index}-${safeLabel || "sentence"}`;
-
-        if (generatedId === suggestion.paragraph_id) {
-          const sentenceOffset = customText.indexOf(sentence, segmentData.index);
-          if (sentenceOffset !== -1) {
-            globalStart = sentenceOffset + suggestion.local_start;
-            globalEnd = sentenceOffset + suggestion.local_end;
-          }
-          break;
-        }
-        index++;
-      }
-    }
-
-    // 3. Fail-safe regex just in case the user edited the ID while waiting for the network
-    if (globalStart === -1) {
-      const originalText = suggestion.original || suggestion.original_text || "";
-      globalStart = customText.indexOf(originalText);
-      if (globalStart !== -1) {
-        globalEnd = globalStart + originalText.length;
-      }
+    const matches = resolveSuggestionMatches(customText, suggestion, textId, docId);
+    if (matches && matches.length > 0) {
+      globalStart = matches[0].start;
+      globalEnd = matches[0].end;
     }
 
     // 4. Perform a surgical Lexical Replacement based on the exact coordinates
