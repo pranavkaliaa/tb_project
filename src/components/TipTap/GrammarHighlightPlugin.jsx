@@ -4,6 +4,8 @@ import {
   $isElementNode,
   $isLineBreakNode,
   $isTextNode,
+  $createRangeSelection, // <-- ADD THIS
+  $setSelection,
 } from "lexical";
 import { useEffect, useRef, useState } from "react";
 
@@ -114,46 +116,58 @@ function findAllMatches(text, target) {
   }
 
   const matches = [];
-  const escapedTarget = escapeRegExp(target);
-  
-  // Use a Regex to enforce word boundaries. 
-  // (^|\\W) ensures the match starts at the beginning of the text or after a non-word char (like a space).
-  // (?=\\W|$) uses a lookahead to ensure it ends at the end of the text or before a non-word char.
-  const regex = new RegExp(`(^|\\W)(${escapedTarget})(?=\\W|$)`, 'gi');
-  
+  const words = target.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+
+  const flexibleTarget = words.map(escapeRegExp).join('\\s+');
+
+  // 1. PRIMARY SEARCH: Strict word boundaries (Protects "in" from replacing "inside")
+  const regexPattern = `(^|\\W)(${flexibleTarget})(?=\\W|$)`;
+  const regex = new RegExp(regexPattern, 'gi');
+
   let match;
   while ((match = regex.exec(text)) !== null) {
-    // match[1] contains the preceding non-word character (if any). 
-    // We add its length to get the exact starting index of the target word.
     const prefixLength = match[1].length;
     const start = match.index + prefixLength;
-    
+    const actualMatchLength = match[2].length;
+
     matches.push({
       start: start,
-      end: start + target.length,
+      end: start + actualMatchLength,
     });
+  }
+
+  // 2. AGGRESSIVE FALLBACK: If regex fails (due to invisible chars, punctuation, etc), 
+  // brute-force the search so the Accept button never dies.
+  if (matches.length === 0) {
+    const lowerText = text.toLowerCase();
+    const lowerTarget = target.trim().toLowerCase();
+    let idx = lowerText.indexOf(lowerTarget);
+    
+    while (idx !== -1) {
+      matches.push({ start: idx, end: idx + lowerTarget.length });
+      idx = lowerText.indexOf(lowerTarget, idx + lowerTarget.length);
+    }
   }
 
   return matches;
 }
 
 function resolveSuggestionMatches(text, suggestion, textId, docId) {
+  // If exact coordinates were provided, use them immediately
   if (
     suggestion.start !== null &&
     suggestion.end !== null &&
     suggestion.start !== undefined &&
     suggestion.end !== undefined
   ) {
-    return [
-      {
-        start: suggestion.start,
-        end: suggestion.end,
-      },
-    ];
+    return [{ start: suggestion.start, end: suggestion.end }];
   }
 
   const originalText = suggestion.original || suggestion.original_text || "";
+  let matches = [];
 
+  // Try to find the match locally inside the specific sentence
   if (suggestion.paragraph_id) {
     const segmenter = new Intl.Segmenter("en", { granularity: "sentence" });
     const segments = Array.from(segmenter.segment(String(text || "")));
@@ -183,24 +197,21 @@ function resolveSuggestionMatches(text, suggestion, textId, docId) {
     }
 
     if (sentenceText) {
-      // ✅ NEW LOGIC: Use exact local coordinates if the backend provided them
-      if (typeof suggestion.local_start === "number" && typeof suggestion.local_end === "number") {
-        return [{
-          start: sentenceOffset + suggestion.local_start,
-          end: sentenceOffset + suggestion.local_end,
-        }];
-      }
-
-      // Fallback for older backend responses without local coordinates
       const localMatches = findAllMatches(sentenceText, originalText);
-      return localMatches.map((match) => ({
+      matches = localMatches.map((match) => ({
         start: sentenceOffset + match.start,
         end: sentenceOffset + match.end,
       }));
     }
   }
 
-  return findAllMatches(text, originalText);
+  // 3. FINAL FALLBACK: If sentence ID changed (user edited the text slightly),
+  // search the entire document to find the word.
+  if (matches.length === 0) {
+    matches = findAllMatches(text, originalText);
+  }
+
+  return matches;
 }
 
 function getHighlightName(lineType = "red", isActive = false) {
@@ -278,84 +289,103 @@ function replaceTextInEditor(editor, suggestion, textId, docId) {
 
   editor.update(() => {
     const root = $getRoot();
-    const { text, mappings } = buildLexicalTextIndex(root);
-    let start = suggestion.start;
-    let end = suggestion.end;
+    
+    let customText = "";
+    const nodeMap = [];
 
-    if (
-      start === null ||
-      end === null ||
-      start === undefined ||
-      end === undefined
-    ) {
-      const matches = resolveSuggestionMatches(text, suggestion, textId, docId);
-      const normalizedOriginal = normalizeValue(
-        suggestion.original || suggestion.original_text
-      );
+    // 1. Build a custom linear text string that maps perfectly to Lexical Nodes
+    const traverse = (node) => {
+      if ($isTextNode(node)) {
+        const nodeText = node.getTextContent();
+        nodeMap.push({
+          node: node,
+          startOffset: customText.length,
+          endOffset: customText.length + nodeText.length,
+        });
+        customText += nodeText;
+      } else if ($isLineBreakNode(node)) {
+        customText += "\n";
+      } else if ($isElementNode(node)) {
+        const children = node.getChildren();
+        for (const child of children) {
+          traverse(child);
+        }
+        // Add a space boundary for block elements so sentences don't fuse together
+        if (!node.isInline()) customText += " "; 
+      }
+    };
 
-      const matchedRecord = mappings.length
-        ? matches.find(
-          ({ start: matchStart, end: matchEnd }) =>
-            normalizeValue(text.slice(matchStart, matchEnd)) ===
-            normalizedOriginal
-        )
-        : null;
+    traverse(root);
 
-      if (!matchedRecord) {
-        return;
+    let globalStart = -1;
+    let globalEnd = -1;
+
+    // 2. Use the Backend's exact Local Coordinates to calculate the Global String offset
+    if (suggestion.paragraph_id && typeof suggestion.local_start === "number") {
+      const segmenter = new Intl.Segmenter("en", { granularity: "sentence" });
+      const segments = Array.from(segmenter.segment(customText));
+      const payloadBase = textId || docId || "grammar";
+
+      let index = 0;
+      for (const segmentData of segments) {
+        const sentence = segmentData.segment.trim();
+        if (!sentence) continue;
+
+        const safeLabel = String(sentence).slice(0, 30).replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 30);
+        const generatedId = `${payloadBase}-${index}-${safeLabel || "sentence"}`;
+
+        if (generatedId === suggestion.paragraph_id) {
+          const sentenceOffset = customText.indexOf(sentence, segmentData.index);
+          if (sentenceOffset !== -1) {
+            globalStart = sentenceOffset + suggestion.local_start;
+            globalEnd = sentenceOffset + suggestion.local_end;
+          }
+          break;
+        }
+        index++;
+      }
+    }
+
+    // 3. Fail-safe regex just in case the user edited the ID while waiting for the network
+    if (globalStart === -1) {
+      const originalText = suggestion.original || suggestion.original_text || "";
+      globalStart = customText.indexOf(originalText);
+      if (globalStart !== -1) {
+        globalEnd = globalStart + originalText.length;
+      }
+    }
+
+    // 4. Perform a surgical Lexical Replacement based on the exact coordinates
+    if (globalStart !== -1 && globalEnd !== -1) {
+      let startNode = null;
+      let endNode = null;
+      let startNodeOffset = 0;
+      let endNodeOffset = 0;
+
+      // Find exactly which Lexical Nodes contain our mathematical coordinates
+      for (const item of nodeMap) {
+        if (!startNode && globalStart >= item.startOffset && globalStart < item.endOffset) {
+          startNode = item.node;
+          startNodeOffset = globalStart - item.startOffset;
+        }
+        if (!endNode && globalEnd > item.startOffset && globalEnd <= item.endOffset) {
+          endNode = item.node;
+          endNodeOffset = globalEnd - item.startOffset;
+        }
       }
 
-      start = matchedRecord.start;
-      end = matchedRecord.end;
+      // Execute the native text replacement
+      if (startNode && endNode) {
+        const selection = $createRangeSelection();
+        selection.anchor.set(startNode.getKey(), startNodeOffset, "text");
+        selection.focus.set(endNode.getKey(), endNodeOffset, "text");
+
+        $setSelection(selection);
+        selection.insertText(suggestion.suggestion || "");
+        didReplace = true;
+      }
     }
-
-    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
-      return;
-    }
-
-    const overlappingMappings = mappings.filter(
-      (mapping) => mapping.end > start && mapping.start < end
-    );
-
-    if (!overlappingMappings.length) {
-      return;
-    }
-
-    const firstMapping = overlappingMappings[0];
-    const lastMapping = overlappingMappings[overlappingMappings.length - 1];
-    const startOffset = Math.max(0, start - firstMapping.start);
-    const endOffset = Math.max(0, end - lastMapping.start);
-
-    if (firstMapping.node === lastMapping.node) {
-      firstMapping.node.spliceText(
-        startOffset,
-        end - start,
-        suggestion.suggestion,
-        true
-      );
-      didReplace = true;
-      return;
-    }
-
-    firstMapping.node.spliceText(
-      startOffset,
-      firstMapping.end - start,
-      suggestion.suggestion,
-      true
-    );
-
-    overlappingMappings.slice(1, -1).forEach(({ node }) => {
-      node.remove();
-    });
-
-    lastMapping.node.spliceText(0, endOffset, "", true);
-
-    if (!lastMapping.node.getTextContent()) {
-      lastMapping.node.remove();
-    }
-
-    didReplace = true;
-  },{ tag: 'ai-replacement' });
+  }, { tag: 'ai-replacement' }); // <-- AI Tag preserved so MongoDB locks work properly!
 
   return didReplace;
 }
