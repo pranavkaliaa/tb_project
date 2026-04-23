@@ -2,6 +2,7 @@ import os
 import httpx
 import asyncio
 import difflib
+import re
 import string
 import traceback
 import string
@@ -72,7 +73,13 @@ def _build_json_from_diff(original: str, corrected: str, pass_intent: str, targe
     if original.strip() == corrected.strip():
         return []
 
-    orig_words, corr_words = original.split(), corrected.split()
+    # Use regex to find exact character boundaries of each word
+    orig_word_matches = list(re.finditer(r'\S+', original))
+    corr_word_matches = list(re.finditer(r'\S+', corrected))
+
+    orig_words = [m.group() for m in orig_word_matches]
+    corr_words = [m.group() for m in corr_word_matches]
+
     matcher = difflib.SequenceMatcher(None, orig_words, corr_words)
     suggestions = []
 
@@ -80,11 +87,17 @@ def _build_json_from_diff(original: str, corrected: str, pass_intent: str, targe
         if tag != 'equal':
             orig_snippet = " ".join(orig_words[i1:i2])
             new_snippet = " ".join(corr_words[j1:j2])
+
+            # Calculate EXACT start and end character offsets within the sentence
+            start_char = orig_word_matches[i1].start() if i1 < len(orig_word_matches) else len(original)
+            end_char = orig_word_matches[i2 - 1].end() if i2 > i1 and (i2 - 1) < len(orig_word_matches) else start_char
             
             if not new_snippet.strip() and tag == 'delete':
                 start_orig, start_corr = max(0, i1 - 1), max(0, j1 - 1)
                 orig_snippet = " ".join(orig_words[start_orig:i2])
                 new_snippet = " ".join(corr_words[start_corr:j2])
+                # Recalculate offsets for the expanded snippet
+                start_char = orig_word_matches[start_orig].start() if start_orig < len(orig_word_matches) else len(original)
 
             # --- HARDCODED COLOR ROUTING BASED ON THE AI PASS ---
             if pass_intent == "correctness":
@@ -106,7 +119,9 @@ def _build_json_from_diff(original: str, corrected: str, pass_intent: str, targe
                 "original_text": orig_snippet,
                 "suggestion": new_snippet,
                 "explanation": explanation, 
-                "line_type": line_type
+                "line_type": line_type,
+                "local_start": start_char, # <-- NEW: Sending exact start coordinate
+                "local_end": end_char      # <-- NEW: Sending exact end coordinate
             })
             
     return suggestions

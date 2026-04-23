@@ -2970,6 +2970,7 @@ async def create_document(doc_data: DocumentCreate, current_user: UserInDB = Dep
         "user_id": ObjectId(current_user.id),
         "title": doc_data.title,
         "content": doc_data.content,
+        "grammar_state": doc_data.grammar_state or {"locked_ids": [], "previous_texts": []}, # <-- ADD THIS
         "created_at": now,
         "updated_at": now
     }
@@ -2980,6 +2981,7 @@ async def create_document(doc_data: DocumentCreate, current_user: UserInDB = Dep
         id=str(result.inserted_id),
         title=doc_dict["title"],
         content=doc_dict["content"],
+        grammar_state=doc_dict["grammar_state"],
         created_at=doc_dict["created_at"],
         updated_at=doc_dict["updated_at"]
     )
@@ -3011,6 +3013,7 @@ async def get_single_document(document_id: str, current_user: UserInDB = Depends
         id=str(doc["_id"]),
         title=doc.get("title", "Untitled"),
         content=doc.get("content", ""),
+        grammar_state=doc.get("grammar_state", {"locked_ids": [], "previous_texts": []}), # <-- ADD THIS
         created_at=doc["created_at"],
         updated_at=doc["updated_at"]
     )
@@ -3032,6 +3035,7 @@ async def get_user_documents(current_user: UserInDB = Depends(get_current_user))
             id=str(doc["_id"]),
             title=doc.get("title", "Untitled"),
             content="",
+            grammar_state=doc.get("grammar_state", {"locked_ids": [], "previous_texts": []}),
             created_at=doc["created_at"],
             updated_at=doc["updated_at"]
         ))

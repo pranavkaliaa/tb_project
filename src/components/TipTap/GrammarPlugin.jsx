@@ -15,21 +15,41 @@ function buildSentenceId(baseId, index, sentence) {
   return `${baseId}-${index}-${safeLabel || "sentence"}`;
 }
 
-function buildParagraphs(text, textId, docId) {
+function buildParagraphs(text, textId, docId, previousLocked, previousTexts, isAiReplacement, nextLockedOut, nextTextsOut) {
   const segmenter = new Intl.Segmenter('en', { granularity: 'sentence' });
-
-  // Inside your parsing logic:
+  
   const rawSentences = Array.from(segmenter.segment(String(text || "")))
     .map((segmentData) => segmentData.segment.trim())
     .filter(Boolean);
 
   const payloadBase = textId || docId || "grammar";
 
-  return rawSentences.map((sentence, index) => ({
-    id: buildSentenceId(payloadBase, index, sentence),
-    text: sentence,
-    locked: false,
-  }));
+  return rawSentences.map((sentence, index) => {
+    const id = buildSentenceId(payloadBase, index, sentence);
+    let isLocked = false;
+
+    // 1. Keep previously locked sentences locked ONLY IF their exact text hasn't changed.
+    // If a user types even one letter, previousTexts.has(sentence) becomes false, unlocking it.
+    if (previousLocked.has(id) && previousTexts.has(sentence)) {
+      isLocked = true;
+    } 
+    // 2. Lock brand new text ONLY if it was introduced by clicking "Accept" (AI Replacement).
+    else if (isAiReplacement && !previousTexts.has(sentence)) {
+      isLocked = true;
+    }
+
+    // Save state for the next update cycle
+    if (isLocked) {
+      nextLockedOut.add(id);
+    }
+    nextTextsOut.add(sentence);
+
+    return {
+      id,
+      text: sentence,
+      locked: isLocked,
+    };
+  });
 }
 
 function buildSuggestionKey(item = {}) {
@@ -52,8 +72,17 @@ export default function GrammarPlugin({
   onGrammarStatusChange,
   onTextChange,
   replacementRequest,
+  initialState,         // <-- ADD PROP
+  onGrammarStateChange,
 }) {
   const [editor] = useLexicalComposerContext();
+  // <-- HYDRATE FROM DB ON LOAD
+  const lockedSentencesRef = useRef(new Set(initialState?.locked_ids || [])); 
+  const previousTextsRef = useRef(new Set(initialState?.previous_texts || []));
+
+  // <-- 1. ADD THIS NEW REF TO PREVENT INFINITE LOOPS
+  const isHydratedRef = useRef(false);
+
   const socketRef = useRef(null);
   const debounceRef = useRef(null);
   const latestPayloadRef = useRef(null);
@@ -69,6 +98,66 @@ export default function GrammarPlugin({
   const preserveSuggestionsUntilRefreshRef = useRef(false);
   const pendingFreshSuggestionsRef = useRef(false);
   const emitSuggestionsTimeoutRef = useRef(null);
+
+  // <-- 2. ADD THIS HYDRATION EFFECT
+  useEffect(() => {
+    console.log(isHydratedRef.current, "hydrated value")
+    console.log(initialState, "initialState");
+    // If we receive the state from the DB and haven't applied it yet...
+    if (initialState && !isHydratedRef.current) {
+      const hasLocks = initialState.locked_ids?.length > 0;
+      const hasTexts = initialState.previous_texts?.length > 0;
+
+      if (hasLocks || hasTexts) {
+        // Hydrate the memory with the DB data
+        lockedSentencesRef.current = new Set(initialState.locked_ids || []);
+        previousTextsRef.current = new Set(initialState.previous_texts || []);
+        isHydratedRef.current = true;
+
+        // Force a re-evaluation to send the correct 'locked: true' state to the WebSocket
+        editor.getEditorState().read(() => {
+          const root = $getRoot();
+          const text = root.getTextContent();
+          if (!text.trim()) return;
+
+          const nextLocked = new Set();
+          const nextTexts = new Set();
+
+          const paragraphs = buildParagraphs(
+            text,
+            textId,
+            docId,
+            lockedSentencesRef.current,
+            previousTextsRef.current,
+            isAiReplacement, // Not an AI replacement right now
+            nextLocked,
+            nextTexts
+          );
+
+          // Sync refs
+          lockedSentencesRef.current = nextLocked;
+          previousTextsRef.current = nextTexts;
+
+          const nextPayload = {
+            text_id: textId,
+            document_id: docId,
+            paragraphs: paragraphs,
+            audience,
+            tone,
+          };
+
+          latestPayloadRef.current = nextPayload;
+
+          // Push the corrected payload to the backend
+          if (socketRef.current?.readyState === WebSocket.OPEN) {
+            const serializedPayload = JSON.stringify(nextPayload);
+            socketRef.current.send(serializedPayload);
+            lastSentPayloadRef.current = serializedPayload;
+          }
+        });
+      }
+    }
+  }, [initialState, editor, textId, docId, audience, tone]);
 
   useEffect(() => {
     grammarUpdateRef.current = onGrammarUpdate;
@@ -238,7 +327,9 @@ export default function GrammarPlugin({
   }, [textId]);
 
   useEffect(() => {
-    return editor.registerUpdateListener(({ editorState }) => {
+    return editor.registerUpdateListener(({ editorState , tags }) => {
+      // 2. CHECK FOR THE AI TAG
+      const isAiReplacement = tags ? tags.has('ai-replacement') : false;
       editorState.read(() => {
         const root = $getRoot();
         const text = root.getTextContent();
@@ -253,6 +344,8 @@ export default function GrammarPlugin({
           clearScheduledSuggestionEmit();
           resetGrammarState();
           grammarStatusChangeRef.current?.("idle");
+          lockedSentencesRef.current = new Set();
+          previousTextsRef.current = new Set(); 
           return;
         }
 
@@ -272,10 +365,31 @@ export default function GrammarPlugin({
           }
         }
 
+        // Prepare memory for the next cycle
+        const nextLocked = new Set();
+        const nextTexts = new Set();;
+        const paragraphs = buildParagraphs(
+          text, 
+          textId, 
+          docId, 
+          lockedSentencesRef.current,
+          previousTextsRef.current, 
+          isAiReplacement, 
+          nextLocked,
+          nextTexts
+        );
+        lockedSentencesRef.current = nextLocked; // Store locks for the next keystroke
+        previousTextsRef.current = nextTexts;
+
+        onGrammarStateChange?.({
+          locked_ids: Array.from(nextLocked),
+          previous_texts: Array.from(nextTexts)
+        });
+
         const nextPayload = {
           text_id: textId,
           document_id: docId,
-          paragraphs: buildParagraphs(text, textId, docId),
+          paragraphs: paragraphs,
           audience,
           tone,
         };

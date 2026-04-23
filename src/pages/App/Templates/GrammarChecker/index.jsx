@@ -42,12 +42,14 @@ function GrammarChecker() {
   const [activeMatchedSegment, setActiveMatchedSegment] = useState("");
   const [aiDetectionResult, setAiDetectionResult] = useState(null);
   const [activeAiSentence, setActiveAiSentence] = useState("");
+  const [gc,setGc] = useState();
 
 useEffect(()=>{
 const getDocContent = async()=>{
   try{
     const res = await getDoc(id);
     setHtml(res.data.content);
+    setGc(res.data.grammar_state);
   }
   catch(err){
     console.log(err);
@@ -147,6 +149,7 @@ const getDocContent = async()=>{
               }
               activeAiSentence={activeAiSentence}
               onAiSentenceSelect={setActiveAiSentence}
+              initialGrammarState={gc}
             />
           </div>
 

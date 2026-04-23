@@ -38,6 +38,7 @@ export default function Editor({
   docId,
   audience,
   tone,
+  initialGrammarState,
   onGrammarUpdate,
   onGrammarStatusChange,
   onTextChange,
@@ -60,6 +61,8 @@ export default function Editor({
 const [editorHtml, setEditorHtml] = useState("");
 const lastSavedHtmlRef = useRef("");
 const isInitializedRef = useRef(false);
+
+const latestGrammarStateRef = useRef(initialGrammarState || { locked_ids: [], previous_texts: [] });
 
   const initialConfig = {
     namespace: "MyEditor",
@@ -96,6 +99,7 @@ useEffect(() => {
     await saveDoc({
       doc_id: docId,
       content: editorHtml,
+      grammar_state: latestGrammarStateRef.current
     });
 
     lastSavedHtmlRef.current = editorHtml;
@@ -145,6 +149,10 @@ useEffect(() => {
             onGrammarStatusChange={onGrammarStatusChange}
             onTextChange={onTextChange}
             replacementRequest={pendingGrammarReplacement}
+            initialState={initialGrammarState} 
+            onGrammarStateChange={(newState) => {
+              latestGrammarStateRef.current = newState;
+            }}
           />
           <GrammarHighlightPlugin
             textId={textId}

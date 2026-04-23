@@ -103,28 +103,35 @@ function createRangeFromOffsets(mappings, start, end) {
   return range;
 }
 
+// Add this helper function to escape special characters in the text (like periods or commas)
+function escapeRegExp(string) {
+  return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 function findAllMatches(text, target) {
   if (!text || !target) {
     return [];
   }
 
   const matches = [];
-  const lowerText = text.toLowerCase();
-  const lowerTarget = target.toLowerCase();
-  let startIndex = 0;
-
-  while (startIndex < lowerText.length) {
-    const nextIndex = lowerText.indexOf(lowerTarget, startIndex);
-
-    if (nextIndex === -1) {
-      break;
-    }
-
+  const escapedTarget = escapeRegExp(target);
+  
+  // Use a Regex to enforce word boundaries. 
+  // (^|\\W) ensures the match starts at the beginning of the text or after a non-word char (like a space).
+  // (?=\\W|$) uses a lookahead to ensure it ends at the end of the text or before a non-word char.
+  const regex = new RegExp(`(^|\\W)(${escapedTarget})(?=\\W|$)`, 'gi');
+  
+  let match;
+  while ((match = regex.exec(text)) !== null) {
+    // match[1] contains the preceding non-word character (if any). 
+    // We add its length to get the exact starting index of the target word.
+    const prefixLength = match[1].length;
+    const start = match.index + prefixLength;
+    
     matches.push({
-      start: nextIndex,
-      end: nextIndex + lowerTarget.length,
+      start: start,
+      end: start + target.length,
     });
-    startIndex = nextIndex + lowerTarget.length;
   }
 
   return matches;
@@ -176,6 +183,15 @@ function resolveSuggestionMatches(text, suggestion, textId, docId) {
     }
 
     if (sentenceText) {
+      // ✅ NEW LOGIC: Use exact local coordinates if the backend provided them
+      if (typeof suggestion.local_start === "number" && typeof suggestion.local_end === "number") {
+        return [{
+          start: sentenceOffset + suggestion.local_start,
+          end: sentenceOffset + suggestion.local_end,
+        }];
+      }
+
+      // Fallback for older backend responses without local coordinates
       const localMatches = findAllMatches(sentenceText, originalText);
       return localMatches.map((match) => ({
         start: sentenceOffset + match.start,
@@ -339,7 +355,7 @@ function replaceTextInEditor(editor, suggestion, textId, docId) {
     }
 
     didReplace = true;
-  });
+  },{ tag: 'ai-replacement' });
 
   return didReplace;
 }
