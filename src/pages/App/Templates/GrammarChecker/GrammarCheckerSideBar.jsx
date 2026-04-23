@@ -40,17 +40,17 @@ function GrammarCheckerSideBar({
         )}
       >
         <div className="flex h-full w-[220px] flex-col gap-4 border-r bg-white px-3 py-4">
-        <button
-          className="w-fit rounded-lg bg-gradient-to-r from-[#F75384] to-[#fa9a92] px-3 py-1.5 font-semibold text-white"
-          onClick={() => setOpen(true)}
-        >
-          CORRECT WITH ASSISTANT
-        </button>
+          <button
+            className="w-fit rounded-lg bg-gradient-to-r from-[#F75384] to-[#fa9a92] px-3 py-1.5 font-semibold text-white"
+            onClick={() => setOpen(true)}
+          >
+            CORRECT WITH ASSISTANT
+          </button>
 
-       
 
-     
-      </div>
+
+
+        </div>
       </div>
 
       <div
@@ -88,7 +88,7 @@ function GrammarCheckerSideBar({
                 >
                   Review Suggestions
                 </Tab>
-                 <Tab
+                <Tab
                   className={({ selected }) =>
                     classNames(
                       "w-full rounded-lg py-2.5 leading-5 md:text-md md:font-medium",

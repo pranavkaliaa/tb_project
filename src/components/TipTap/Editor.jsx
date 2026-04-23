@@ -147,6 +147,8 @@ useEffect(() => {
             replacementRequest={pendingGrammarReplacement}
           />
           <GrammarHighlightPlugin
+            textId={textId}
+            docId={docId}
             suggestions={grammarSuggestions}
             visibleLineType={visibleGrammarFilter}
             activeSuggestionId={activeGrammarSuggestionId}

@@ -18,8 +18,8 @@ function buildSentenceId(baseId, index, sentence) {
 function buildParagraphs(text, textId, docId) {
   const segmenter = new Intl.Segmenter('en', { granularity: 'sentence' });
 
-// Inside your parsing logic:
-const rawSentences = Array.from(segmenter.segment(String(text || "")))
+  // Inside your parsing logic:
+  const rawSentences = Array.from(segmenter.segment(String(text || "")))
     .map((segmentData) => segmentData.segment.trim())
     .filter(Boolean);
 
@@ -150,9 +150,12 @@ export default function GrammarPlugin({
           const rawSuggestions = data.suggestions || data.matches || [];
           const suggestionsWithLineType = Array.isArray(rawSuggestions)
             ? rawSuggestions.map((item) => ({
-                ...item,
-                line_type: item?.line_type || data.line_type || "red",
-              }))
+              ...item,
+              line_type: item?.line_type || data.line_type || "red",
+              paragraph_id: item?.paragraph_id || data.paragraph_id,
+              original: item?.original_text || item?.original || "",
+              suggestion: item?.suggestion || item?.replacement || "",
+            }))
             : [];
           const baseSuggestions = pendingFreshSuggestionsRef.current
             ? []

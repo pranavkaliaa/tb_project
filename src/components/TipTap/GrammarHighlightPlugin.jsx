@@ -130,8 +130,13 @@ function findAllMatches(text, target) {
   return matches;
 }
 
-function resolveSuggestionMatches(text, suggestion) {
-  if (suggestion.start !== null && suggestion.end !== null) {
+function resolveSuggestionMatches(text, suggestion, textId, docId) {
+  if (
+    suggestion.start !== null &&
+    suggestion.end !== null &&
+    suggestion.start !== undefined &&
+    suggestion.end !== undefined
+  ) {
     return [
       {
         start: suggestion.start,
@@ -140,7 +145,46 @@ function resolveSuggestionMatches(text, suggestion) {
     ];
   }
 
-  return findAllMatches(text, suggestion.original);
+  const originalText = suggestion.original || suggestion.original_text || "";
+
+  if (suggestion.paragraph_id) {
+    const segmenter = new Intl.Segmenter("en", { granularity: "sentence" });
+    const segments = Array.from(segmenter.segment(String(text || "")));
+    const payloadBase = textId || docId || "grammar";
+
+    let sentenceOffset = 0;
+    let sentenceText = "";
+
+    let index = 0;
+    for (const segmentData of segments) {
+      const sentence = segmentData.segment.trim();
+      if (!sentence) continue;
+
+      const safeLabel = String(sentence || "")
+        .slice(0, 30)
+        .replace(/[^a-zA-Z0-9]+/g, "_")
+        .replace(/^_+|_+$/g, "")
+        .slice(0, 30);
+      const generatedId = `${payloadBase}-${index}-${safeLabel || "sentence"}`;
+
+      if (generatedId === suggestion.paragraph_id) {
+        sentenceText = sentence;
+        sentenceOffset = text.indexOf(sentence, segmentData.index);
+        break;
+      }
+      index++;
+    }
+
+    if (sentenceText) {
+      const localMatches = findAllMatches(sentenceText, originalText);
+      return localMatches.map((match) => ({
+        start: sentenceOffset + match.start,
+        end: sentenceOffset + match.end,
+      }));
+    }
+  }
+
+  return findAllMatches(text, originalText);
 }
 
 function getHighlightName(lineType = "red", isActive = false) {
@@ -213,7 +257,7 @@ function buildLexicalTextIndex(root) {
   return { text, mappings };
 }
 
-function replaceTextInEditor(editor, suggestion) {
+function replaceTextInEditor(editor, suggestion, textId, docId) {
   let didReplace = false;
 
   editor.update(() => {
@@ -222,14 +266,23 @@ function replaceTextInEditor(editor, suggestion) {
     let start = suggestion.start;
     let end = suggestion.end;
 
-    if (start === null || end === null) {
-      const normalizedOriginal = normalizeValue(suggestion.original);
+    if (
+      start === null ||
+      end === null ||
+      start === undefined ||
+      end === undefined
+    ) {
+      const matches = resolveSuggestionMatches(text, suggestion, textId, docId);
+      const normalizedOriginal = normalizeValue(
+        suggestion.original || suggestion.original_text
+      );
+
       const matchedRecord = mappings.length
-        ? findAllMatches(text, suggestion.original).find(
-            ({ start: matchStart, end: matchEnd }) =>
-              normalizeValue(text.slice(matchStart, matchEnd)) ===
-              normalizedOriginal
-          )
+        ? matches.find(
+          ({ start: matchStart, end: matchEnd }) =>
+            normalizeValue(text.slice(matchStart, matchEnd)) ===
+            normalizedOriginal
+        )
         : null;
 
       if (!matchedRecord) {
@@ -292,6 +345,8 @@ function replaceTextInEditor(editor, suggestion) {
 }
 
 export default function GrammarHighlightPlugin({
+  textId,
+  docId,
   suggestions = [],
   visibleLineType = "red",
   activeSuggestionId = "",
@@ -332,7 +387,7 @@ export default function GrammarHighlightPlugin({
         return;
       }
 
-      const matches = resolveSuggestionMatches(text, suggestion);
+      const matches = resolveSuggestionMatches(text, suggestion, textId, docId);
       const ranges = matches
         .map((match) => createRangeFromOffsets(mappings, match.start, match.end))
         .filter(Boolean);
@@ -484,7 +539,7 @@ export default function GrammarHighlightPlugin({
       return;
     }
 
-    const didReplace = replaceTextInEditor(editor, suggestion);
+    const didReplace = replaceTextInEditor(editor, suggestion, textId, docId);
     onReplacementApplied?.(
       replacementRequest.requestId,
       didReplace,
