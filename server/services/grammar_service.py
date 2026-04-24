@@ -30,8 +30,10 @@ async def _call_remote_endpoint(text: str, system_prompt: str, endpoint_path: st
     
     # 2. UNIFIED ARCHITECTURE: We route everything to Qwen 2.5 now using ChatML
     final_prompt = (
-        f"<|im_start|>system\n{system_prompt}<|im_end|>\n"
-        f"<|im_start|>user\n{text}<|im_end|>\n"
+        f"<|im_start|>system\n"
+        f"/no_think {system_prompt}<|im_end|>\n"
+        f"<|im_start|>user\n"
+        f"Original Text: {text}<|im_end|>\n"
         f"<|im_start|>assistant\n"
     )
 
@@ -44,6 +46,9 @@ async def _call_remote_endpoint(text: str, system_prompt: str, endpoint_path: st
         response.raise_for_status()
         
         output = response.json().get("corrected_text", "").strip()
+
+        import re
+        output = re.sub(r'<think>.*?</think>', '', output, flags=re.DOTALL).strip()
         
         # 4. CLEANER STRIPPING: Safely remove rogue wrapping quotes
         if output.startswith('"') and output.endswith('"'):
