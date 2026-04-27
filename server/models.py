@@ -196,6 +196,7 @@ class DocumentResponse(BaseModel):
     title: str
     content: str
     grammar_state: Optional[Dict[str, Any]] = Field(default_factory=lambda: {"locked_ids": [], "previous_texts": []})
+    grammar_suggestions: Optional[List[Any]]
     created_at: datetime
     updated_at: datetime
 

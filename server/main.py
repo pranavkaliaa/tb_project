@@ -3013,7 +3013,8 @@ async def get_single_document(document_id: str, current_user: UserInDB = Depends
         id=str(doc["_id"]),
         title=doc.get("title", "Untitled"),
         content=doc.get("content", ""),
-        grammar_state=doc.get("grammar_state", {"locked_ids": [], "previous_texts": []}), # <-- ADD THIS
+        grammar_state=doc.get("grammar_state", {"locked_ids": [], "previous_texts": []}), 
+        grammar_suggestions=doc.get("grammar_suggestions", []),
         created_at=doc["created_at"],
         updated_at=doc["updated_at"]
     )
@@ -3026,7 +3027,7 @@ async def get_user_documents(current_user: UserInDB = Depends(get_current_user))
         
     cursor = db.grammar_documents_collection.find(
         {"user_id": ObjectId(current_user.id)},
-        {"content": 0} # <--- THIS makes the dashboard blazing fast
+        {"content": 0} 
     ).sort("updated_at", -1)
     
     documents = []
@@ -3036,6 +3037,7 @@ async def get_user_documents(current_user: UserInDB = Depends(get_current_user))
             title=doc.get("title", "Untitled"),
             content="",
             grammar_state=doc.get("grammar_state", {"locked_ids": [], "previous_texts": []}),
+            grammar_suggestions=doc.get("grammar_suggestions", []),
             created_at=doc["created_at"],
             updated_at=doc["updated_at"]
         ))
@@ -3062,7 +3064,11 @@ async def update_document(document_id: str, doc_data: DocumentUpdate, current_us
         raise HTTPException(status_code=404, detail="Document not found.")
         
     return DocumentResponse(
-        id=str(result["_id"]), title=result["title"], content=result["content"],
+        id=str(result["_id"]),
+        title=result["title"],
+        content=result["content"],
+        grammar_state=result.get("grammar_state", {"locked_ids": [], "previous_texts": []}), 
+        grammar_suggestions=result.get("grammar_suggestions", []),
         created_at=result["created_at"], updated_at=result["updated_at"]
     )
 
