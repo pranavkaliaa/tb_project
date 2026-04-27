@@ -189,14 +189,14 @@ class AIDetectionResponse(BaseModel):
 class DocumentCreate(BaseModel):
     title: str = Field(..., description="The name of the document shown on the dashboard")
     content: str = Field(default="", description="The initial text content")
-    grammar_state: Optional[Dict[str, Any]] = Field(default_factory=lambda: {"locked_ids": [], "previous_texts": []})
+    grammar_state: Optional[Dict[str, Any]] = Field(default_factory=lambda: {"locked_ids": [], "previous_texts": []}) 
 
 class DocumentResponse(BaseModel):
     id: str
     title: str
     content: str
     grammar_state: Optional[Dict[str, Any]] = Field(default_factory=lambda: {"locked_ids": [], "previous_texts": []})
-    grammar_suggestions: Optional[List[Any]]
+    grammar_suggestions: Optional[List[Dict[str, Any]]] = None
     created_at: datetime
     updated_at: datetime
 
@@ -204,3 +204,4 @@ class DocumentUpdate(BaseModel):
     title: Optional[str] = None
     content: Optional[str] = None
     grammar_state: Optional[Dict[str, Any]] = None
+    grammar_suggestions: Optional[List[Dict[str, Any]]] = None
