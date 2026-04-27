@@ -43,6 +43,7 @@ function GrammarChecker() {
   const [aiDetectionResult, setAiDetectionResult] = useState(null);
   const [activeAiSentence, setActiveAiSentence] = useState("");
   const [gc,setGc] = useState();
+  const [acceptedSuggestionIds, setAcceptedSuggestionIds] = useState(new Set());
 
 useEffect(()=>{
 const getDocContent = async()=>{
@@ -57,10 +58,13 @@ const getDocContent = async()=>{
 };getDocContent()
 },[]);
 
-  const normalizedGrammarResults = useMemo(
-    () => normalizeGrammarSuggestions(grammarResults),
-    [grammarResults]
+  const normalizedGrammarResults = useMemo(() => {
+  const normalized = normalizeGrammarSuggestions(grammarResults);
+
+  return normalized.filter(
+    (item) => !acceptedSuggestionIds.has(item.id)
   );
+}, [grammarResults, acceptedSuggestionIds]);
 
   const handleGrammarUpdate = (nextResults) => {
     setGrammarResults(nextResults);
@@ -81,38 +85,41 @@ const getDocContent = async()=>{
   };
 
   const handleApplyGrammarSuggestion = (suggestion) => {
-    if (!suggestion?.id) {
-      return;
-    }
+  if (!suggestion?.id) {
+    return;
+  }
 
-    setActiveGrammarSuggestionId(suggestion.id);
-    setPendingGrammarReplacement({
-      requestId: `${suggestion.id}-${Date.now()}`,
-      suggestionId: suggestion.id,
-    });
-  };
+  setActiveGrammarSuggestionId(suggestion.id);
 
-  const handleGrammarReplacementApplied = (
-    requestId,
-    wasApplied,
-    suggestionId
-  ) => {
-    setPendingGrammarReplacement((currentRequest) =>
-      currentRequest?.requestId === requestId ? null : currentRequest
-    );
+  setPendingGrammarReplacement({
+    requestId: `${suggestion.id}-${Date.now()}`,
+    suggestionId: suggestion.id,
+  });
+};
 
-    if (!wasApplied) {
-      return;
-    }
+const handleGrammarReplacementApplied = (
+  requestId,
+  wasApplied,
+  suggestionId
+) => {
+  setPendingGrammarReplacement((currentRequest) =>
+    currentRequest?.requestId === requestId ? null : currentRequest
+  );
 
-    setGrammarResults((currentResults) =>
-      currentResults.filter((item) => item.id !== suggestionId)
-    );
+  if (!wasApplied) return;
 
-    setActiveGrammarSuggestionId((currentId) =>
-      currentId === suggestionId ? "" : currentId
-    );
-  };
+  // ✅ mark as accepted
+  setAcceptedSuggestionIds((prev) => new Set(prev).add(suggestionId));
+
+  // ✅ remove from UI
+  setGrammarResults((currentResults) =>
+    currentResults.filter((item) => item.id !== suggestionId)
+  );
+
+  setActiveGrammarSuggestionId((currentId) =>
+    currentId === suggestionId ? "" : currentId
+  );
+};
 
 
   return (

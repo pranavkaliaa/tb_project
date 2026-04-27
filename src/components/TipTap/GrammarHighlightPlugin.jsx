@@ -222,9 +222,15 @@ function resolveSuggestionMatches(text, suggestion, textId, docId) {
 
   // 3. FINAL FALLBACK: If sentence ID changed (user edited the text slightly),
   // search the entire document to find the word.
-  if (matches.length === 0) {
-    matches = findAllMatches(text, originalText);
-  }
+ // ❌ DO NOT fallback globally if paragraph_id exists
+if (suggestion.paragraph_id) {
+  return matches; // even if empty → DO NOT fallback
+}
+
+// ✅ Only fallback if NO paragraph_id at all
+if (matches.length === 0) {
+  matches = findAllMatches(text, originalText);
+}
 
   return matches;
 }
@@ -308,25 +314,33 @@ function replaceTextInEditor(editor, suggestion, textId, docId) {
     let customText = "";
     const nodeMap = [];
 
-    // 1. Build a custom linear text string that maps perfectly to Lexical Nodes
+    // 🔹 Build linear text + mapping
     const traverse = (node) => {
       if ($isTextNode(node)) {
         const nodeText = node.getTextContent();
+
         nodeMap.push({
-          node: node,
+          node,
           startOffset: customText.length,
           endOffset: customText.length + nodeText.length,
         });
+
         customText += nodeText;
       } else if ($isLineBreakNode(node)) {
         customText += "\n";
       } else if ($isElementNode(node)) {
         const children = node.getChildren();
+
         for (let i = 0; i < children.length; i++) {
           const child = children[i];
           traverse(child);
-          // Add standard Lexical block boundary so sentences don't fuse together
-          if ($isElementNode(child) && !child.isInline() && i !== children.length - 1) {
+
+          // Maintain spacing between blocks
+          if (
+            $isElementNode(child) &&
+            !child.isInline() &&
+            i !== children.length - 1
+          ) {
             customText += "\n\n";
           }
         }
@@ -338,99 +352,141 @@ function replaceTextInEditor(editor, suggestion, textId, docId) {
     let globalStart = -1;
     let globalEnd = -1;
 
-    const matches = resolveSuggestionMatches(customText, suggestion, textId, docId);
-    if (matches && matches.length > 0) {
-      let bestMatch = matches[0];
-      const selection = $getSelection();
+    // =========================================================
+    // ✅ STEP 1: STRICT POSITION-BASED MATCH (BEST CASE)
+    // =========================================================
+    if (
+      typeof suggestion.start === "number" &&
+      typeof suggestion.end === "number"
+    ) {
+      globalStart = suggestion.start;
+      globalEnd = suggestion.end;
+    } else {
+      // =========================================================
+      // ⚠️ STEP 2: SAFE MATCH RESOLUTION (NO WRONG FALLBACK)
+      // =========================================================
+      const matches = resolveSuggestionMatches(
+        customText,
+        suggestion,
+        textId,
+        docId
+      );
 
-      // If there are multiple matches, pick the one closest to the user's cursor
-      if (matches.length > 1 && selection && selection.anchor) {
-        let selectionGlobalOffset = -1;
-        const anchorNodeKey = selection.anchor.key;
-        const anchorOffset = selection.anchor.offset;
+      if (!matches || matches.length === 0) {
+        return; // ❗ SAFE EXIT (don't replace wrong word)
+      }
 
-        for (const item of nodeMap) {
-          if (item.node.getKey() === anchorNodeKey) {
-            selectionGlobalOffset = item.startOffset + anchorOffset;
-            break;
+      let bestMatch = null;
+
+      if (matches.length === 1) {
+        bestMatch = matches[0];
+      } else {
+        // 🔹 Try cursor-based disambiguation
+        const selection = $getSelection();
+
+        if (selection && selection.anchor) {
+          let selectionOffset = -1;
+
+          for (const item of nodeMap) {
+            if (item.node.getKey() === selection.anchor.key) {
+              selectionOffset = item.startOffset + selection.anchor.offset;
+              break;
+            }
           }
-        }
 
-        if (selectionGlobalOffset !== -1) {
-          let minDistance = Infinity;
-          for (const match of matches) {
-            const center = (match.start + match.end) / 2;
-            const distance = Math.abs(center - selectionGlobalOffset);
-            if (distance < minDistance) {
-              minDistance = distance;
-              bestMatch = match;
+          if (selectionOffset !== -1) {
+            let minDistance = Infinity;
+
+            for (const match of matches) {
+              const distance = Math.abs(match.start - selectionOffset);
+
+              if (distance < minDistance) {
+                minDistance = distance;
+                bestMatch = match;
+              }
             }
           }
         }
+      }
+
+      // ❗ If still ambiguous → DO NOT REPLACE
+      if (!bestMatch) {
+        return;
       }
 
       globalStart = bestMatch.start;
       globalEnd = bestMatch.end;
     }
 
-    // 4. Perform a surgical Lexical Replacement based on the exact coordinates
-    if (globalStart !== -1 && globalEnd !== -1) {
-      let startNode = null;
-      let endNode = null;
-      let startNodeOffset = 0;
-      let endNodeOffset = 0;
+    // =========================================================
+    // ✅ STEP 3: MAP GLOBAL OFFSETS → LEXICAL NODES
+    // =========================================================
+    let startNode = null;
+    let endNode = null;
+    let startNodeOffset = 0;
+    let endNodeOffset = 0;
 
-      // Find exactly which Lexical Nodes contain our mathematical coordinates (Resilient to gaps)
-      let prevItem = null;
-      for (const item of nodeMap) {
-        // Start Node mapping
-        if (!startNode) {
-          if (globalStart < item.startOffset) {
-            startNode = item.node;
-            startNodeOffset = 0;
-          } else if (globalStart >= item.startOffset && globalStart < item.endOffset) {
-            startNode = item.node;
-            startNodeOffset = globalStart - item.startOffset;
-          }
+    let prevItem = null;
+
+    for (const item of nodeMap) {
+      // Start node
+      if (!startNode) {
+        if (globalStart < item.startOffset) {
+          startNode = item.node;
+          startNodeOffset = 0;
+        } else if (
+          globalStart >= item.startOffset &&
+          globalStart < item.endOffset
+        ) {
+          startNode = item.node;
+          startNodeOffset = globalStart - item.startOffset;
         }
+      }
 
-        // End Node mapping
-        if (!endNode) {
-          if (globalEnd < item.startOffset && prevItem) {
-            endNode = prevItem.node;
-            endNodeOffset = prevItem.node.getTextContent().length;
-          } else if (globalEnd > item.startOffset && globalEnd <= item.endOffset) {
-            endNode = item.node;
-            endNodeOffset = globalEnd - item.startOffset;
-          }
+      // End node
+      if (!endNode) {
+        if (globalEnd < item.startOffset && prevItem) {
+          endNode = prevItem.node;
+          endNodeOffset = prevItem.node.getTextContent().length;
+        } else if (
+          globalEnd > item.startOffset &&
+          globalEnd <= item.endOffset
+        ) {
+          endNode = item.node;
+          endNodeOffset = globalEnd - item.startOffset;
         }
-        prevItem = item;
       }
 
-      // Snap to last node if offsets exceeded all mapped items
-      if (!startNode && nodeMap.length > 0) {
-        const last = nodeMap[nodeMap.length - 1].node;
-        startNode = last;
-        startNodeOffset = last.getTextContent().length;
-      }
-      if (!endNode && nodeMap.length > 0) {
-        const last = nodeMap[nodeMap.length - 1].node;
-        endNode = last;
-        endNodeOffset = last.getTextContent().length;
-      }
-
-      // Execute the native text replacement
-      if (startNode && endNode) {
-        const replaceSelection = $createRangeSelection();
-        replaceSelection.anchor.set(startNode.getKey(), startNodeOffset, "text");
-        replaceSelection.focus.set(endNode.getKey(), endNodeOffset, "text");
-
-        $setSelection(replaceSelection);
-        replaceSelection.insertText(suggestion.suggestion || "");
-        didReplace = true;
-      }
+      prevItem = item;
     }
-  }, { tag: 'ai-replacement' }); // <-- AI Tag preserved so MongoDB locks work properly!
+
+    // Fallback safety
+    if (!startNode || !endNode) {
+      return;
+    }
+
+    // =========================================================
+    // ✅ STEP 4: ACTUAL REPLACEMENT (LEXICAL SAFE)
+    // =========================================================
+    const selection = $createRangeSelection();
+
+    selection.anchor.set(
+      startNode.getKey(),
+      startNodeOffset,
+      "text"
+    );
+
+    selection.focus.set(
+      endNode.getKey(),
+      endNodeOffset,
+      "text"
+    );
+
+    $setSelection(selection);
+    selection.insertText(suggestion.suggestion || "");
+
+    didReplace = true;
+  }, { tag: "ai-replacement" });
 
   return didReplace;
 }

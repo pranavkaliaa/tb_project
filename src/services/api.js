@@ -821,8 +821,8 @@ export const docListing = ()=>{
   return api.get("/api/grammar-documents");
 }
 
-export const saveDoc = ({doc_id, content , grammar_state}) => {
-  return api.put(`/api/grammar-documents/${doc_id}`, { content: content , grammar_state: grammar_state });
+export const saveDoc = ({doc_id, content , grammar_state,grammar_suggestions}) => {
+  return api.put(`/api/grammar-documents/${doc_id}`, { content: content , grammar_state: grammar_state, grammar_suggestions: grammar_suggestions });
 }
 
 export const getDoc = (doc_id) => {

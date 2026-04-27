@@ -172,6 +172,7 @@ function ReviewSuggest({
                 onClick={(event) => {
                   event.stopPropagation();
                   onSuggestionApply?.(item);
+                  console.log("Apply clicked for suggestion:", item);
                 }}
                 disabled={!item.suggestion}
                 className="rounded-lg bg-gradient-to-r from-[#0c8f78] to-[#12a38a] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"

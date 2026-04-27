@@ -34,9 +34,9 @@ function buildParagraphs(text, textId, docId, previousLocked, previousTexts, isA
       isLocked = true;
     } 
     // 2. Lock brand new text ONLY if it was introduced by clicking "Accept" (AI Replacement).
-    else if (isAiReplacement && !previousTexts.has(sentence)) {
-      isLocked = true;
-    }
+    else if (isAiReplacement) {
+  isLocked = true;
+}
 
     // Save state for the next update cycle
     if (isLocked) {
@@ -194,13 +194,16 @@ export default function GrammarPlugin({
   };
 
   const resetGrammarState = ({ preserveVisibleSuggestions = false } = {}) => {
-    accumulatedSuggestionsRef.current = [];
-    lastSentPayloadRef.current = "";
+  lastSentPayloadRef.current = "";
 
-    if (!preserveVisibleSuggestions) {
-      emitSuggestions([]);
-    }
-  };
+  // ❌ DO NOT clear accumulated suggestions
+  // accumulatedSuggestionsRef.current = [];
+
+  if (!preserveVisibleSuggestions) {
+    // optional: don't clear UI either
+    // emitSuggestions([]);
+  }
+};
 
   useEffect(() => {
     if (!replacementRequest?.requestId) {
@@ -235,42 +238,104 @@ export default function GrammarPlugin({
           ws.send(serializedPayload);
           lastSentPayloadRef.current = serializedPayload;
         },
-        onMessage: (data) => {
-          const rawSuggestions = data.suggestions || data.matches || [];
-          const suggestionsWithLineType = Array.isArray(rawSuggestions)
-            ? rawSuggestions.map((item) => ({
-              ...item,
-              line_type: item?.line_type || data.line_type || "red",
-              paragraph_id: item?.paragraph_id || data.paragraph_id,
-              original: item?.original_text || item?.original || "",
-              suggestion: item?.suggestion || item?.replacement || "",
-            }))
-            : [];
-          const baseSuggestions = pendingFreshSuggestionsRef.current
-            ? []
-            : accumulatedSuggestionsRef.current;
-          const nextSuggestions = [...baseSuggestions];
-          const seenKeys = new Set(
-            baseSuggestions.map((item) => buildSuggestionKey(item))
-          );
+       onMessage: (data) => {
 
-          suggestionsWithLineType.forEach((item) => {
-            const key = buildSuggestionKey(item);
+ // 🔥 LOCK ALL SENTENCES AFTER RESPONSE
+  // =========================================================
+  editor.getEditorState().read(() => {
+    const root = $getRoot();
+    const text = root.getTextContent();
 
-            if (seenKeys.has(key)) {
-              return;
-            }
+    const segmenter = new Intl.Segmenter("en", { granularity: "sentence" });
 
-            seenKeys.add(key);
-            nextSuggestions.push(item);
-          });
+    const sentences = Array.from(segmenter.segment(text))
+      .map(s => s.segment.trim())
+      .filter(Boolean);
 
-          accumulatedSuggestionsRef.current = nextSuggestions;
-          pendingFreshSuggestionsRef.current = false;
-          preserveSuggestionsUntilRefreshRef.current = false;
-          grammarStatusChangeRef.current?.(data.status || "updated");
-          scheduleSuggestionsEmit(nextSuggestions);
-        },
+    const payloadBase = textId || docId || "grammar";
+
+    const newLocked = new Set();
+
+    sentences.forEach((sentence, index) => {
+      const id = buildSentenceId(payloadBase, index, sentence);
+      newLocked.add(id);
+    });
+
+    lockedSentencesRef.current = newLocked;
+  });
+
+
+
+  const rawSuggestions = data.suggestions || data.matches || [];
+
+  const suggestionsWithLineType = Array.isArray(rawSuggestions)
+    ? rawSuggestions.map((item) => ({
+        ...item,
+        line_type: item?.line_type || data.line_type || "red",
+        paragraph_id: item?.paragraph_id || data.paragraph_id,
+        original: item?.original_text || item?.original || "",
+        suggestion: item?.suggestion || item?.replacement || "",
+      }))
+    : [];
+
+  // =========================================================
+  // 🔥 ✅ NEW: LOCK SENTENCES ON RESPONSE
+  // =========================================================
+  const idsToLock = new Set();
+
+  // Case 1: paragraph_id comes per suggestion
+  suggestionsWithLineType.forEach((item) => {
+    if (item.paragraph_id) {
+      idsToLock.add(item.paragraph_id);
+    }
+  });
+
+  // Case 2: fallback (single paragraph response)
+  if (data.paragraph_id) {
+    idsToLock.add(data.paragraph_id);
+  }
+
+  // Apply locks
+  if (idsToLock.size > 0) {
+    idsToLock.forEach((id) => {
+      lockedSentencesRef.current.add(id);
+    });
+
+    // 🔁 Sync to parent / DB
+    onGrammarStateChange?.({
+      locked_ids: Array.from(lockedSentencesRef.current),
+      previous_texts: Array.from(previousTextsRef.current),
+    });
+  }
+
+  // =========================================================
+  // 🔽 EXISTING LOGIC (unchanged)
+  // =========================================================
+  const baseSuggestions = accumulatedSuggestionsRef.current;
+
+  const nextSuggestions = [...baseSuggestions];
+
+  const seenKeys = new Set(
+    baseSuggestions.map((item) => buildSuggestionKey(item))
+  );
+
+  suggestionsWithLineType.forEach((item) => {
+    const key = buildSuggestionKey(item);
+
+    if (seenKeys.has(key)) return;
+
+    seenKeys.add(key);
+    nextSuggestions.push(item);
+  });
+
+  accumulatedSuggestionsRef.current = nextSuggestions;
+  pendingFreshSuggestionsRef.current = false;
+  preserveSuggestionsUntilRefreshRef.current = false;
+
+  grammarStatusChangeRef.current?.(data.status || "updated");
+
+  scheduleSuggestionsEmit(nextSuggestions);
+},
         onError: (message) => {
           console.error(message);
           grammarStatusChangeRef.current?.("error");
@@ -350,20 +415,14 @@ export default function GrammarPlugin({
         }
 
         if (activeTextRef.current !== text) {
-          const shouldPreserveVisibleSuggestions =
-            preserveSuggestionsUntilRefreshRef.current ||
-            visibleSuggestionsRef.current.length > 0;
+  activeTextRef.current = text;
 
-          activeTextRef.current = text;
-          pendingFreshSuggestionsRef.current = true;
-          resetGrammarState({
-            preserveVisibleSuggestions: shouldPreserveVisibleSuggestions,
-          });
+  // ✅ DO NOT reset suggestions
+  pendingFreshSuggestionsRef.current = true;
 
-          if (shouldPreserveVisibleSuggestions) {
-            grammarStatusChangeRef.current?.("refreshing");
-          }
-        }
+  // optional: just update status
+  grammarStatusChangeRef.current?.("refreshing");
+}
 
         // Prepare memory for the next cycle
         const nextLocked = new Set();
@@ -386,10 +445,17 @@ export default function GrammarPlugin({
           previous_texts: Array.from(nextTexts)
         });
 
+        const unlockedParagraphs = paragraphs.filter(p => !p.locked);
+
+// ❗ Skip API call if nothing changed
+if (unlockedParagraphs.length === 0) {
+  return;
+}
+
         const nextPayload = {
           text_id: textId,
           document_id: docId,
-          paragraphs: paragraphs,
+          paragraphs: unlockedParagraphs,
           audience,
           tone,
         };

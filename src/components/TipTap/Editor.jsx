@@ -99,7 +99,8 @@ useEffect(() => {
     await saveDoc({
       doc_id: docId,
       content: editorHtml,
-      grammar_state: latestGrammarStateRef.current
+      grammar_state: latestGrammarStateRef.current,
+      grammar_suggestions: grammarSuggestions,
     });
 
     lastSavedHtmlRef.current = editorHtml;
@@ -108,10 +109,16 @@ useEffect(() => {
   return () => clearTimeout(saveTimeoutRef.current);
 }, [editorHtml]);
 
-  const handleSave = async () => {
-  console.log("Saving content:", editorHtml);
+ 
 
-};
+
+console.log("Rendering Editor with props:", {
+  textId,
+  docId,  audience,
+  tone,
+  grammarSuggestions, visibleGrammarFilter,
+  activeGrammarSuggestionId,
+  pendingGrammarReplacement,    });
 
   return (
     <LexicalComposer initialConfig={initialConfig}>
