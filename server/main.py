@@ -2970,7 +2970,7 @@ async def create_document(doc_data: DocumentCreate, current_user: UserInDB = Dep
         "user_id": ObjectId(current_user.id),
         "title": doc_data.title,
         "content": doc_data.content,
-        "grammar_state": doc_data.grammar_state or {"locked_ids": [], "previous_texts": []}, # <-- ADD THIS
+        "grammar_state": doc_data.grammar_state or {"locked_ids": [], "previous_texts": []}, 
         "created_at": now,
         "updated_at": now
     }
@@ -2982,6 +2982,7 @@ async def create_document(doc_data: DocumentCreate, current_user: UserInDB = Dep
         title=doc_dict["title"],
         content=doc_dict["content"],
         grammar_state=doc_dict["grammar_state"],
+        grammar_suggestions=[],
         created_at=doc_dict["created_at"],
         updated_at=doc_dict["updated_at"]
     )
