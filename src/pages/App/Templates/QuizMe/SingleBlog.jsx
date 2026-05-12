@@ -5,7 +5,7 @@ import { useNavigate, useParams } from "react-router";
 import data from "../../../../store/blogs";
 import { useState } from "react";
 import { Input, Label } from "../../../../components";
-import { createDraftQuiz } from "../../../../services/api";
+import { createDraftQuiz,sendBlogData } from "../../../../services/api";
 
 
 function SingleBlog() {
@@ -36,6 +36,20 @@ function SingleBlog() {
     }
   }
 
+  const handleSendData = async () => {
+    const payload = {
+      title: blog.title,
+      content: blog.content,
+    }
+    try{
+      const res = await sendBlogData(payload);
+      console.log(res); 
+    }
+    catch(err){
+      console.log(err);
+    } 
+  }
+
   return (
     <Layout title="Quiz Generator">
       <Section className="py-10 ">
@@ -46,8 +60,12 @@ function SingleBlog() {
               <img src={blog.image} alt={blog.title} className="h-72 w-72" />
               <p className="text-white font-semibold text-lg">{blog.content}</p>
 
-
+            <div className="flex flex-row gap-4 ">
               <button className="p-2 font-semibold text-white rounded-md bg-gradient-to-r from-[#F75384] to-[#fa9a92] " onClick={handleSingleQuiz}>Quiz Me</button>
+              <button className="p-2 font-semibold text-white rounded-md bg-gradient-to-r from-[#F75384] to-[#fa9a92] " onClick={handleSendData}>Send Data</button>
+              <button className="p-2 font-semibold text-white rounded-md bg-gradient-to-r from-[#F75384] to-[#fa9a92] " >Play Audio</button>
+ 
+</div>
               {isForm &&
                 <form className="flex flex-col items-center" onSubmit={handleQuiz}>
                   <div className="py-3 space-y-2 w-120 ">

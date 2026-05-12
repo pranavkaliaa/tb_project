@@ -28,6 +28,8 @@ function Dashboard(){
   const [openDelMOdal, setOpenDelModal] = useState(false);
   const [openSuccessAlert, setOpenSuccessAlert] = useState(false);
 const [delId,setDelId] = useState("");
+const [openNewDoc, setOpenNewDoc] = useState(false);
+const [newDocName, setNewDocName] = useState("");
  const id = uuidv4();
   const handleClickOpen = (id) => {
     setOpenDelModal(true);
@@ -105,6 +107,27 @@ const handledel = async()=>{
     }
   }
 
+  const handleDocClose = ()=>{
+    setOpenNewDoc(false);
+    setNewDocName("");
+  }
+
+  const handleCreateDoc = async()=>{
+    if(!newDocName) return;
+      
+    const payload = {
+    id,
+    title: newDocName,
+  }
+    
+      try{
+  const res = await gcupload(payload);
+  console.log(res.data);
+    navigate(`/app/templates/grammar-checker/doc/${res?.data?.id}`);
+}catch(err){
+  console.log(err, "error in api");
+}
+  }
  
     return(
         <>
@@ -115,11 +138,10 @@ const handledel = async()=>{
                                       <div className="flex flex-row justify-between my-6">
                                         <div className="flex flex-row gap-8">
                                             <h1 className="font-semibold text-white text-3xl">Docs</h1>
-                                           <Link
-  to="/app/templates/grammar-checker/doc"
- className="px-4 py-2 bg-green-800 flex gap-2 text-white rounded-md"> <CirclePlus /> New doc</Link>
+                                           <button onClick={()=>setOpenNewDoc(true)}
+ className="px-4 py-2 bg-green-800 flex gap-2 text-white rounded-md"> <CirclePlus /> New doc</button>
                                            
-                                            <label
+                                        <label
                       htmlFor="file-upload"
                       className="inline-flex items-center rounded-md gap-1 border px-4 py-2 bg-white font-semibold  focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-indigo-500 hover:text-indigo-300"
                     >
@@ -171,6 +193,30 @@ const handledel = async()=>{
         <DialogActions>
           <button className="px-4 py-2 bg-gray-200 rounded-md text-gray-700" onClick={handleClose}>Cancel</button>
           <button className="px-4 py-2 rounded-md bg-red-600 text-white hover:bg-red-700 transition" onClick={handledel}>Delete</button>
+        </DialogActions>
+      </Dialog>
+
+        <Dialog open={openNewDoc} onClose={handleDocClose}>
+        <DialogTitle className="text-lg font-semibold text-gray-900">
+            </DialogTitle>
+        <DialogContent>
+          <DialogContentText className="text-sm text-gray-600 w-md">
+            <Label htmlFor="docName" className="block text-sm font-medium text-gray-700">
+              Document Name
+            </Label>
+            <input
+              id="docName"
+              placeholder="Enter document name"
+              value={newDocName}
+              onChange={(e) => setNewDocName(e.target.value)}
+              className="mt-1 block w-full rounded-md  border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
+            />
+          </DialogContentText>
+          
+        </DialogContent>
+        <DialogActions>
+          <button className="px-4 py-2 bg-gray-200 rounded-md text-gray-700" onClick={handleDocClose}>Cancel</button>
+          <button className="px-4 py-2 rounded-md bg-green-600 text-white hover:bg-green-700 transition" onClick={handleCreateDoc}>Create</button>
         </DialogActions>
       </Dialog>
       

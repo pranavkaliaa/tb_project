@@ -43,6 +43,7 @@ export default function Editor({
   onGrammarStatusChange,
   onTextChange,
   grammarSuggestions = [],
+  allGrammarSuggestions = [],
   visibleGrammarFilter = "red",
   activeGrammarSuggestionId = "",
   onActiveGrammarSuggestionChange,
@@ -54,15 +55,16 @@ export default function Editor({
   aiSentences = [],
   activeAiSentence = "",
   onAiSentenceSelect,
+  hasGrammarSuggestions
 }) {
   const [anchorElem, setAnchorElem] = useState(null);
   const saveTimeoutRef = useRef(null);
   const isFirstLoad = useRef(true);
-const [editorHtml, setEditorHtml] = useState("");
-const lastSavedHtmlRef = useRef("");
-const isInitializedRef = useRef(false);
+  const [editorHtml, setEditorHtml] = useState("");
+  const lastSavedHtmlRef = useRef("");
+  const isInitializedRef = useRef(false);
 
-const latestGrammarStateRef = useRef(initialGrammarState || { locked_ids: [], previous_texts: [] });
+  const latestGrammarStateRef = useRef(initialGrammarState || { locked_ids: [], previous_texts: [] });
 
   const initialConfig = {
     namespace: "MyEditor",
@@ -73,52 +75,49 @@ const latestGrammarStateRef = useRef(initialGrammarState || { locked_ids: [], pr
     nodes: [HeadingNode, QuoteNode, ListNode, ListItemNode, LinkNode],
   };
 
-useEffect(() => {
-  if (!editorHtml) return;
+  useEffect(() => {
+    if (!editorHtml) return;
 
-  if(html !== editorHtml && isFirstLoad.current){
-    isFirstLoad.current = false;
-    return;
-  }
+    if (html !== editorHtml && isFirstLoad.current) {
+      isFirstLoad.current = false;
+      return;
+    }
 
-  // ✅ First time: mark backend HTML as already saved
-  if (!isInitializedRef.current) {
-    lastSavedHtmlRef.current = editorHtml;
-    isInitializedRef.current = true;
-    return;
-  }
+    // ✅ First time: mark backend HTML as already saved
+    if (!isInitializedRef.current) {
+      lastSavedHtmlRef.current = editorHtml;
+      isInitializedRef.current = true;
+      return;
+    }
 
-  // ✅ Skip if no real change
-  if (editorHtml === lastSavedHtmlRef.current) return;
+    // ✅ Skip if no real change
+    if (editorHtml === lastSavedHtmlRef.current) return;
 
-  if (saveTimeoutRef.current) {
-    clearTimeout(saveTimeoutRef.current);
-  }
+    if (saveTimeoutRef.current) {
+      clearTimeout(saveTimeoutRef.current);
+    }
 
-  saveTimeoutRef.current = setTimeout(async () => {
-    await saveDoc({
-      doc_id: docId,
-      content: editorHtml,
-      grammar_state: latestGrammarStateRef.current,
-      grammar_suggestions: grammarSuggestions,
-    });
+    saveTimeoutRef.current = setTimeout(async () => {
+      await saveDoc({
+        doc_id: docId,
+        content: editorHtml,
+        grammar_state: latestGrammarStateRef.current,
+        grammar_suggestions: allGrammarSuggestions,
+      });
 
-    lastSavedHtmlRef.current = editorHtml;
-  }, 4000);
+      lastSavedHtmlRef.current = editorHtml;
+    }, 4000);
 
-  return () => clearTimeout(saveTimeoutRef.current);
-}, [editorHtml]);
-
- 
+    return () => clearTimeout(saveTimeoutRef.current);
+  }, [editorHtml]);
 
 
-console.log("Rendering Editor with props:", {
-  textId,
-  docId,  audience,
-  tone,
-  grammarSuggestions, visibleGrammarFilter,
-  activeGrammarSuggestionId,
-  pendingGrammarReplacement,    });
+
+
+  console.log("Rendering Editor with props:", {
+
+    grammarSuggestions
+  });
 
   return (
     <LexicalComposer initialConfig={initialConfig}>
@@ -156,7 +155,8 @@ console.log("Rendering Editor with props:", {
             onGrammarStatusChange={onGrammarStatusChange}
             onTextChange={onTextChange}
             replacementRequest={pendingGrammarReplacement}
-            initialState={initialGrammarState} 
+            initialState={initialGrammarState}
+            hasGrammarSuggestions={hasGrammarSuggestions}
             onGrammarStateChange={(newState) => {
               latestGrammarStateRef.current = newState;
             }}
@@ -181,11 +181,11 @@ console.log("Rendering Editor with props:", {
             activeSentence={activeAiSentence}
             onSentenceSelect={onAiSentenceSelect}
           />
-         <SaveHTMLPlugin
-  onChange={(html) => {
-    setEditorHtml(html); // updated editor HTML
-  }}
-/>
+          <SaveHTMLPlugin
+            onChange={(html) => {
+              setEditorHtml(html); // updated editor HTML
+            }}
+          />
         </div>
       </div>
     </LexicalComposer>

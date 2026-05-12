@@ -833,6 +833,11 @@ export const delDoc = (doc_id) => {
   return api.delete(`/api/documents/${doc_id}`);
 }
 
+
+export const sendBlogData = (blogData) => {
+return api.post(`/api/blogs/audiobooks`, blogData);
+}
+
 export default api;
 
 

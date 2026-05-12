@@ -156,20 +156,14 @@ function findAllMatches(text, target) {
 }
 
 function resolveSuggestionMatches(text, suggestion, textId, docId) {
-  // If exact coordinates were provided, use them immediately
-  if (
-    suggestion.start !== null &&
-    suggestion.end !== null &&
-    suggestion.start !== undefined &&
-    suggestion.end !== undefined
-  ) {
-    return [{ start: suggestion.start, end: suggestion.end }];
-  }
-
   const originalText = suggestion.original || suggestion.original_text || "";
   let matches = [];
 
-  // Try to find the match locally inside the specific sentence
+  if (!originalText) {
+    return matches;
+  }
+
+  // 1. Try to find the match locally inside the specific sentence first
   if (suggestion.paragraph_id) {
     const segmenter = new Intl.Segmenter("en", { granularity: "sentence" });
     const segments = Array.from(segmenter.segment(String(text || "")));
@@ -177,6 +171,10 @@ function resolveSuggestionMatches(text, suggestion, textId, docId) {
 
     let sentenceOffset = 0;
     let sentenceText = "";
+
+    // Extract the safeLabel from the paragraph_id if possible
+    const parts = suggestion.paragraph_id.split('-');
+    const expectedSafeLabel = parts.length > 2 ? parts.slice(2).join('-') : "";
 
     let index = 0;
     for (const segmentData of segments) {
@@ -188,11 +186,13 @@ function resolveSuggestionMatches(text, suggestion, textId, docId) {
         .replace(/[^a-zA-Z0-9]+/g, "_")
         .replace(/^_+|_+$/g, "")
         .slice(0, 30);
+
       const generatedId = `${payloadBase}-${index}-${safeLabel || "sentence"}`;
 
       if (
         generatedId === suggestion.paragraph_id ||
-        (safeLabel !== "sentence" && suggestion.paragraph_id.endsWith(`-${safeLabel}`))
+        (safeLabel !== "sentence" && suggestion.paragraph_id.endsWith(`-${safeLabel}`)) ||
+        (expectedSafeLabel && safeLabel === expectedSafeLabel)
       ) {
         sentenceText = sentence;
         sentenceOffset = text.indexOf(sentence, segmentData.index);
@@ -217,23 +217,21 @@ function resolveSuggestionMatches(text, suggestion, textId, docId) {
           end: sentenceOffset + match.end,
         }));
       }
+
+      if (matches.length > 0) {
+        return matches; // Return immediately since we found it via paragraph_id
+      }
     }
   }
 
-  // 3. FINAL FALLBACK: If sentence ID changed (user edited the text slightly),
-  // search the entire document to find the word.
- // ❌ DO NOT fallback globally if paragraph_id exists
-if (suggestion.paragraph_id) {
-  return matches; // even if empty → DO NOT fallback
-}
-
-// ✅ Only fallback if NO paragraph_id at all
-if (matches.length === 0) {
-  matches = findAllMatches(text, originalText);
-}
+  // 2. FINAL FALLBACK: search the entire document to find the word.
+  if (matches.length === 0) {
+    matches = findAllMatches(text, originalText);
+  }
 
   return matches;
 }
+
 
 function getHighlightName(lineType = "red", isActive = false) {
   const safeLineType = ["red", "blue", "green", "purple"].includes(lineType)
@@ -353,70 +351,64 @@ function replaceTextInEditor(editor, suggestion, textId, docId) {
     let globalEnd = -1;
 
     // =========================================================
-    // ✅ STEP 1: STRICT POSITION-BASED MATCH (BEST CASE)
+    // ✅ STEP 1: RESOLVE MATCHES USING ROBUST LOGIC
     // =========================================================
-    if (
-      typeof suggestion.start === "number" &&
-      typeof suggestion.end === "number"
-    ) {
-      globalStart = suggestion.start;
-      globalEnd = suggestion.end;
+    const matches = resolveSuggestionMatches(
+      customText,
+      suggestion,
+      textId,
+      docId
+    );
+
+    if (!matches || matches.length === 0) {
+      return; // ❗ SAFE EXIT (don't replace wrong word)
+    }
+
+    let bestMatch = null;
+
+    if (matches.length === 1) {
+      bestMatch = matches[0];
     } else {
-      // =========================================================
-      // ⚠️ STEP 2: SAFE MATCH RESOLUTION (NO WRONG FALLBACK)
-      // =========================================================
-      const matches = resolveSuggestionMatches(
-        customText,
-        suggestion,
-        textId,
-        docId
-      );
+      // 🔹 Try cursor-based disambiguation
+      const selection = $getSelection();
 
-      if (!matches || matches.length === 0) {
-        return; // ❗ SAFE EXIT (don't replace wrong word)
-      }
+      if (selection && selection.anchor) {
+        let selectionOffset = -1;
 
-      let bestMatch = null;
-
-      if (matches.length === 1) {
-        bestMatch = matches[0];
-      } else {
-        // 🔹 Try cursor-based disambiguation
-        const selection = $getSelection();
-
-        if (selection && selection.anchor) {
-          let selectionOffset = -1;
-
-          for (const item of nodeMap) {
-            if (item.node.getKey() === selection.anchor.key) {
-              selectionOffset = item.startOffset + selection.anchor.offset;
-              break;
-            }
+        for (const item of nodeMap) {
+          if (item.node.getKey() === selection.anchor.key) {
+            selectionOffset = item.startOffset + selection.anchor.offset;
+            break;
           }
+        }
 
-          if (selectionOffset !== -1) {
-            let minDistance = Infinity;
+        if (selectionOffset !== -1) {
+          let minDistance = Infinity;
 
-            for (const match of matches) {
-              const distance = Math.abs(match.start - selectionOffset);
+          for (const match of matches) {
+            const distance = Math.abs(match.start - selectionOffset);
 
-              if (distance < minDistance) {
-                minDistance = distance;
-                bestMatch = match;
-              }
+            if (distance < minDistance) {
+              minDistance = distance;
+              bestMatch = match;
             }
           }
         }
       }
 
-      // ❗ If still ambiguous → DO NOT REPLACE
+      // If we still don't have a best match (e.g. lost focus by clicking sidebar), 
+      // just default to the first match to ensure SOMETHING is replaced.
       if (!bestMatch) {
-        return;
+        bestMatch = matches[0];
       }
-
-      globalStart = bestMatch.start;
-      globalEnd = bestMatch.end;
     }
+
+    if (!bestMatch) {
+      return;
+    }
+
+    globalStart = bestMatch.start;
+    globalEnd = bestMatch.end;
 
     // =========================================================
     // ✅ STEP 3: MAP GLOBAL OFFSETS → LEXICAL NODES

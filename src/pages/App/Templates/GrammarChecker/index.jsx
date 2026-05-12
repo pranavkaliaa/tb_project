@@ -27,7 +27,7 @@ const toneOptions = [
 function GrammarChecker() {
   const location = useLocation();
   const { id } = useParams();
-  const [html,setHtml] = useState("");
+  const [html, setHtml] = useState("");
   const [textId] = useState(() => id || crypto.randomUUID());
   const [selectedAudience, setSelectedAudience] = useState(audienceOptions[0]);
   const [selectedTone, setSelectedTone] = useState(toneOptions[1]);
@@ -42,34 +42,63 @@ function GrammarChecker() {
   const [activeMatchedSegment, setActiveMatchedSegment] = useState("");
   const [aiDetectionResult, setAiDetectionResult] = useState(null);
   const [activeAiSentence, setActiveAiSentence] = useState("");
-  const [gc,setGc] = useState();
+  const [gc, setGc] = useState();
   const [acceptedSuggestionIds, setAcceptedSuggestionIds] = useState(new Set());
 
-useEffect(()=>{
-const getDocContent = async()=>{
-  try{
-    const res = await getDoc(id);
-    setHtml(res.data.content);
-    setGc(res.data.grammar_state);
-  }
-  catch(err){
-    console.log(err);
-  }
-};getDocContent()
-},[]);
+  useEffect(() => {
+    const getDocContent = async () => {
+      try {
+        const res = await getDoc(id);
+        console.log(res.data);
+        setHtml(res.data.content);
+        setGc(res.data.grammar_state);
+        const apiSuggestions = res.data.grammar_suggestions || [];
+
+        const formatted = apiSuggestions.map((item, index) => ({
+          ...item,
+          id: item.id || `${item.original_text || item.original}-${item.suggestion || item.replacement}-${index}`,
+          original: item.original_text || item.original,
+          suggestion: item.suggestion || item.replacement,
+          message: item.explanation || item.message || "",
+          line_type: item.line_type || item.lineType || "red",
+          paragraph_id: item.paragraph_id || "",
+        }));
+
+        // ✅ store in state
+        setGrammarResults(formatted);
+      }
+      catch (err) {
+        console.log(err);
+      }
+    }; getDocContent()
+  }, []);
+
+  console.log(grammarResults, "grammarResults");
 
   const normalizedGrammarResults = useMemo(() => {
-  const normalized = normalizeGrammarSuggestions(grammarResults);
+    const normalized = normalizeGrammarSuggestions(grammarResults);
 
-  return normalized.filter(
-    (item) => !acceptedSuggestionIds.has(item.id)
-  );
-}, [grammarResults, acceptedSuggestionIds]);
+    return normalized.filter(
+      (item) => !acceptedSuggestionIds.has(item.id)
+    );
+  }, [grammarResults, acceptedSuggestionIds]);
 
   const handleGrammarUpdate = (nextResults) => {
-    setGrammarResults(nextResults);
+    const newResults = [...grammarResults];
+    const existingIds = new Set(grammarResults.map((item) => item.id));
 
-    const normalizedResults = normalizeGrammarSuggestions(nextResults);
+    nextResults.forEach((item) => {
+      const itemId = item.id || `${item.original_text || item.original}-${item.suggestion || item.replacement}-${Date.now()}`;
+      item.id = itemId;
+      if (!existingIds.has(itemId)) {
+        newResults.push(item);
+        existingIds.add(itemId);
+      }
+    });
+
+    setGrammarResults(newResults);
+
+    const normalizedResults = normalizeGrammarSuggestions(newResults);
 
     setActiveGrammarSuggestionId((currentId) => {
       if (!currentId) {
@@ -85,41 +114,41 @@ const getDocContent = async()=>{
   };
 
   const handleApplyGrammarSuggestion = (suggestion) => {
-  if (!suggestion?.id) {
-    return;
-  }
+    if (!suggestion?.id) {
+      return;
+    }
 
-  setActiveGrammarSuggestionId(suggestion.id);
+    setActiveGrammarSuggestionId(suggestion.id);
 
-  setPendingGrammarReplacement({
-    requestId: `${suggestion.id}-${Date.now()}`,
-    suggestionId: suggestion.id,
-  });
-};
+    setPendingGrammarReplacement({
+      requestId: `${suggestion.id}-${Date.now()}`,
+      suggestionId: suggestion.id,
+    });
+  };
 
-const handleGrammarReplacementApplied = (
-  requestId,
-  wasApplied,
-  suggestionId
-) => {
-  setPendingGrammarReplacement((currentRequest) =>
-    currentRequest?.requestId === requestId ? null : currentRequest
-  );
+  const handleGrammarReplacementApplied = (
+    requestId,
+    wasApplied,
+    suggestionId
+  ) => {
+    setPendingGrammarReplacement((currentRequest) =>
+      currentRequest?.requestId === requestId ? null : currentRequest
+    );
 
-  if (!wasApplied) return;
+    if (!wasApplied) return;
 
-  // ✅ mark as accepted
-  setAcceptedSuggestionIds((prev) => new Set(prev).add(suggestionId));
+    // ✅ mark as accepted
+    setAcceptedSuggestionIds((prev) => new Set(prev).add(suggestionId));
 
-  // ✅ remove from UI
-  setGrammarResults((currentResults) =>
-    currentResults.filter((item) => item.id !== suggestionId)
-  );
+    // ✅ remove from UI
+    setGrammarResults((currentResults) =>
+      currentResults.filter((item) => item.id !== suggestionId)
+    );
 
-  setActiveGrammarSuggestionId((currentId) =>
-    currentId === suggestionId ? "" : currentId
-  );
-};
+    setActiveGrammarSuggestionId((currentId) =>
+      currentId === suggestionId ? "" : currentId
+    );
+  };
 
 
   return (
@@ -139,6 +168,8 @@ const handleGrammarReplacementApplied = (
               grammarSuggestions={
                 activeSidebarTab === 0 ? normalizedGrammarResults : []
               }
+              allGrammarSuggestions={normalizedGrammarResults}
+              hasGrammarSuggestions={normalizedGrammarResults.length > 0}
               visibleGrammarFilter={activeGrammarFilter}
               activeGrammarSuggestionId={activeGrammarSuggestionId}
               onActiveGrammarSuggestionChange={setActiveGrammarSuggestionId}
