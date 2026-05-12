@@ -205,3 +205,25 @@ class DocumentUpdate(BaseModel):
     content: Optional[str] = None
     grammar_state: Optional[Dict[str, Any]] = None
     grammar_suggestions: Optional[List[Dict[str, Any]]] = None
+
+
+# --- Audiobook Models ---
+class BlogAudiobookCreate(BaseModel):
+    title: str
+    content: str
+
+class AudiobookAsset(BaseModel):
+    voice_name: str
+    audio_url: str
+
+class AudiobookLanguage(BaseModel):
+    language_code: str
+    language_name: str
+    voices: List[AudiobookAsset]
+
+class BlogAudiobookResponse(BaseModel):
+    id: str
+    title: str
+    status: str 
+    assets: List[AudiobookLanguage] = []
+    created_at: datetime

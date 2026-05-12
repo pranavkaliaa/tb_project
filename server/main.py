@@ -59,6 +59,12 @@ from services.plagiarism_service import run_plagiarism_scan
 from models import AIDetectionRequest, AIDetectionResponse
 from services.ai_service import run_ai_sentence_detection
 
+
+#audiobook imports 
+from fastapi import BackgroundTasks
+from models import BlogAudiobookCreate, BlogAudiobookResponse
+from services.audiobook import process_blog_to_audiobooks
+
 load_dotenv()
 
 # Load environment variables
@@ -3163,6 +3169,94 @@ async def check_ai_authorship(
     finally:
         if not monitor_task.done():
             monitor_task.cancel()
+
+
+# AUDIOBOOK GENERATION ENDPOINTS
+@app.post("/api/blogs/audiobooks", response_model=BlogAudiobookResponse)
+async def create_blog_audiobook(
+    request: BlogAudiobookCreate,
+    background_tasks: BackgroundTasks,
+    current_user: UserInDB = Depends(get_current_user)
+):
+    """
+    Receives blog text from the frontend, creates a processing record in MongoDB,
+    and fires off the background worker to handle the Voicebox TTS generation.
+    """
+    if not db.db_connected:
+        raise HTTPException(status_code=503, detail="Database not connected.")
+    
+    # We reuse your existing translation bucket for audio files
+    if not gcs_translation_client:
+        raise HTTPException(status_code=503, detail="GCS Storage client not initialized.")
+
+    now = datetime.utcnow()
+    
+    # 1. Create a "processing" record in MongoDB
+    audiobook_doc = {
+        "user_id": ObjectId(current_user.id),
+        "title": request.title,
+        "content": request.content,
+        "status": "processing",
+        "assets": [],
+        "created_at": datetime.utcnow(),
+        "updated_at": datetime.utcnow()
+    }
+    
+    result = await db.audiobooks_collection.insert_one(audiobook_doc)
+    blog_id = str(result.inserted_id)
+
+    # 2. Hand the heavy lifting off to the background task (services/audiobook.py)
+    # This uses the custom_api_base and custom_api_key already defined in your main.py
+    background_tasks.add_task(
+        process_blog_to_audiobooks,
+        blog_id=blog_id,
+        content=request.content,
+        user_id=current_user.id,
+        gcs_client=gcs_translation_client,
+        bucket_name=gcs_translation_bucket_name,
+        gpu_server_url=custom_api_base, # 👈 Uses the Cloudflare URL
+        gpu_api_key=  custom_api_key    # 👈 Uses your secret key
+    )
+
+    # 3. Instantly return the processing status to the frontend
+    return BlogAudiobookResponse(
+        id=blog_id,
+        title=request.title,
+        status="processing",
+        assets=[],
+        created_at=datetime.utcnow()
+    )
+
+
+@app.get("/api/blogs/audiobooks/{blog_id}", response_model=BlogAudiobookResponse)
+async def get_blog_audiobook_status(
+    blog_id: str, 
+    current_user: UserInDB = Depends(get_current_user)
+):
+    """
+    The frontend continuously polls this endpoint. 
+    Once status changes to 'completed', the frontend loads the GCS audio URLs into the dropdowns.
+    """
+    try:
+        obj_id = ObjectId(blog_id)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid Blog ID format.")
+
+    doc = await db.audiobooks_collection.find_one({
+        "_id": obj_id,
+        "user_id": ObjectId(current_user.id)
+    })
+
+    if not doc:
+        raise HTTPException(status_code=404, detail="Audiobook record not found.")
+
+    return BlogAudiobookResponse(
+        id=str(doc["_id"]),
+        title=doc["title"],
+        status=doc["status"],
+        assets=doc.get("assets", []),
+        created_at=doc["created_at"]
+    )
 
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=8000)
