@@ -19,6 +19,7 @@ generated_images_collection = None
 translations_collection = None
 vector_store_collection = None
 
+audiobooks_collection = None
 #plagiarism related collections
 plagiarism_hashes_collection = None
 #Grammarly related collections
@@ -31,7 +32,7 @@ quiz_attempts_collection = None
 
 async def init_db():
     global mongo_db, user_collection,chats_collection,messages_collection,user_chats_collection,generated_images_collection,vector_store_collection,translations_collection,quizzes_collection,quiz_attempts_collection
-    global db_connected ,plagiarism_hashes_collection,grammar_cache_collection,grammar_documents_collection 
+    global db_connected ,plagiarism_hashes_collection,grammar_cache_collection,grammar_documents_collection ,audiobooks_collection
     try:
         client = AsyncIOMotorClient(MONGO_URI)
         await client.admin.command('ping')
@@ -49,6 +50,8 @@ async def init_db():
         #quiz
         quizzes_collection = mongo_db["quizzes"]
         quiz_attempts_collection = mongo_db["quiz_attempts"]
+        #blogs audio
+        audiobooks_collection = mongo_db["audiobooks"]
 
         #Plagiarism collection
         plagiarism_hashes_collection = mongo_db["sentence_hashes"]

@@ -838,6 +838,10 @@ export const sendBlogData = (blogData) => {
 return api.post(`/api/blogs/audiobooks`, blogData);
 }
 
+export const playBlogAudio = (blog_id)=>{
+  return api.get(`/api/blogs/audiobooks/${blog_id}`);
+}
+
 export default api;
 
 
