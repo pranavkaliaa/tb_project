@@ -316,8 +316,6 @@ const handleLogo = (files) => {
                 difficulty: selectedDifficulty?.value,
                 questionTimer:parseInt(timer),
                 passingPercentage: parseInt(passingPercent),
-                certificateName: nameOnCertificate,
-                designation : designation,
                 certificateOptions: selectedCertificate?.value
             };
             console.log("payload",payload);
@@ -559,7 +557,7 @@ const hasBlog = !!blog;
           </div>
 
           
-           <div><Label htmlFor="certificate" className="pb-2 border-none text-white">
+           {/* <div><Label htmlFor="certificate" className="pb-2 border-none text-white">
            Certificate
             </Label>
             <Select
@@ -567,9 +565,9 @@ const hasBlog = !!blog;
               selected={selectedCertificate}
               id="certificate"
               onChange={(val) => setSelectedCertificate(val)}
-              /></div> 
+              /></div>  */}
 
-              {selectedCertificate.value === "Yes" && (
+              {/* {selectedCertificate.value === "Yes" && (
   <> 
     <div>
       <Label className="pb-2 text-white" htmlFor="passing-percent">
@@ -619,7 +617,7 @@ const hasBlog = !!blog;
 
     
 
-      {/* File display */}
+      {/* File display 
      
       
 
@@ -645,7 +643,7 @@ const hasBlog = !!blog;
                                 <PencilIcon className="h-3 w-3" />
                             </ButtonIcon><h1 className="text-lg font-semibold text-gray-600">Edit Your Signature</h1></div>}
   </>
-)}
+)} */}
 
     </div>
   </div>
