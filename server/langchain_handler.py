@@ -538,9 +538,13 @@ async def handle_image_generation(input_text: str, chat_history: List, chat_id: 
     try:
         from openai import AsyncOpenAI
         import base64
+        api_base_v1 = custom_api_base.rstrip('/')
+        if not api_base_v1.endswith("v1"):
+            api_base_v1 = f"{api_base_v1}/v1"
+
         client = AsyncOpenAI(
             api_key=custom_api_key,
-            base_url=custom_api_base,
+            base_url=api_base_v1, # <--- Use the patched URL here
             default_headers=custom_headers
         )
         

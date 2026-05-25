@@ -18,6 +18,8 @@
         "@headlessui/react": "^2.2.9",
         "@headlessui/tailwindcss": "^0.2.2",
         "@heroicons/react": "^2.2.0",
+        "@lexical/html": "^0.42.0",
+        "@lexical/react": "^0.42.0",
         "@lottiefiles/dotlottie-react": "^0.17.13",
         "@mui/icons-material": "^7.3.4",
         "@mui/lab": "^7.0.1-beta.18",
@@ -37,6 +39,7 @@
         "classnames": "^2.5.1",
         "highlight.js": "^11.11.1",
         "html-react-parser": "^5.2.5",
+        "lexical": "^0.42.0",
         "localforage": "^1.10.0",
         "lucide-react": "^0.546.0",
         "mammoth": "^1.12.0",
@@ -52,6 +55,7 @@
         "react-dom": "^19.1.0",
         "react-dropzone": "^14.3.8",
         "react-easy-crop": "^5.5.6",
+        "react-gauge-chart": "^0.5.1",
         "react-hot-toast": "^2.6.0",
         "react-icons": "^5.5.0",
         "react-layout-masonry": "^1.2.0",
@@ -68,7 +72,9 @@
         "styled-components": "^6.1.19",
         "swiper": "^11.2.6",
         "tailwind-merge": "^3.3.0",
-        "typewriter-effect": "^2.22.0"
+        "tailwind-scrollbar-hide": "^4.0.0",
+        "typewriter-effect": "^2.22.0",
+        "uuid": "^13.0.0"
     },
     "devDependencies": {
         "@tailwindcss/forms": "^0.5.10",

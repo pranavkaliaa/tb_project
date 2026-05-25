@@ -723,6 +723,44 @@ export const startRealTimeTextStream = (sourceText, sourceLang, targetLang, call
   
     return ws;
   };
+
+export const startGrammarStream = (callbacks = {}) => {
+  const token = localStorage.getItem('jwt_token');
+  if (!token) {
+    callbacks.onError?.("Authentication token not found.");
+    return null;
+  }
+
+  const wsBaseUrl = import.meta.env.VITE_API_BASE_URL.replace(/^http/, 'ws');
+  const wsUrl = `${wsBaseUrl}/ws/grammar?token=${token}`;
+  const ws = new WebSocket(wsUrl);
+
+  ws.onopen = () => {
+    callbacks.onOpen?.(ws);
+  };
+
+  ws.onmessage = (event) => {
+    try {
+      const data = JSON.parse(event.data);
+      console.log("Grammar WebSocket Message:", data);
+      callbacks.onMessage?.(data);
+    } catch (err) {
+      console.error("Failed to parse grammar WebSocket message:", event.data, err);
+      callbacks.onError?.("Received an invalid grammar update from the server.");
+    }
+  };
+
+  ws.onerror = (err) => {
+    console.error("Grammar WebSocket Error:", err);
+    callbacks.onError?.("Grammar connection failed. Please try again.");
+  };
+
+  ws.onclose = () => {
+    callbacks.onClose?.();
+  };
+
+  return ws;
+};
 /**
  * Sends raw text to be translated and returns a file.
  * @param {object} payload - { content: string, target_languages: string[], output_format: string }
@@ -766,6 +804,43 @@ export const startRealTimeTextStream = (sourceText, sourceLang, targetLang, call
 // }
 
 
+
+export const checkPlagiarism = async (text) => {
+  return api.post("/api/grammar/plagiarism-check", { text });
+};
+
+export const checkAiContent = async (text) => {
+  return api.post("api/grammar/ai-detection",{text});
+}
+
+export const gcupload = async (payload)=>{
+  return api.post("/api/grammar-documents", payload);
+}
+
+export const docListing = ()=>{
+  return api.get("/api/grammar-documents");
+}
+
+export const saveDoc = ({doc_id, content , grammar_state,grammar_suggestions}) => {
+  return api.put(`/api/grammar-documents/${doc_id}`, { content: content , grammar_state: grammar_state, grammar_suggestions: grammar_suggestions });
+}
+
+export const getDoc = (doc_id) => {
+  return api.get(`/api/grammar-documents/${doc_id}`);
+}
+
+export const delDoc = (doc_id) => {
+  return api.delete(`/api/documents/${doc_id}`);
+}
+
+
+export const sendBlogData = (blogData) => {
+return api.post(`/api/blogs/audiobooks`, blogData);
+}
+
+export const playBlogAudio = (blog_id)=>{
+  return api.get(`/api/blogs/audiobooks/${blog_id}`);
+}
 
 export default api;
 

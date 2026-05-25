@@ -46,6 +46,25 @@ from urllib.parse import quote
 from fastapi.responses import JSONResponse
 from services.ocr import extract_text
 
+#Grammar Imports
+from services.grammar_service import analyze_grammar_stream
+import nltk
+from models import DocumentResponse,DocumentCreate,DocumentUpdate
+
+#Plagiarism imports
+from models import PlagiarismRequest, PlagiarismResponse
+from services.plagiarism_service import run_plagiarism_scan
+
+#AI Detection imports
+from models import AIDetectionRequest, AIDetectionResponse
+from services.ai_service import run_ai_sentence_detection
+
+
+#audiobook imports 
+from fastapi import BackgroundTasks
+from models import BlogAudiobookCreate, BlogAudiobookResponse
+from services.audiobook import process_blog_to_audiobooks
+
 load_dotenv()
 
 # Load environment variables
@@ -104,6 +123,17 @@ async def lifespan(app: FastAPI):
     global gcs_quiz_source_docs_client,gcs_quiz_source_docs_bucket_name
 
     print("🔄 Starting FastAPI application...")
+    try:
+        print("🔄 Checking NLTK 'punkt_tab' tokenizer...")
+        await asyncio.to_thread(nltk.data.find, 'tokenizers/punkt_tab')
+        print("✅ NLTK 'punkt_tab' tokenizer found.")
+    except LookupError:
+        print("🔄 Downloading NLTK 'punkt_tab' tokenizer...")
+        await asyncio.to_thread(nltk.download, 'punkt_tab')
+        print("✅ NLTK 'punkt_tab' tokenizer downloaded successfully.")
+   
+   
+   
     #initalizing database
     try:
         await db.init_db()
@@ -161,6 +191,8 @@ async def lifespan(app: FastAPI):
         #     print("✅ OpenAI Async  client initialized.")    
         # else:
         #     print("⚠️ OpenAI API key is not set. LLM features will be disabled.")
+        
+    
     except Exception as e:
         print(f"❌ Error initializing Google Cloud clients: {e}")
 
@@ -175,10 +207,16 @@ async def lifespan(app: FastAPI):
         print("✅ OpenAI Async client initialized (Routed to Local GPU).")    
     else:
         print("⚠️ Custom API key or Base URL is not set. LLM features will be disabled.")
+    
+    print("🔄 Initializing Plagiarism & AI Engine...")
+    app.state.http_client = httpx.AsyncClient(limits=httpx.Limits(max_connections=100))
+    print("✅ Plagiarism & AI Engine initialized.") 
     yield
 
     print("🛑 Shutting down FastAPI application...")
     await db.close_db_connection()
+    print("🧹 Shutting down Plagiarism Engine...")
+    await app.state.http_client.aclose()
 
 # Initialize the FastAPI app with the lifespan
 app = FastAPI(
@@ -845,6 +883,19 @@ def serialize_user_for_admin_list(user_doc):
         "avatar": user_doc.get("profile_picture_url") or "https://storage.googleapis.com/tb-profile-pics/default_pic/default_pic.jpg",
         "status": user_doc.get("status", "active") # Assuming all registered users are active
     }
+
+
+
+#Plagiarism 
+
+async def cancel_on_disconnect(request: Request, task: asyncio.Task):
+    """Monitors the connection and cancels the task if the client disconnects."""
+    while True:
+        if await request.is_disconnected():
+            print("🔌 Client disconnected! Aborting plagiarism scan...")
+            task.cancel() # Instantly kills the scan and all its child API requests
+            break
+        await asyncio.sleep(0.5) # Check every half second
 
 #superadmin api endpoints
 @app.get("/api/superadmin/dashboard-stats")
@@ -2858,6 +2909,354 @@ async def get_participated_quizzes(current_user: UserInDB = Depends(get_current_
     except Exception as e:
         print(f"❌ Error fetching participated quizzes: {e}")
         raise HTTPException(status_code=500, detail="Could not retrieve participated quizzes.")
+
+
+# Grammar Check Endpoints
+
+@app.websocket("/ws/grammar")
+async def grammar_websocket(
+    websocket: WebSocket,
+    user: UserInDB = Depends(get_current_user_from_token) 
+):
+    await websocket.accept()
+    print("✅ Client connected to Grammar WebSocket.")
+    
+    
+    try:
+        while True:
+            # 1. Receive the structured JSON payload from the frontend
+            try:
+                payload = await websocket.receive_json()
+            except json.JSONDecodeError:
+                await websocket.send_json({"error": "Invalid JSON format."})
+                continue
+
+            # 2. Extract the new structured data
+            document_id = payload.get("document_id", "temp_doc")
+            audience = payload.get("audience", "General")
+            tone = payload.get("tone", "Neutral")
+            paragraphs = payload.get("paragraphs", [])
+
+            # Basic Validation
+            if not isinstance(paragraphs, list):
+                await websocket.send_json({
+                    "status": "error", 
+                    "message": "The 'paragraphs' field must be an array of objects."
+                })
+                continue
+
+            # Pass the structured array exactly as the frontend sent it
+            async for result in analyze_grammar_stream(
+                document_id=document_id,
+                paragraphs=paragraphs,
+                audience=audience,
+                tone=tone
+            ):
+                await websocket.send_json(result)
+
+    except WebSocketDisconnect:
+        print("🔌 Client disconnected from Grammar WebSocket.")
+    except Exception as e:
+        import traceback
+        print(f"❌ WebSocket Grammar Error: {traceback.format_exc()}")
+        try:
+            await websocket.send_json({"status": "error", "message": "An internal error occurred."})
+        except:
+            pass # Socket might already be closed
+
+
+@app.post("/api/grammar-documents", response_model=DocumentResponse)
+async def create_document(doc_data: DocumentCreate, current_user: UserInDB = Depends(get_current_user)):
+    """Creates a new empty document for the user."""
+    if not db.db_connected:
+        raise HTTPException(status_code=503, detail="Database not connected.")
+        
+    now = datetime.utcnow()
+    doc_dict = {
+        "user_id": ObjectId(current_user.id),
+        "title": doc_data.title,
+        "content": doc_data.content,
+        "grammar_state": doc_data.grammar_state or {"locked_ids": [], "previous_texts": []}, 
+        "created_at": now,
+        "updated_at": now
+    }
+    
+    result = await db.grammar_documents_collection.insert_one(doc_dict)
+    
+    return DocumentResponse(
+        id=str(result.inserted_id),
+        title=doc_dict["title"],
+        content=doc_dict["content"],
+        grammar_state=doc_dict["grammar_state"],
+        grammar_suggestions=[],
+        created_at=doc_dict["created_at"],
+        updated_at=doc_dict["updated_at"]
+    )
+
+@app.get("/api/grammar-documents/{document_id}", response_model=DocumentResponse)
+async def get_single_document(document_id: str, current_user: UserInDB = Depends(get_current_user)):
+    """
+    Fetches a single grammar document by its ID.
+    Used when a user opens a specific document from the dashboard.
+    """
+    if not db.db_connected:
+        raise HTTPException(status_code=503, detail="Database not connected.")
+        
+    try:
+        doc_oid = ObjectId(document_id)
+    except InvalidId:
+        raise HTTPException(status_code=400, detail="Invalid Document ID format.")
+        
+    # Fetch the document and ensure it belongs to the logged-in user
+    doc = await db.grammar_documents_collection.find_one({
+        "_id": doc_oid, 
+        "user_id": ObjectId(current_user.id)
+    })
+    
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found or you do not have permission to view it.")
+        
+    return DocumentResponse(
+        id=str(doc["_id"]),
+        title=doc.get("title", "Untitled"),
+        content=doc.get("content", ""),
+        grammar_state=doc.get("grammar_state", {"locked_ids": [], "previous_texts": []}), 
+        grammar_suggestions=doc.get("grammar_suggestions", []),
+        created_at=doc["created_at"],
+        updated_at=doc["updated_at"]
+    )
+
+@app.get("/api/grammar-documents", response_model=List[DocumentResponse])
+async def get_user_documents(current_user: UserInDB = Depends(get_current_user)):
+    """Fetches all documents for the dashboard, sorted by newest first."""
+    if not db.db_connected:
+        raise HTTPException(status_code=503, detail="Database not connected.")
+        
+    cursor = db.grammar_documents_collection.find(
+        {"user_id": ObjectId(current_user.id)},
+        {"content": 0} 
+    ).sort("updated_at", -1)
+    
+    documents = []
+    async for doc in cursor:
+        documents.append(DocumentResponse(
+            id=str(doc["_id"]),
+            title=doc.get("title", "Untitled"),
+            content="",
+            grammar_state=doc.get("grammar_state", {"locked_ids": [], "previous_texts": []}),
+            grammar_suggestions=doc.get("grammar_suggestions", []),
+            created_at=doc["created_at"],
+            updated_at=doc["updated_at"]
+        ))
+    return documents
+
+@app.put("/api/grammar-documents/{document_id}", response_model=DocumentResponse)
+async def update_document(document_id: str, doc_data: DocumentUpdate, current_user: UserInDB = Depends(get_current_user)):
+    """Updates the document title or auto-saves the text content."""
+    try:
+        doc_oid = ObjectId(document_id)
+    except:
+        raise HTTPException(status_code=400, detail="Invalid Document ID format.")
+        
+    update_fields = {k: v for k, v in doc_data.model_dump().items() if v is not None}
+    update_fields["updated_at"] = datetime.utcnow()
+    
+    result = await db.grammar_documents_collection.find_one_and_update(
+        {"_id": doc_oid, "user_id": ObjectId(current_user.id)},
+        {"$set": update_fields},
+        return_document=True
+    )
+    
+    if not result:
+        raise HTTPException(status_code=404, detail="Document not found.")
+        
+    return DocumentResponse(
+        id=str(result["_id"]),
+        title=result["title"],
+        content=result["content"],
+        grammar_state=result.get("grammar_state", {"locked_ids": [], "previous_texts": []}), 
+        grammar_suggestions=result.get("grammar_suggestions", []),
+        created_at=result["created_at"], updated_at=result["updated_at"]
+    )
+
+@app.delete("/api/documents/{document_id}")
+async def delete_document(document_id: str, current_user: UserInDB = Depends(get_current_user)):
+    """Deletes the document AND completely wipes its cached grammar suggestions."""
+    try:
+        doc_oid = ObjectId(document_id)
+    except:
+        raise HTTPException(status_code=400, detail="Invalid Document ID format.")
+        
+    # 1. Delete the actual document
+    result = await db.grammar_documents_collection.delete_one({"_id": doc_oid, "user_id": ObjectId(current_user.id)})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Document not found.")
+        
+    # 2. Delete ALL cached grammar suggestions tied to this document
+    await db.grammar_cache_collection.delete_many({"document_id": document_id})
+    
+    return {"message": "Document and associated grammar cache deleted successfully."}
+
+@app.post("/api/grammar/plagiarism-check", response_model=PlagiarismResponse)
+async def check_plagiarism(
+    payload: PlagiarismRequest, # <-- Renamed to 'payload'
+    request: Request,           # <-- Injected FastAPI Request object
+    current_user: UserInDB = Depends(get_current_user) 
+):
+    """
+    Scans text for exact-match plagiarism.
+    Aborts immediately if the client disconnects.
+    """
+    if not db.db_connected:
+        raise HTTPException(status_code=503, detail="Database not connected.")
+        
+    http_client = app.state.http_client
+    
+    # Start the heavy lifting in an isolated task
+    scan_task = asyncio.create_task(run_plagiarism_scan(payload.text, http_client))
+    
+    # Start the disconnect monitor alongside it
+    monitor_task = asyncio.create_task(cancel_on_disconnect(request, scan_task))
+    
+    try:
+        # Wait for the scan to finish
+        results = await scan_task
+        
+        return PlagiarismResponse(
+            plagiarism_score=results["plagiarism_score"],
+            matched_sources=results["matched_sources"]
+        )
+        
+    except asyncio.CancelledError:
+        # This triggers if the user closes the tab and monitor_task fires task.cancel()
+        print("🛑 Plagiarism check was aborted successfully.")
+        # 499 Client Closed Request is the standard code here
+        raise HTTPException(status_code=499, detail="Client disconnected.") 
+        
+    except Exception as e:
+        print(f"❌ Plagiarism Scan Error: {e}")
+        raise HTTPException(status_code=500, detail="An error occurred during the scan.")
+        
+    finally:
+        # Always clean up the monitor task when the request finishes normally or errors out
+        if not monitor_task.done():
+            monitor_task.cancel()
+
+@app.post("/api/grammar/ai-detection", response_model=AIDetectionResponse)
+async def check_ai_authorship(
+    payload: AIDetectionRequest,
+    request: Request,
+    current_user: UserInDB = Depends(get_current_user)
+):
+    """
+    Scans text sentence-by-sentence to determine AI authorship.
+    """
+    http_client = app.state.http_client
+    detection_task = asyncio.create_task(run_ai_sentence_detection(payload.text, http_client))
+    monitor_task = asyncio.create_task(cancel_on_disconnect(request, detection_task))
+    
+    try:
+        results = await detection_task
+        return AIDetectionResponse(
+            overall_ai_probability=results["overall_ai_probability"],
+            sentences=results["sentences"]
+        )
+    except asyncio.CancelledError:
+        raise HTTPException(status_code=499, detail="Client disconnected.")
+    except Exception as e:
+        print(f"❌ AI Detection Error: {e}")
+        raise HTTPException(status_code=500, detail="An error occurred during AI detection.")
+    finally:
+        if not monitor_task.done():
+            monitor_task.cancel()
+
+
+# AUDIOBOOK GENERATION ENDPOINTS
+@app.post("/api/blogs/audiobooks", response_model=BlogAudiobookResponse)
+async def create_blog_audiobook(
+    request: BlogAudiobookCreate,
+    background_tasks: BackgroundTasks,
+    current_user: UserInDB = Depends(get_current_user)
+):
+    """
+    Receives blog text from the frontend, creates a processing record in MongoDB,
+    and fires off the background worker to handle the Voicebox TTS generation.
+    """
+    if not db.db_connected:
+        raise HTTPException(status_code=503, detail="Database not connected.")
+    
+    # We reuse your existing translation bucket for audio files
+    if not gcs_translation_client:
+        raise HTTPException(status_code=503, detail="GCS Storage client not initialized.")
+
+    now = datetime.utcnow()
+    
+    # 1. Create a "processing" record in MongoDB
+    audiobook_doc = {
+        "user_id": ObjectId(current_user.id),
+        "title": request.title,
+        "content": request.content,
+        "status": "processing",
+        "assets": [],
+        "created_at": datetime.utcnow(),
+        "updated_at": datetime.utcnow()
+    }
+    
+    result = await db.audiobooks_collection.insert_one(audiobook_doc)
+    blog_id = str(result.inserted_id)
+
+    # 2. Hand the heavy lifting off to the background task (services/audiobook.py)
+    # This uses the custom_api_base and custom_api_key already defined in your main.py
+    background_tasks.add_task(
+        process_blog_to_audiobooks,
+        blog_id=blog_id,
+        content=request.content,
+        user_id=current_user.id,
+        gcs_client=gcs_translation_client,
+        bucket_name=gcs_translation_bucket_name,
+        gpu_server_url=custom_api_base, # 👈 Uses the Cloudflare URL
+        gpu_api_key=  custom_api_key    # 👈 Uses your secret key
+    )
+
+    # 3. Instantly return the processing status to the frontend
+    return BlogAudiobookResponse(
+        id=blog_id,
+        title=request.title,
+        status="processing",
+        assets=[],
+        created_at=datetime.utcnow()
+    )
+
+
+@app.get("/api/blogs/audiobooks/{blog_id}", response_model=BlogAudiobookResponse)
+async def get_blog_audiobook_status(
+    blog_id: str, 
+    current_user: UserInDB = Depends(get_current_user)
+):
+    """
+    The frontend continuously polls this endpoint. 
+    Once status changes to 'completed', the frontend loads the GCS audio URLs into the dropdowns.
+    """
+    try:
+        obj_id = ObjectId(blog_id)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid Blog ID format.")
+
+    doc = await db.audiobooks_collection.find_one({
+        "_id": obj_id,
+        "user_id": ObjectId(current_user.id)
+    })
+
+    if not doc:
+        raise HTTPException(status_code=404, detail="Audiobook record not found.")
+
+    return BlogAudiobookResponse(
+        id=str(doc["_id"]),
+        title=doc["title"],
+        status=doc["status"],
+        assets=doc.get("assets", []),
+        created_at=doc["created_at"]
+    )
 
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=8000)

@@ -63,6 +63,7 @@ build_images:
     - echo "CUSTOM_API_BASE_URL=$CUSTOM_API_BASE_URL" >> ${DEPLOY_DIR}/.env
     - echo "CUSTOM_EMBEDDING_MODEL=$CUSTOM_EMBEDDING_MODEL" >> ${DEPLOY_DIR}/.env
     - echo "CUSTOM_LLM_MODEL=$CUSTOM_LLM_MODEL" >> ${DEPLOY_DIR}/.env
+    - echo "N8N_SEARCH_WEBHOOK_URL=$N8N_SEARCH_WEBHOOK_URL" >> ${DEPLOY_DIR}/.env
 
     # Frontend Routing
     - echo "ALLOWED_ORIGINS=$ALLOWED_ORIGINS" >> ${DEPLOY_DIR}/.env
