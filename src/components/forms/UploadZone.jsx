@@ -49,7 +49,7 @@ function UploadZone({ type = "pdf", onFilesSelected }) {
   };
 
   const { getRootProps, getInputProps } = useDropzone({
-    accept: config[type].accept,
+    // accept: config[type].accept,
     onDrop: (acceptedFiles) => {
       if (onFilesSelected) onFilesSelected(acceptedFiles, type);
     },
