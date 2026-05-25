@@ -8,6 +8,9 @@ import Tooltip from '@mui/material/Tooltip';
 // const SOURCE_LANGS = ["auto", "English", "Hindi", "French"];
 // const TARGET_LANGS = ["Danish"]; // Added a few common ones 
 
+
+
+
 function RealTimeTrans(){
 
    

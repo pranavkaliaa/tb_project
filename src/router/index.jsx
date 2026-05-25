@@ -126,7 +126,7 @@ function Router() {
                                 <Route path="grammar-checker">
                                     
                                  <Route path="dashboard" element={<ProtectedRoute><GrammarCheckerDashboard/></ProtectedRoute>}></Route>
-                                 <Route path=":id" element={<ProtectedRoute><GrammarChecker/></ProtectedRoute>}></Route>
+                                 <Route path="doc/:id" element={<ProtectedRoute><GrammarChecker/></ProtectedRoute>}></Route>
                                  
                                 </Route>
                                

@@ -1,5 +1,5 @@
 from pydantic import BaseModel,EmailStr, Field
-from typing import  Optional, List,Union,Dict
+from typing import  Optional, List,Union,Dict , Literal , Any
 from datetime import datetime
 
 
@@ -142,3 +142,88 @@ class QuestionItem(BaseModel):
 class QuizEditRequest(BaseModel):
     questions: List[QuestionItem]
     questionTimer: Optional[int] = None
+
+
+# Grammar Models
+
+class GrammarSuggestion(BaseModel):
+    original_text: str = Field(..., description="The specific exact line, phrase, or sentence containing the error.")
+    suggestion: str = Field(..., description="The corrected version of the text.")
+    explanation: str = Field(..., description="A short, clear explanation of why this change is suggested.")
+    line_type: Literal["red", "blue", "green", "purple"] = Field(
+        ..., 
+        description="'red' (grammar), 'blue' (clarity/conciseness), 'green' (vocabulary/engagement), 'purple' (tone/delivery)."
+    )
+
+
+class StyleResponse(BaseModel):
+    suggestions: List[GrammarSuggestion] = Field(description="List of stylistic improvements. MUST strictly use line_type 'blue', 'green', or 'purple'.")
+
+# --- Plagiarism & AI Detection Models ---
+class PlagiarismRequest(BaseModel):
+    text: str = Field(..., description="The document text to scan for plagiarism and AI authorship.")
+
+class PlagiarizedSource(BaseModel):
+    url: str
+    matched_segments: List[str]
+
+class PlagiarismResponse(BaseModel):
+    plagiarism_score: float = Field(..., description="Percentage of the text found on the internet.")
+    matched_sources: List[PlagiarizedSource] = Field(default_factory=list, description="List of URLs and the text found on them.")
+
+#AI Detection 
+class AIDetectionRequest(BaseModel):
+    text: str = Field(..., description="The document text to scan for AI authorship.")
+
+class AISentenceResult(BaseModel):
+    sentence: str = Field(..., description="The exact sentence text.")
+    label: str = Field(..., description="'AI' or 'Human'")
+    ai_probability: float = Field(..., description="Percentage probability (0-100) that the sentence is AI-generated.")
+
+class AIDetectionResponse(BaseModel):
+    overall_ai_probability: float = Field(..., description="Average AI probability across the entire text.")
+    sentences: List[AISentenceResult] = Field(..., description="Granular breakdown of each sentence.")
+
+##Grammarly presistant document 
+# --- Document Models ---
+class DocumentCreate(BaseModel):
+    title: str = Field(..., description="The name of the document shown on the dashboard")
+    content: str = Field(default="", description="The initial text content")
+    grammar_state: Optional[Dict[str, Any]] = Field(default_factory=lambda: {"locked_ids": [], "previous_texts": []}) 
+
+class DocumentResponse(BaseModel):
+    id: str
+    title: str
+    content: str
+    grammar_state: Optional[Dict[str, Any]] = Field(default_factory=lambda: {"locked_ids": [], "previous_texts": []})
+    grammar_suggestions: Optional[List[Dict[str, Any]]] = None
+    created_at: datetime
+    updated_at: datetime
+
+class DocumentUpdate(BaseModel):
+    title: Optional[str] = None
+    content: Optional[str] = None
+    grammar_state: Optional[Dict[str, Any]] = None
+    grammar_suggestions: Optional[List[Dict[str, Any]]] = None
+
+
+# --- Audiobook Models ---
+class BlogAudiobookCreate(BaseModel):
+    title: str
+    content: str
+
+class AudiobookAsset(BaseModel):
+    voice_name: str
+    audio_url: str
+
+class AudiobookLanguage(BaseModel):
+    language_code: str
+    language_name: str
+    voices: List[AudiobookAsset]
+
+class BlogAudiobookResponse(BaseModel):
+    id: str
+    title: str
+    status: str 
+    assets: List[AudiobookLanguage] = []
+    created_at: datetime

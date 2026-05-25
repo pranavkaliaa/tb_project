@@ -41,7 +41,6 @@
   --breakpoint-lg: 1024px;
   --breakpoint-xl: 1140px;
   --breakpoint-2xl: 1280px;
-
   --animate-gradient-left-to-right: gradient-left-to-right 5s ease-in-out 2s;
   --animate-fade: fade 300ms linear forwards;
   
@@ -67,7 +66,21 @@
   }
 }
 
+
+
 @plugin "@tailwindcss/forms";
 @plugin "@tailwindcss/typography";
 @plugin "@headlessui/tailwindcss";
 @plugin "tailwind-scrollbar";
+@plugin "tailwind-scrollbar-hide";
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
